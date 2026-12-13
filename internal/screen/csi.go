@@ -102,8 +102,9 @@ func (s *Screen) fullReset() {
 	s.cur = cursor{}
 	s.saved = cursor{}
 	s.top, s.bot = 0, s.rows-1
-	s.modes = defaultModes()
 	s.leaveAlt()
+	s.modes = defaultModes()
+	s.kitty = [2][]uint8{}
 	for _, l := range s.lines {
 		l.clear(0, s.cols, 0)
 		l.Wrapped = false

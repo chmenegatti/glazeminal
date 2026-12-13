@@ -57,6 +57,13 @@ type Screen struct {
 	lastOK       bool
 	lastCell     Cell // para REP
 	hasLast      bool
+
+	mainLines []*Line // tela principal guardada enquanto a alternativa está ativa
+	altLines  []*Line
+	altCursor cursor // cursor salvo pelo 1049
+
+	kitty     [2][]uint8 // pilhas do protocolo de teclado (principal, alternativa)
+	syncStart time.Time
 }
 
 func New(cols, rows int, o Options) *Screen {
