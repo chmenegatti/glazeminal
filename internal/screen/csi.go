@@ -1,6 +1,10 @@
 package screen
 
-import "github.com/chmenegatti/glazeminal/internal/vt"
+import (
+	"fmt"
+
+	"github.com/chmenegatti/glazeminal/internal/vt"
+)
 
 func (s *Screen) execute(b byte) {
 	switch b {
@@ -20,6 +24,10 @@ func (s *Screen) execute(b byte) {
 			s.cur.x = 0
 		}
 		s.cur.wrapNext = false
+	case 0x0e: // SO: G1 em GL
+		s.cur.gl = 1
+	case 0x0f: // SI: G0 em GL
+		s.cur.gl = 0
 	case 0x0d: // CR
 		s.cur.x = 0
 		s.cur.wrapNext = false
@@ -72,8 +80,11 @@ func (s *Screen) esc(inter []byte, final byte) {
 		s.clampCursor()
 		return
 	}
+	if len(inter) == 1 && s.designate(inter[0], final) {
+		return
+	}
 	if len(inter) > 0 {
-		return // designação de charset e afins: ignorados
+		return
 	}
 	switch final {
 	case '7':
@@ -224,6 +235,12 @@ func (s *Screen) csi(p *vt.Params, priv byte, inter []byte, final byte) {
 		}
 	case 'm':
 		s.sgr(p)
+	case 't':
+		s.xtwinops(p)
+	case 'x': // DECREQTPARM: valores fixos, como o xterm (sem paridade, 8 bits, 38400)
+		if n := p.Get(0, 0); n <= 1 {
+			s.reply(fmt.Appendf(nil, "\x1b[%d;1;1;112;112;1;0x", n+2))
+		}
 	case 's':
 		s.saveCursor()
 	case 'u':
@@ -292,3 +309,23 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 }
 
 func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {}
+
+// xtwinops responde ao que faz sentido sem mexer na janela: tamanho em
+// células (18, 19) e pilha de títulos (22, 23). O resto é ignorado.
+func (s *Screen) xtwinops(p *vt.Params) {
+	switch p.Get(0, 0) {
+	case 18, 19:
+		s.reply(fmt.Appendf(nil, "\x1b[%d;%d;%dt", p.Get(0, 0)-10, s.rows, s.cols))
+	case 22:
+		if len(s.titleStack) < 10 {
+			s.titleStack = append(s.titleStack, s.title)
+		}
+	case 23:
+		if n := len(s.titleStack); n > 0 {
+			s.title = s.titleStack[n-1]
+			s.titleStack = s.titleStack[:n-1]
+			s.titleChanged = true
+			s.emit(EvTitle{Title: s.title})
+		}
+	}
+}

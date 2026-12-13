@@ -7,6 +7,7 @@
 // Roteiro, uma instrução por linha:
 //
 //	wait 300ms        espera
+//	waitexit 10m      espera o processo terminar (ou o prazo)
 //	send "texto\r"    manda bytes (string Go entre aspas)
 //	key ArrowUp       manda uma tecla pelo mesmo codificador do front
 //	dump              imprime a tela (texto)
@@ -93,6 +94,16 @@ func main() {
 				fatal(line, err)
 			}
 			time.Sleep(d)
+		case "waitexit":
+			d, err := time.ParseDuration(arg)
+			if err != nil {
+				fatal(line, err)
+			}
+			select {
+			case <-done:
+			case <-time.After(d):
+				fmt.Fprintln(os.Stderr, "vtrun: prazo esgotado")
+			}
 		case "send":
 			s, err := strconv.Unquote(arg)
 			if err != nil {

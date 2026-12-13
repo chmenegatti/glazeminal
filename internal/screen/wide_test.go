@@ -24,11 +24,11 @@ func checkWide(t *testing.T, s *Screen, in string) {
 
 func TestInsertOverWideKeepsPairs(t *testing.T) {
 	for _, in := range []string{
-		"中\x1b[2D\x1b[@",          // ICH com o cursor na metade esquerda
-		"中\x1b[1D\x1b[@",          // ICH com o cursor na metade direita
-		"\x1b[4h中\x1b[1G中",        // modo de inserção imprimindo largo antes de largo
-		"abcd中\x1b[1G\x1b[2@",     // ICH empurra o largo para fora da linha
-		"abc中\x1b[1G\x1b[@",       // ICH deixa o largo na última coluna
+		"中\x1b[2D\x1b[@",      // ICH com o cursor na metade esquerda
+		"中\x1b[1D\x1b[@",      // ICH com o cursor na metade direita
+		"\x1b[4h中\x1b[1G中",    // modo de inserção imprimindo largo antes de largo
+		"abcd中\x1b[1G\x1b[2@", // ICH empurra o largo para fora da linha
+		"abc中\x1b[1G\x1b[@",   // ICH deixa o largo na última coluna
 	} {
 		s := New(6, 2, Options{})
 		s.Write([]byte(in))

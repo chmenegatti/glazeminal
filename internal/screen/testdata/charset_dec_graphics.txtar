@@ -1,0 +1,7 @@
+-- size --
+12x2
+-- input --
+\x1b(0lqk\x1b(Bq\x0ex\x0fx\x1b)0\x0e`a\x0f~
+-- want --
+┌─┐qxx◆▒~
+cursor=9,0

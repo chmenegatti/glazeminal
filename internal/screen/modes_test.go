@@ -153,3 +153,35 @@ func TestSyncTimeout(t *testing.T) {
 		t.Fatal("sync deveria expirar após 150 ms")
 	}
 }
+
+func TestXTWINOPSSizeReports(t *testing.T) {
+	s, r := newWithReplies(80, 25)
+	s.Write([]byte("\x1b[18t"))
+	if got := r.take(); got != "\x1b[8;25;80t" {
+		t.Fatalf("18t: %q", got)
+	}
+	s.Write([]byte("\x1b[19t"))
+	if got := r.take(); got != "\x1b[9;25;80t" {
+		t.Fatalf("19t: %q", got)
+	}
+}
+
+func TestXTWINOPSTitleStack(t *testing.T) {
+	s := New(10, 2, Options{})
+	s.Write([]byte("\x1b]2;um\x07\x1b[22;0t\x1b]2;dois\x07\x1b[23;0t"))
+	if f := s.TakeFrame(); f.Title == nil || *f.Title != "um" {
+		t.Fatalf("título depois do pop: %v", f.Title)
+	}
+}
+
+func TestDECREQTPARM(t *testing.T) {
+	s, r := newWithReplies(80, 24)
+	s.Write([]byte("\x1b[x"))
+	if got := r.take(); got != "\x1b[2;1;1;112;112;1;0x" {
+		t.Fatalf("0x: %q", got)
+	}
+	s.Write([]byte("\x1b[1x"))
+	if got := r.take(); got != "\x1b[3;1;1;112;112;1;0x" {
+		t.Fatalf("1x: %q", got)
+	}
+}

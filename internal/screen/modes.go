@@ -46,6 +46,7 @@ type Modes struct {
 	CursorStyle                                                  CursorStyle
 	AltScreen, BracketedPaste, FocusEvents, SyncOutput           bool
 	AltScroll                                                    bool
+	Allow132, Col132                                             bool // ?40 e ?3 (DECCOLM)
 	Mouse                                                        MouseTracking
 	MouseEnc                                                     MouseEncoding
 	KittyFlags                                                   uint8
@@ -122,6 +123,18 @@ func (s *Screen) leaveAlt() {
 
 func (s *Screen) setDECMode(mode int, on bool) {
 	switch mode {
+	case 3:
+		// DECCOLM com ?40 ligado: como o xterm, limpa a tela, zera as margens
+		// e leva o cursor ao início. A largura não muda (é a da janela).
+		if s.modes.Allow132 {
+			s.modes.Col132 = on
+			s.top, s.bot = 0, s.rows-1
+			s.cur.origin = false
+			s.eraseRect(0, 0, s.cols, s.rows)
+			s.moveTo(0, 0)
+		}
+	case 40:
+		s.modes.Allow132 = on
 	case 1:
 		s.modes.AppCursor = on
 	case 5:
@@ -207,6 +220,10 @@ func (s *Screen) decModeState(mode int) int {
 	}
 	m := s.modes
 	switch mode {
+	case 3:
+		return b(m.Col132)
+	case 40:
+		return b(m.Allow132)
 	case 1:
 		return b(m.AppCursor)
 	case 5:

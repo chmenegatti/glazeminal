@@ -61,6 +61,8 @@ type cursor struct {
 	pen      Cell // só atributos e cores
 	wrapNext bool
 	origin   bool
+	charset  [4]byte // G0..G3: 0 = ASCII, '0' = DEC Special Graphics
+	gl       uint8   // conjunto em GL (SI = 0, SO = 1)
 }
 
 type Screen struct {
@@ -103,6 +105,7 @@ type Screen struct {
 	palette        Palette
 	paletteChanged bool
 	title          string
+	titleStack     []string // XTWINOPS 22/23
 	titleChanged   bool
 	cwd            EvCwd
 	links          []string
@@ -329,6 +332,12 @@ func (s *Screen) wrapLine() {
 }
 
 func (s *Screen) printASCII(b []byte) {
+	if s.graphicsActive() {
+		for _, c := range b {
+			s.printCell(mapGraphics(rune(c)), 0, 1)
+		}
+		return
+	}
 	for len(b) > 0 {
 		if s.cur.wrapNext || s.modes.Insert {
 			s.printCell(rune(b[0]), 0, 1)
