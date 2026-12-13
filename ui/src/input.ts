@@ -73,6 +73,25 @@ export class TextFilter {
   }
 }
 
+/** O WebKitGTK, no clique do meio, também cola por conta própria (paste
+ * nativo no textarea). Como o clique do meio já cola o clipboard,
+ * o paste nativo que chega logo depois é ignorado uma vez. */
+export class PasteGuard {
+  private until = 0;
+
+  middleClick(now: number): void {
+    this.until = now + 500;
+  }
+
+  allowNative(now: number): boolean {
+    if (now < this.until) {
+      this.until = 0;
+      return false;
+    }
+    return true;
+  }
+}
+
 export interface TermModes { mouse: boolean }
 
 const FONT_DEFAULT = 14;
@@ -116,6 +135,7 @@ export function attachInput(root: HTMLElement, canvas: HTMLCanvasElement, r: Ren
   };
 
   const filter = new TextFilter();
+  const guard = new PasteGuard();
   const onKey = (e: KeyboardEvent) => {
     if (e.type === 'keydown' && !e.isComposing) filter.keydown();
     if (e.type === 'keydown') {
@@ -140,12 +160,14 @@ export function attachInput(root: HTMLElement, canvas: HTMLCanvasElement, r: Ren
   });
   ta.addEventListener('input', (e) => {
     const ie = e as InputEvent;
+    if (ie.inputType === 'insertFromPaste') { ta.value = ''; return; } // colar sai pelo evento paste
     const text = filter.input(ie.data, ie.isComposing, ie.inputType);
     if (text) tr.send({ t: 'text', text });
     if (!ie.isComposing) ta.value = '';
   });
   ta.addEventListener('paste', (e) => {
     e.preventDefault();
+    if (!guard.allowNative(performance.now())) return;
     const text = e.clipboardData?.getData('text/plain');
     if (text) tr.send({ t: 'paste', text });
   });
@@ -177,7 +199,7 @@ export function attachInput(root: HTMLElement, canvas: HTMLCanvasElement, r: Ren
       tr.send({ t: 'mouse', mouse: { ...c, button: pressed, action: 1, mods: modsOf(e) } });
       return;
     }
-    if (e.button === 1) { void paste(); return; } // botão do meio cola
+    if (e.button === 1) { guard.middleClick(performance.now()); void paste(); return; } // botão do meio cola
     if (e.button !== 0) return;
     const mode = e.altKey ? 3 : e.detail >= 3 ? 2 : e.detail === 2 ? 1 : 0;
     if (mode === 0 && !e.altKey) tr.send({ t: 'select', sel: { op: 'clear', col: 0, row: 0, mode: 0 } });
@@ -216,6 +238,7 @@ export function attachInput(root: HTMLElement, canvas: HTMLCanvasElement, r: Ren
     selecting = false;
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
 
   // roda: relato de mouse, ou scroll (o Go vira setas na tela alternativa)
   let wheelAcc = 0;

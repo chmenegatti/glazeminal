@@ -84,3 +84,20 @@ describe('TextFilter (textarea do IME)', () => {
     expect(f.input('a', false, 'insertText')).toBe('a');
   });
 });
+
+import { PasteGuard } from './input';
+
+describe('PasteGuard (clique do meio)', () => {
+  it('ignora o paste nativo do WebKitGTK logo depois do clique do meio', () => {
+    const g = new PasteGuard();
+    expect(g.allowNative(1000)).toBe(true);
+    g.middleClick(1000);
+    expect(g.allowNative(1100)).toBe(false);
+    expect(g.allowNative(1200)).toBe(true); // um só
+  });
+  it('paste nativo muito depois do clique passa (Ctrl+V do menu, etc.)', () => {
+    const g = new PasteGuard();
+    g.middleClick(1000);
+    expect(g.allowNative(2000)).toBe(true);
+  });
+});
