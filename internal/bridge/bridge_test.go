@@ -202,3 +202,20 @@ func TestClientMsgKey(t *testing.T) {
 		t.Fatalf("%+v %v", m, err)
 	}
 }
+
+func TestEncodeFrameClampsLongStrings(t *testing.T) {
+	f := sampleFrame()
+	long := strings.Repeat("x", 70000)
+	f.Title = &long
+	b := EncodeFrame(1, f)
+	o := HeaderBytes + 259*4
+	n := int(binary.LittleEndian.Uint16(b[o:]))
+	if n != 65535 || string(b[o+2:o+2+n]) != long[:n] {
+		t.Fatalf("comprimento declarado %d não bate com os bytes", n)
+	}
+	if b[o+2+n] != 0 || b[o+2+n+1] != 0 { // y da linha 0 é 1 → u16 LE 01 00; checa alinhamento
+		if binary.LittleEndian.Uint16(b[o+2+n:]) != 1 {
+			t.Fatal("linha seguinte desalinhada")
+		}
+	}
+}

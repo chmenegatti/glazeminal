@@ -193,3 +193,55 @@ func TestWheelOnAltScreenSendsArrows(t *testing.T) {
 		return strings.Count(s.scr.Dump(), "033   [   A") >= 2
 	})
 }
+
+func TestRepliesNeverBlockScreen(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "da.txt")
+	os.WriteFile(f, []byte(strings.Repeat("\x1b[c", 30000)+"FIM"), 0o644)
+	k := newSink()
+	// o filho não lê a entrada: as respostas DA enchem a fila do TTY
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "stty -echo -icanon; cat " + f + "; sleep 5"},
+		Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	done := make(chan string, 1)
+	go func() {
+		deadline := time.Now().Add(4 * time.Second)
+		for time.Now().Before(deadline) {
+			if d := s.scr.Dump(); strings.Contains(d, "FIM") {
+				done <- d
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		done <- ""
+	}()
+	select {
+	case d := <-done:
+		if d == "" {
+			t.Fatal("a saída não chegou ao fim (respostas travaram a leitura)")
+		}
+	case <-time.After(6 * time.Second):
+		t.Fatal("tela travada: Dump bloqueou na trava")
+	}
+}
+
+func TestExitWithBackgroundJobHoldingPTY(t *testing.T) {
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "setsid sleep 30 & exit 4"}, Cols: 80, Rows: 5, Out: func([]byte) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	select {
+	case code := <-s.Done():
+		if code != 4 {
+			t.Fatalf("código = %d", code)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("o shell saiu mas a sessão não percebeu (job em segundo plano segura o PTY)")
+	}
+	if !strings.Contains(s.scr.Dump(), "código 4") {
+		t.Fatalf("tela:\n%s", s.scr.Dump())
+	}
+}

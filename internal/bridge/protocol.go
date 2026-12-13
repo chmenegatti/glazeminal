@@ -79,14 +79,16 @@ func EncodeFrame(seq uint32, f *screen.Frame) []byte {
 		b = le.AppendUint32(b, p.Cursor)
 	}
 	if f.Title != nil {
-		b = le.AppendUint16(b, uint16(len(*f.Title)))
-		b = append(b, *f.Title...)
+		t := clamp16(*f.Title)
+		b = le.AppendUint16(b, uint16(len(t)))
+		b = append(b, t...)
 	}
 	for _, l := range f.Lines {
 		b = le.AppendUint16(b, uint16(l.Y))
 		b = le.AppendUint16(b, uint16(len(l.Clusters)))
 		for x := range l.Cells { // ordem estável por coluna
 			if s, ok := l.Clusters[x]; ok {
+				s = clamp16(s)
 				b = le.AppendUint16(b, uint16(x))
 				b = le.AppendUint16(b, uint16(len(s)))
 				b = append(b, s...)
@@ -106,6 +108,14 @@ func EncodeFrame(seq uint32, f *screen.Frame) []byte {
 		}
 	}
 	return b
+}
+
+// clamp16 corta a string para caber no comprimento u16 do frame.
+func clamp16(s string) string {
+	if len(s) > 0xffff {
+		return s[:0xffff]
+	}
+	return s
 }
 
 // EncodeControl monta uma mensagem de controle: 'C' + JSON.

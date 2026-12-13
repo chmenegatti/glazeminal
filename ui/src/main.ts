@@ -15,6 +15,10 @@ const modes: TermModes = { mouse: false };
 
 renderer.onDrawn = (n) => transport.send({ t: 'ack', n });
 transport.onFrame = (f) => renderer.apply(f);
+transport.onBadFrame = (err) => {
+  console.error('frame inválido', err);
+  transport.send({ t: 'ack', n: 1 });
+};
 
 function utf8FromBase64(b64: string): string {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

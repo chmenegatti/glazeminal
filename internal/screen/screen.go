@@ -378,6 +378,11 @@ func mayJoin(prev *Cell, r rune) bool {
 		r == 0xFF9E || r == 0xFF9F
 }
 
+// MaxClusterBytes limita um grapheme (a maior sequência ZWJ de emoji tem
+// ~35 bytes). Marcas além disso são descartadas, como em outros terminais:
+// sem o limite, cada marca refaz e guarda o cluster inteiro (custo quadrático).
+const MaxClusterBytes = 128
+
 func (s *Screen) printRune(r rune) {
 	// tenta juntar ao grapheme da última célula impressa
 	if s.lastOK && s.lastY < s.rows && s.lastX < s.cols && mayJoin(&s.lines[s.lastY].Cells[s.lastX], r) {
@@ -391,6 +396,11 @@ func (s *Screen) printRune(r rune) {
 		}
 		b = utf8.AppendRune(b, r)
 		s.joinBuf = b
+		if len(b) > MaxClusterBytes {
+			if _, rest, _, _ := uniseg.FirstGraphemeCluster(b, -1); len(rest) == 0 {
+				return // juntaria a um cluster já no limite: descarta
+			}
+		}
 		if _, rest, _, _ := uniseg.FirstGraphemeCluster(b, -1); len(rest) == 0 {
 			joined := string(b)
 			id := s.intern(joined)
@@ -425,7 +435,12 @@ func (s *Screen) insertBlank(n int) {
 	l := s.lines[s.cur.y]
 	x := s.cur.x
 	n = min(n, s.cols-x)
-	s.fixWide(l, x)
+	// só parte um largo se o cursor está na metade direita; na esquerda
+	// o caractere anda inteiro
+	if l.Cells[x].Attr&WideTail != 0 {
+		s.fixWide(l, x)
+		l.Cells[x] = s.blankKeep(l.Cells[x])
+	}
 	copy(l.Cells[x+n:], l.Cells[x:s.cols-n])
 	for i := x; i < x+n; i++ {
 		l.Cells[i] = s.blank()

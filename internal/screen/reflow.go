@@ -102,12 +102,16 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 		for len(c) <= curOff {
 			c = append(c, Cell{Ch: ' '})
 		}
+		// cursor na metade direita de um largo: vale a posição da metade esquerda
+		if curOff > 0 && c[curOff].Attr&WideTail != 0 {
+			curOff--
+		}
 		logs[curLog].cells = c
 	}
 
 	// 3. quebra com a nova largura
 	var out []*Line
-	newCurRow, newCurX := 0, 0
+	newCurRow, newCurX, found := 0, 0, false
 	for li, lg := range logs {
 		l := newLine(cols, 0)
 		x := 0
@@ -131,7 +135,7 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 				x = 0
 			}
 			if li == curLog && ci == curOff {
-				newCurRow, newCurX = len(out), x
+				newCurRow, newCurX, found = len(out), x, true
 			}
 			l.Cells[x] = c
 			if w == 2 {
@@ -146,6 +150,9 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	}
 
 	// 4. as últimas `rows` linhas vão para a tela; o resto vira histórico
+	if !found { // não deveria acontecer; não deixa o cursor apagar o histórico
+		newCurRow, newCurX = len(out)-1, 0
+	}
 	start := max(0, len(out)-rows)
 	if newCurRow < start { // cursor tem de ficar visível
 		start = newCurRow

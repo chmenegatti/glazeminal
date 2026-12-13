@@ -1,6 +1,7 @@
 package input
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/chmenegatti/glazeminal/internal/screen"
@@ -73,6 +74,13 @@ func TestPasteInjection(t *testing.T) {
 	got := string(EncodePaste("a\x1b[201~rm -rf ~\n", m))
 	if want := "\x1b[200~arm -rf ~\r\x1b[201~"; got != want {
 		t.Fatalf("got %q want %q", got, want)
+	}
+	// marcador aninhado: tirar o de dentro não pode montar outro
+	for _, in := range []string{"x\x1b[20\x1b[201~1~; rm -rf ~\n", "x\x1b[20\x1b[20\x1b[201~1~1~;id\n", "\x1b[2\x1b[200~01~;id"} {
+		got := string(EncodePaste(in, m))
+		if strings.Contains(got[len("\x1b[200~"):len(got)-len("\x1b[201~")], "\x1b[201~") {
+			t.Fatalf("%q escapou do bracketed paste: %q", in, got)
+		}
 	}
 	if got := string(EncodePaste("x\r\ny", screen.Modes{})); got != "x\ry" {
 		t.Fatalf("sem bracketed: %q", got)

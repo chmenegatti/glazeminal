@@ -60,3 +60,27 @@ describe('mouse', () => {
     expect(modsOf({ shiftKey: true, altKey: true, ctrlKey: true, metaKey: false })).toBe(7);
   });
 });
+
+import { TextFilter } from './input';
+
+describe('TextFilter (textarea do IME)', () => {
+  it('compositionend + input final do WebKit mandam o texto uma vez só', () => {
+    const f = new TextFilter();
+    expect(f.input('ç', true, 'insertCompositionText')).toBeNull();
+    expect(f.compositionEnd('ção')).toBe('ção');
+    expect(f.input('ção', false, 'insertFromComposition')).toBeNull();
+    expect(f.input('ção', false, 'insertText')).toBeNull();
+  });
+  it('dead key sem composição chega por input', () => {
+    const f = new TextFilter();
+    expect(f.input('á', false, 'insertText')).toBe('á');
+    expect(f.input('á', false, 'insertText')).toBe('á');
+  });
+  it('depois do texto composto, a próxima tecla (keydown) libera texto igual', () => {
+    const f = new TextFilter();
+    f.compositionEnd('a');
+    expect(f.input('a', false, 'insertText')).toBeNull();
+    f.keydown();
+    expect(f.input('a', false, 'insertText')).toBe('a');
+  });
+});

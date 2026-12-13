@@ -2,7 +2,9 @@ package screen
 
 import (
 	"reflect"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func newWithEvents(cols, rows int) (*Screen, *[]Event, *replies) {
@@ -96,5 +98,14 @@ func TestOSC11Set(t *testing.T) {
 	s.Write([]byte("\x1b]10;red\x07"))
 	if s.Palette().FG != 0xcd3131 {
 		t.Fatalf("FG por nome = %06x", s.Palette().FG)
+	}
+}
+
+func TestLongTitleIsCapped(t *testing.T) {
+	s := New(10, 2, Options{})
+	s.Write([]byte("\x1b]2;" + strings.Repeat("ã", 5000) + "\x07"))
+	f := s.TakeFrame()
+	if f.Title == nil || len(*f.Title) > MaxTitleBytes || !utf8.ValidString(*f.Title) {
+		t.Fatalf("título com %d bytes", len(*f.Title))
 	}
 }

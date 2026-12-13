@@ -42,9 +42,10 @@ type Session struct {
 
 	out atomic.Pointer[func([]byte)] // troca no Reattach; lido sem trava
 
-	kick chan struct{}
-	done chan int
-	stop chan struct{}
+	kick    chan struct{}
+	replies chan []byte
+	done    chan int
+	stop    chan struct{}
 }
 
 // send entrega ao front atual. Não pega s.mu: é chamado com a tela travada.
@@ -79,12 +80,16 @@ func Start(o Options) (*Session, error) {
 	if o.Dir == "" {
 		o.Dir, _ = os.UserHomeDir()
 	}
-	s := &Session{o: o, kick: make(chan struct{}, 1), done: make(chan int, 1), stop: make(chan struct{})}
+	s := &Session{o: o, kick: make(chan struct{}, 1), replies: make(chan []byte, 256),
+		done: make(chan int, 1), stop: make(chan struct{})}
 	s.out.Store(&o.Out)
 	s.scr = screen.New(o.Cols, o.Rows, screen.Options{
+		// chamado com a tela travada: só enfileira (cópia) e descarta se a
+		// fila encher; quem escreve no PTY é replyLoop
 		Reply: func(b []byte) {
-			if s.ptmx != nil {
-				s.ptmx.Write(b)
+			select {
+			case s.replies <- append([]byte(nil), b...):
+			default:
 			}
 		},
 		Event: s.onEvent,
@@ -98,6 +103,7 @@ func Start(o Options) (*Session, error) {
 	}
 	s.ptmx = ptmx
 	go s.flushLoop()
+	go s.replyLoop()
 	go func() {
 		s.readLoop()
 		code := 0
@@ -131,6 +137,19 @@ func (s *Session) onEvent(e screen.Event) {
 	case screen.EvClipboard:
 		s.send(bridge.EncodeControl(map[string]string{
 			"t": "clipboard", "data": base64.StdEncoding.EncodeToString(ev.Data)}))
+	}
+}
+
+// replyLoop escreve no PTY as respostas do terminal (DA, DSR...) fora da
+// trava da tela: se o filho não lê a entrada, só esta goroutine bloqueia.
+func (s *Session) replyLoop() {
+	for {
+		select {
+		case <-s.stop:
+			return
+		case b := <-s.replies:
+			s.ptmx.Write(b)
+		}
 	}
 }
 

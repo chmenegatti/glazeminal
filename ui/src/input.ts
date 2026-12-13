@@ -47,6 +47,32 @@ export function mouseButton(b: number): number {
   return b >= 0 && b <= 2 ? b : -1;
 }
 
+/** Decide o que o textarea manda como texto. O texto composto sai no
+ * compositionend; o WebKit ainda dispara um input final com o mesmo texto
+ * (insertFromComposition/insertText), que é ignorado uma vez. */
+export class TextFilter {
+  private justComposed: string | null = null;
+
+  compositionEnd(data: string): string | null {
+    this.justComposed = data || null;
+    return data || null;
+  }
+
+  input(data: string | null, isComposing: boolean, inputType: string): string | null {
+    if (isComposing || inputType === 'insertCompositionText') return null;
+    if (this.justComposed !== null) {
+      if (data === this.justComposed || inputType === 'insertFromComposition') return null;
+      this.justComposed = null;
+    }
+    return data || null;
+  }
+
+  /** uma tecla nova encerra a janela de eco da composição */
+  keydown(): void {
+    this.justComposed = null;
+  }
+}
+
 export interface TermModes { mouse: boolean }
 
 const FONT_DEFAULT = 14;
@@ -89,7 +115,9 @@ export function attachInput(root: HTMLElement, canvas: HTMLCanvasElement, r: Ren
     }
   };
 
+  const filter = new TextFilter();
   const onKey = (e: KeyboardEvent) => {
+    if (e.type === 'keydown' && !e.isComposing) filter.keydown();
     if (e.type === 'keydown') {
       const s = localShortcut(e);
       if (s) { e.preventDefault(); runShortcut(s); return; }
@@ -106,14 +134,15 @@ export function attachInput(root: HTMLElement, canvas: HTMLCanvasElement, r: Ren
   // texto que não veio por keydown: dead keys, IME, emoji picker
   ta.addEventListener('compositionstart', placeIME);
   ta.addEventListener('compositionend', (e) => {
-    if (e.data) tr.send({ t: 'text', text: e.data });
+    const text = filter.compositionEnd(e.data);
+    if (text) tr.send({ t: 'text', text });
     ta.value = '';
   });
   ta.addEventListener('input', (e) => {
     const ie = e as InputEvent;
-    if (ie.isComposing) return;
-    if (ie.data) tr.send({ t: 'text', text: ie.data });
-    ta.value = '';
+    const text = filter.input(ie.data, ie.isComposing, ie.inputType);
+    if (text) tr.send({ t: 'text', text });
+    if (!ie.isComposing) ta.value = '';
   });
   ta.addEventListener('paste', (e) => {
     e.preventDefault();

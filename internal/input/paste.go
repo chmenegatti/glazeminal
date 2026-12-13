@@ -6,13 +6,25 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/screen"
 )
 
-var pasteCleaner = strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "", "\r\n", "\r", "\n", "\r")
+var (
+	markerCleaner  = strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "")
+	newlineCleaner = strings.NewReplacer("\r\n", "\r", "\n", "\r")
+)
 
 // EncodePaste prepara texto colado. Remove marcadores de bracketed paste
 // do conteúdo (senão o texto colado poderia "sair" do modo e executar
 // comandos) e converte quebras de linha para CR.
 func EncodePaste(text string, m screen.Modes) []byte {
-	clean := pasteCleaner.Replace(text)
+	// repete até estabilizar: tirar um marcador aninhado pode montar outro
+	clean := text
+	for {
+		next := markerCleaner.Replace(clean)
+		if next == clean {
+			break
+		}
+		clean = next
+	}
+	clean = newlineCleaner.Replace(clean)
 	if m.BracketedPaste {
 		return []byte("\x1b[200~" + clean + "\x1b[201~")
 	}

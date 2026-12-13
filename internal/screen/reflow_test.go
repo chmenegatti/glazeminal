@@ -1,6 +1,7 @@
 package screen
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -74,5 +75,22 @@ func TestResizeExtremes(t *testing.T) {
 		s.Write([]byte(st.in))
 		s.Resize(st.c, st.r)
 		check(st.in)
+	}
+}
+
+func TestResizeCursorOnWideTailKeepsContent(t *testing.T) {
+	s := New(10, 3, Options{Scrollback: 1000})
+	for i := 0; i < 50; i++ {
+		fmt.Fprintf(s, "line%02d\r\n", i)
+	}
+	s.Write([]byte("ab中cd\x1b[4G")) // cursor na metade direita do 中
+	before := s.ScrollbackLen()
+	s.Resize(8, 3)
+	if got := s.ScrollbackLen(); got < before-1 {
+		t.Fatalf("histórico perdido: %d → %d", before, got)
+	}
+	d := s.Dump()
+	if !strings.Contains(d, "ab中cd") || !strings.Contains(d, "cursor=2,") {
+		t.Fatalf("tela após resize:\n%s", d)
 	}
 }

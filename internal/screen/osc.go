@@ -123,6 +123,9 @@ func (s *Screen) colorsChanged() {
 	s.emit(EvColorsChanged{})
 }
 
+// MaxTitleBytes limita o título (OSC 0/2), como o xterm.
+const MaxTitleBytes = 4096
+
 func (s *Screen) osc(data []byte) {
 	ps, rest, _ := bytes.Cut(data, []byte{';'})
 	n, err := strconv.Atoi(string(ps))
@@ -132,6 +135,9 @@ func (s *Screen) osc(data []byte) {
 	arg := string(rest)
 	switch n {
 	case 0, 2:
+		if len(arg) > MaxTitleBytes {
+			arg = strings.ToValidUTF8(arg[:MaxTitleBytes], "")
+		}
 		s.title = arg
 		s.titleChanged = true
 		s.emit(EvTitle{Title: arg})
