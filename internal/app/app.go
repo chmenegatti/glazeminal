@@ -15,6 +15,7 @@ import (
 type Options struct {
 	Debug bool
 	Cmd   []string // vazio = $SHELL -l
+	Query string   // parâmetros da página, ex.: perf=1&desync=1
 }
 
 // Assets devolve o front compilado, com index.html na raiz.
@@ -45,6 +46,10 @@ func Run(opts Options) error {
 			m, err := c.Recv()
 			if err != nil {
 				return
+			}
+			if m.T == "perf" { // ?perf=1: medição do front, por segundo
+				log.Printf("perf %s", m.Text)
+				continue
 			}
 			mu.Lock()
 			if sess == nil {
@@ -80,7 +85,11 @@ func Run(opts Options) error {
 
 	w.SetTitle("Glazeminal")
 	w.SetSize(1000, 700, glaze.HintNone)
-	w.Navigate(srv.URL())
+	u := srv.URL()
+	if opts.Query != "" {
+		u += "?" + opts.Query
+	}
+	w.Navigate(u)
 	w.Run()
 
 	mu.Lock()

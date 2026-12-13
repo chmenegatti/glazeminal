@@ -2,6 +2,7 @@
 // desenha as linhas sujas no próximo rAF (ou na hora, com ?desync=1).
 import { LRU } from './atlas';
 import type { DecodedFrame } from './frame';
+import { baselineFor } from './metrics';
 import { defaultPalette } from './palette';
 
 export interface FontSpec {
@@ -96,7 +97,8 @@ export class Renderer {
     this.ch = Math.ceil(this.font.sizePx * this.font.lineHeight);
     const ascent = m.fontBoundingBoxAscent ?? this.font.sizePx * 0.8;
     const descent = m.fontBoundingBoxDescent ?? this.font.sizePx * 0.2;
-    this.baseline = Math.round((this.ch - (ascent + descent)) / 2 + ascent);
+    const us = this.ctx.measureText('_').actualBoundingBoxDescent ?? descent;
+    this.baseline = baselineFor(this.ch, ascent, descent, us);
   }
 
   private watchDPR(): void {
@@ -187,6 +189,7 @@ export class Renderer {
     this.viewport = f.viewport;
     this.sblen = f.sblen;
     this.pending++;
+    if (!this.firstApply) this.firstApply = performance.now();
     if (this.desync) this.draw();
     else this.schedule();
   }
@@ -250,8 +253,15 @@ export class Renderer {
     return { canvas: c, w };
   }
 
+  /** maior tempo de desenho e maior espera entre um frame chegar e ser desenhado (ms), para ?perf=1 */
+  perf = { maxDraw: 0, maxGap: 0, frames: 0 };
+  private firstApply = 0;
+
   private draw(): void {
     this.rafQueued = false;
+    const t0 = performance.now();
+    if (this.firstApply) this.perf.maxGap = Math.max(this.perf.maxGap, t0 - this.firstApply);
+    this.firstApply = 0;
     for (const y of this.dirty) if (y < this.rows) this.drawRow(y);
     this.dirty.clear();
     this.drawCursor();
@@ -260,6 +270,9 @@ export class Renderer {
       this.pending = 0;
       this.onDrawn(n);
     }
+    const t1 = performance.now();
+    this.perf.maxDraw = Math.max(this.perf.maxDraw, t1 - t0);
+    this.perf.frames++;
   }
 
   private drawRow(y: number): void {

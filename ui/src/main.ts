@@ -65,3 +65,11 @@ attachInput(root, canvas, renderer, transport, modes, (px) => {
   sendResize();
 });
 canvas.style.cursor = 'text';
+
+if (params.get('perf') === '1') {
+  setInterval(() => {
+    const p = renderer.perf;
+    if (p.frames) transport.send({ t: 'perf', text: JSON.stringify(p) });
+    renderer.perf = { maxDraw: 0, maxGap: 0, frames: 0 };
+  }, 1000);
+}

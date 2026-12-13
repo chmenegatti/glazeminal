@@ -162,12 +162,14 @@ Descartável. Responde: o WebView aguenta?
 **Parar/pivotar se não:** manter `vt/` + `screen/` e trocar o render por um nativo (Gio ou ebiten) com UI de config em WebView separado.
 
 ### Fase 1 — Núcleo VT (4–6 semanas)
-- [ ] Parser completo (§3.1), tela, scrollback, reflow e tela alternativa.
-- [ ] Renderer: atlas de glifos, cores, estilos, cursor, seleção e caracteres largos/emoji.
-- [ ] Teclado (incluindo o protocolo do kitty), mouse, clipboard, bracketed paste.
-- [ ] Suite: golden + `vttest` + `esctest2` + fuzz.
+- [x] Parser completo (§3.1), tela, scrollback, reflow e tela alternativa.
+- [x] Renderer: atlas de glifos, cores, estilos, cursor, seleção e caracteres largos/emoji.
+- [x] Teclado (incluindo o protocolo do kitty), mouse, clipboard, bracketed paste.
+- [ ] Suite: golden + fuzz ✔; `vttest` e `esctest2` pendentes ([docs/conformidade.md](docs/conformidade.md)).
 
 **Seguir se:** vim, neovim, tmux, htop, less, fzf, mc e lazygit funcionam sem artefatos.
+
+**Estado (2026-12-13):** núcleo implementado na branch `fase1-nucleo-vt`. vim, neovim, less e fzf passam. tmux, htop, mc e lazygit não estão instalados nesta máquina, e vttest/esctest2 também faltam. Parser a 792 MB/s; flood de 100 MB drena em ~1 s, sem desenho acima de 18 ms. Falta medir a latência por câmera (#16). Detalhes em [docs/conformidade.md](docs/conformidade.md).
 
 ### Fase 2 — Uso diário (3–4 semanas)
 - [ ] Abas, splits estilo Tilix, arrastar/redimensionar, herdar o cwd.
