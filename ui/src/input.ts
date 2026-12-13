@@ -1,0 +1,217 @@
+// Entrada do front: teclado (com IME e dead keys via textarea), atalhos
+// locais, mouse (relato ou seleção), roda, foco e resize.
+import type { Renderer } from './renderer';
+import type { Transport } from './transport';
+
+export const KIND = { press: 1, repeat: 2, release: 3 } as const;
+
+interface ModKeys { shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }
+
+export function modsOf(e: ModKeys, caps = false, num = false): number {
+  return (e.shiftKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.ctrlKey ? 4 : 0) | (e.metaKey ? 8 : 0) |
+    (caps ? 64 : 0) | (num ? 128 : 0);
+}
+
+export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset';
+
+export function localShortcut(e: KeyboardEvent): Shortcut | null {
+  const cs = e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey;
+  if (cs && e.code === 'KeyC') return 'copy';
+  if (cs && e.code === 'KeyV') return 'paste';
+  if (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.code === 'PageUp') return 'pageUp';
+    if (e.code === 'PageDown') return 'pageDown';
+  }
+  if (e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.code === 'Equal' || e.code === 'NumpadAdd') return 'fontUp';
+    if (e.code === 'Minus' || e.code === 'NumpadSubtract') return 'fontDown';
+    if (e.code === 'Digit0' || e.code === 'Numpad0') return 'fontReset';
+  }
+  return null;
+}
+
+/** Converte um keydown/keyup na mensagem `key`, ou null se a tecla fica
+ * com o textarea (composição, dead key) ou é atalho local. */
+export function keyEventToMsg(e: KeyboardEvent) {
+  if (e.isComposing || e.key === 'Dead' || e.key === 'Process' || e.key === 'Unidentified') return null;
+  if (localShortcut(e)) return null;
+  const kind = e.type === 'keyup' ? KIND.release : e.repeat ? KIND.repeat : KIND.press;
+  const single = [...e.key].length === 1;
+  const text = single && !e.ctrlKey && !e.metaKey && kind !== KIND.release ? e.key : '';
+  const mods = modsOf(e, e.getModifierState('CapsLock'), e.getModifierState('NumLock'));
+  return { t: 'key', key: { code: e.code, key: e.key, text, mods, kind } };
+}
+
+/** botão do DOM (0 esq, 1 meio, 2 dir) → protocolo; outros = nenhum */
+export function mouseButton(b: number): number {
+  return b >= 0 && b <= 2 ? b : -1;
+}
+
+export interface TermModes { mouse: boolean }
+
+const FONT_DEFAULT = 14;
+
+export function attachInput(root: HTMLElement, canvas: HTMLCanvasElement, r: Renderer, tr: Transport,
+  modes: TermModes, setFontSize: (px: number) => void): void {
+  const ta = document.createElement('textarea');
+  ta.className = 'ime';
+  ta.setAttribute('autocapitalize', 'off');
+  ta.setAttribute('autocomplete', 'off');
+  ta.spellcheck = false;
+  root.appendChild(ta);
+  const focus = () => ta.focus({ preventScroll: true });
+  focus();
+
+  let fontSize = FONT_DEFAULT;
+  const placeIME = () => {
+    const c = r.cursorPx();
+    ta.style.left = `${c.x}px`;
+    ta.style.top = `${c.y}px`;
+    ta.style.height = `${c.h}px`;
+  };
+
+  const paste = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) tr.send({ t: 'paste', text });
+    } catch { /* sem permissão */ }
+  };
+
+  const runShortcut = (s: Shortcut) => {
+    switch (s) {
+      case 'copy': tr.send({ t: 'copy' }); break;
+      case 'paste': void paste(); break;
+      case 'pageUp': tr.send({ t: 'scroll', delta: Math.max(1, r.rows - 1) }); break;
+      case 'pageDown': tr.send({ t: 'scroll', delta: -Math.max(1, r.rows - 1) }); break;
+      case 'fontUp': fontSize = Math.min(72, fontSize + 1); setFontSize(fontSize); break;
+      case 'fontDown': fontSize = Math.max(6, fontSize - 1); setFontSize(fontSize); break;
+      case 'fontReset': fontSize = FONT_DEFAULT; setFontSize(fontSize); break;
+    }
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.type === 'keydown') {
+      const s = localShortcut(e);
+      if (s) { e.preventDefault(); runShortcut(s); return; }
+    }
+    const m = keyEventToMsg(e);
+    if (!m) return; // fica com o textarea (IME, dead key)
+    e.preventDefault(); // sem isso o textarea também emitiria input
+
+    tr.send(m);
+  };
+  ta.addEventListener('keydown', onKey);
+  ta.addEventListener('keyup', onKey);
+
+  // texto que não veio por keydown: dead keys, IME, emoji picker
+  ta.addEventListener('compositionstart', placeIME);
+  ta.addEventListener('compositionend', (e) => {
+    if (e.data) tr.send({ t: 'text', text: e.data });
+    ta.value = '';
+  });
+  ta.addEventListener('input', (e) => {
+    const ie = e as InputEvent;
+    if (ie.isComposing) return;
+    if (ie.data) tr.send({ t: 'text', text: ie.data });
+    ta.value = '';
+  });
+  ta.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const text = e.clipboardData?.getData('text/plain');
+    if (text) tr.send({ t: 'paste', text });
+  });
+  ta.addEventListener('focus', () => { r.setFocused(true); tr.send({ t: 'focus', in: true }); });
+  ta.addEventListener('blur', () => { r.setFocused(false); tr.send({ t: 'focus', in: false }); });
+
+  // mouse
+  const cell = (e: MouseEvent) => {
+    const b = canvas.getBoundingClientRect();
+    const { w, h } = r.cellSize();
+    const px = e.clientX - b.left, py = e.clientY - b.top;
+    return {
+      col: Math.min(Math.max(Math.floor(px / w), 0), r.cols - 1),
+      row: Math.min(Math.max(Math.floor(py / h), 0), r.rows - 1),
+      px: Math.round(px), py: Math.round(py),
+    };
+  };
+  const report = (e: MouseEvent) => modes.mouse && !e.shiftKey;
+  let selecting = false;
+  let pressed = -1;
+  let lastCell = '';
+
+  canvas.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    focus();
+    const c = cell(e);
+    if (report(e)) {
+      pressed = mouseButton(e.button);
+      tr.send({ t: 'mouse', mouse: { ...c, button: pressed, action: 1, mods: modsOf(e) } });
+      return;
+    }
+    if (e.button === 1) { void paste(); return; } // botão do meio cola
+    if (e.button !== 0) return;
+    const mode = e.altKey ? 3 : e.detail >= 3 ? 2 : e.detail === 2 ? 1 : 0;
+    if (mode === 0 && !e.altKey) tr.send({ t: 'select', sel: { op: 'clear', col: 0, row: 0, mode: 0 } });
+    tr.send({ t: 'select', sel: { op: 'start', col: c.col, row: c.row, mode } });
+    selecting = mode !== 0 || e.altKey;
+    pending = mode === 0 && !e.altKey ? c : null;
+  });
+  // um clique simples só vira seleção quando o mouse anda
+  let pending: { col: number; row: number } | null = null;
+
+  window.addEventListener('mousemove', (e) => {
+    const c = cell(e);
+    const key = `${c.col},${c.row}`;
+    if (key === lastCell) return;
+    lastCell = key;
+    if (modes.mouse && pressed >= 0) {
+      tr.send({ t: 'mouse', mouse: { ...c, button: pressed, action: 4, mods: modsOf(e) } });
+      return;
+    }
+    if (modes.mouse && e.target === canvas && !e.shiftKey) {
+      tr.send({ t: 'mouse', mouse: { ...c, button: -1, action: 4, mods: modsOf(e) } });
+      return;
+    }
+    if (pending && e.buttons & 1) { selecting = true; pending = null; }
+    if (selecting && e.buttons & 1) tr.send({ t: 'select', sel: { op: 'extend', col: c.col, row: c.row, mode: 0 } });
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (pressed >= 0) {
+      tr.send({ t: 'mouse', mouse: { ...cell(e), button: pressed, action: 3, mods: modsOf(e) } });
+      pressed = -1;
+      return;
+    }
+    if (pending) tr.send({ t: 'select', sel: { op: 'clear', col: 0, row: 0, mode: 0 } });
+    pending = null;
+    selecting = false;
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // roda: relato de mouse, ou scroll (o Go vira setas na tela alternativa)
+  let wheelAcc = 0;
+  let reportAcc = 0;
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const lines = e.deltaMode === 1 ? e.deltaY : e.deltaMode === 2 ? e.deltaY * r.rows : e.deltaY / r.cellSize().h;
+    wheelAcc += lines;
+    const n = Math.trunc(wheelAcc);
+    if (!n) return;
+    wheelAcc -= n;
+    if (report(e)) { // um evento de roda a cada 3 linhas (1 notch)
+      reportAcc += n;
+      const k = Math.trunc(reportAcc / 3);
+      reportAcc -= k * 3;
+      const c = cell(e);
+      for (let i = 0; i < Math.abs(k); i++) {
+        tr.send({ t: 'mouse', mouse: { ...c, button: -1, action: k < 0 ? 5 : 6, mods: modsOf(e) } });
+      }
+      return;
+    }
+    tr.send({ t: 'scroll', delta: -n });
+  }, { passive: false });
+
+  root.addEventListener('mousedown', () => focus());
+  window.addEventListener('focus', focus);
+  r.onCursor = placeIME;
+}

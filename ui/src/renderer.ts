@@ -61,6 +61,8 @@ export class Renderer {
   private glyphs: LRU<Glyph>;
   /** chamado após desenhar, com o número de frames aplicados (para o ack) */
   onDrawn?: (n: number) => void;
+  /** chamado quando o cursor muda de lugar (posiciona o textarea do IME) */
+  onCursor?: () => void;
   viewport = 0;
   sblen = 0;
 
@@ -181,6 +183,7 @@ export class Renderer {
       this.restartBlink();
     }
     this.cur = { x: f.cx, y: f.cy, visible: f.cursor.visible, blink: f.cursor.blink, style: f.cursor.style };
+    this.onCursor?.();
     this.viewport = f.viewport;
     this.sblen = f.sblen;
     this.pending++;

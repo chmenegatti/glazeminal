@@ -156,3 +156,40 @@ func TestClipboardAndTitleEvents(t *testing.T) {
 		t.Fatalf("controle = %v", k.ctl)
 	}
 }
+
+func TestModesControl(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033[?1000h'; sleep 2`}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "controle modes", func() bool {
+		s.Handle(bridge.ClientMsg{T: "ack", N: 2})
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		for _, c := range k.ctl {
+			if strings.Contains(c, `"t":"modes"`) && strings.Contains(c, `"mouse":true`) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func TestWheelOnAltScreenSendsArrows(t *testing.T) {
+	k := newSink()
+	// a tela alternativa entra, depois o cat devolve o que receber, legível via od
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033[?1049h'; stty raw -echo; head -c 6 | od -An -c; sleep 2`},
+		Cols: 80, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "tela alternativa", func() bool { return s.scr.Modes().AltScreen })
+	time.Sleep(100 * time.Millisecond)
+	s.Handle(bridge.ClientMsg{T: "scroll", Delta: 2})
+	waitFor(t, "setas para cima", func() bool {
+		return strings.Count(s.scr.Dump(), "033   [   A") >= 2
+	})
+}

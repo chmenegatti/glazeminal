@@ -1,4 +1,5 @@
-import { Renderer } from './renderer';
+import { attachInput, type TermModes } from './input';
+import { Renderer, type FontSpec } from './renderer';
 import { Transport, type Control } from './transport';
 
 const root = document.getElementById('term')!;
@@ -7,16 +8,16 @@ canvas.className = 'grid';
 root.appendChild(canvas);
 
 const params = new URLSearchParams(location.search);
-const font = { family: '"JetBrains Mono", "DejaVu Sans Mono", monospace', sizePx: 14, lineHeight: 1.2 };
+const font: FontSpec = { family: '"JetBrains Mono", "DejaVu Sans Mono", monospace', sizePx: 14, lineHeight: 1.2 };
 const renderer = new Renderer(canvas, font, params.get('desync') === '1');
 const transport = new Transport(location.href);
+const modes: TermModes = { mouse: false };
 
 renderer.onDrawn = (n) => transport.send({ t: 'ack', n });
 transport.onFrame = (f) => renderer.apply(f);
 
 function utf8FromBase64(b64: string): string {
-  const bin = atob(b64);
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);
 }
 
@@ -28,6 +29,10 @@ transport.onControl = (c: Control) => {
     case 'copy':
       if (c.text) navigator.clipboard?.writeText(String(c.text)).catch(() => {});
       break;
+    case 'modes':
+      modes.mouse = Boolean(c.mouse);
+      canvas.style.cursor = modes.mouse ? 'default' : 'text';
+      break;
     case 'bell':
       root.classList.add('bell');
       setTimeout(() => root.classList.remove('bell'), 120);
@@ -38,11 +43,25 @@ transport.onControl = (c: Control) => {
   }
 };
 
-export function sendResize(): void {
+let lastGrid = '';
+function sendResize(): void {
   const { cols, rows } = renderer.gridFor({ w: root.clientWidth, h: root.clientHeight });
+  const key = `${cols}x${rows}`;
+  if (key === lastGrid) return;
+  lastGrid = key;
   transport.send({ t: 'resize', cols, rows });
 }
 
-transport.onOpen = sendResize;
+transport.onOpen = () => { lastGrid = ''; sendResize(); };
 
-export { renderer, transport, root };
+let resizeTimer = 0;
+new ResizeObserver(() => {
+  clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(sendResize, 50);
+}).observe(root);
+
+attachInput(root, canvas, renderer, transport, modes, (px) => {
+  renderer.setFont({ ...font, sizePx: px });
+  sendResize();
+});
+canvas.style.cursor = 'text';

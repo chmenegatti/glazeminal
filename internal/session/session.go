@@ -38,6 +38,7 @@ type Session struct {
 	inflight int
 	seq      uint32
 	exited   bool
+	sentMods *modesMsg
 
 	out atomic.Pointer[func([]byte)] // troca no Reattach; lido sem trava
 
@@ -176,9 +177,28 @@ func (s *Session) flushLoop() {
 		s.inflight++
 		s.seq++
 		seq := s.seq
+		var ctl []byte
+		if m := s.modesNow(); s.sentMods == nil || *s.sentMods != m {
+			s.sentMods = &m
+			ctl = bridge.EncodeControl(m)
+		}
 		s.mu.Unlock()
+		if ctl != nil {
+			s.send(ctl)
+		}
 		s.send(bridge.EncodeFrame(seq, f))
 	}
+}
+
+// modesMsg é o que o front precisa saber dos modos para decidir entre
+// relatar o mouse ou selecionar.
+type modesMsg struct {
+	T     string `json:"t"`
+	Mouse bool   `json:"mouse"`
+}
+
+func (s *Session) modesNow() modesMsg {
+	return modesMsg{T: "modes", Mouse: s.scr.Modes().Mouse != screen.MouseOff}
 }
 
 // Done entrega o código de saída quando o processo termina.
@@ -189,6 +209,7 @@ func (s *Session) Reattach(out func([]byte)) {
 	s.out.Store(&out)
 	s.mu.Lock()
 	s.inflight = 0
+	s.sentMods = nil
 	s.mu.Unlock()
 	s.scr.Invalidate()
 	s.poke()
@@ -241,7 +262,7 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 			pty.Setsize(s.ptmx, &pty.Winsize{Cols: uint16(m.Cols), Rows: uint16(m.Rows)})
 		}
 	case "scroll":
-		s.scr.ScrollViewport(m.Delta)
+		s.scroll(m.Delta)
 	case "select":
 		if m.Sel != nil {
 			p := screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}
@@ -262,6 +283,28 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		s.mu.Unlock()
 	}
 	s.poke()
+}
+
+// scroll rola o histórico; na tela alternativa (modo 1007, ligado por
+// padrão) vira setas, como no xterm. Delta > 0 = para cima.
+func (s *Session) scroll(delta int) {
+	modes := s.scr.Modes()
+	if !modes.AltScreen {
+		s.scr.ScrollViewport(delta)
+		return
+	}
+	if !modes.AltScroll || delta == 0 {
+		return
+	}
+	code := "ArrowUp"
+	if delta < 0 {
+		code, delta = "ArrowDown", -delta
+	}
+	var b []byte
+	for range min(delta, 100) {
+		b = append(b, input.EncodeKey(input.Key{Code: code, Key: code, Kind: input.Press}, modes)...)
+	}
+	s.write(b)
 }
 
 // Close encerra o processo e libera o PTY.
