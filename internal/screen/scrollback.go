@@ -72,6 +72,7 @@ func (s *Screen) Cursor() (x, y int) {
 // limpa para entrar embaixo (reaproveitada quando o histórico está cheio).
 func (s *Screen) toScrollback(l *Line) *Line {
 	old := s.sb.push(l)
+	s.pushed++
 	if old == nil || len(old.Cells) != s.cols {
 		return newLine(s.cols, s.cur.pen.BG)
 	}

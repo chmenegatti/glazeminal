@@ -107,6 +107,19 @@ type Screen struct {
 	cwd            EvCwd
 	links          []string
 	linkID         map[string]uint16
+
+	sel    selection
+	pushed int64 // total de linhas já mandadas ao histórico (base das linhas absolutas)
+	sent   sentState
+}
+
+// sentState é o que o último frame mostrou do cursor.
+type sentState struct {
+	x, y    int
+	visible bool
+	style   CursorStyle
+	blink   bool
+	any     bool
 }
 
 func New(cols, rows int, o Options) *Screen {
@@ -171,6 +184,9 @@ func (s *Screen) reply(b []byte) {
 func (s *Screen) mark(y int) {
 	s.dirty[y] = true
 	s.anyDirty = true
+	if s.sel.active && s.rowTouchesSel(s.pushed+int64(y)) {
+		s.clearSel() // saída sobre a seleção a invalida
+	}
 }
 
 // markAll marca a tela inteira; o frame confere allDirty antes de dirty[y].

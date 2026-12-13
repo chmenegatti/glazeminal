@@ -1,0 +1,92 @@
+package screen
+
+// FrameRow é uma linha visível alterada.
+type FrameRow struct {
+	Y        int
+	Cells    []Cell
+	Clusters map[int]string // coluna → grapheme de vários runes
+	Selected []bool         // nil se não há seleção na linha
+}
+
+// Frame é o que mudou desde o último TakeFrame.
+type Frame struct {
+	Cols, Rows       int
+	CursorX, CursorY int
+	Cursor           CursorStyle
+	CursorVisible    bool
+	CursorBlink      bool
+	ReverseVideo     bool
+	Viewport         int
+	ScrollbackLen    int
+	Lines            []FrameRow
+	Palette          *Palette // != nil só quando mudou
+	Title            *string  // != nil só quando mudou
+}
+
+// TakeFrame devolve as linhas visíveis alteradas e limpa as marcas. Devolve
+// nil se nada mudou ou se o app pediu sync output (modo 2026).
+func (s *Screen) TakeFrame() *Frame {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.syncActive() {
+		return nil
+	}
+	visible := s.modes.CursorVisible && s.viewport == 0
+	cursorMoved := s.cur.x != s.sent.x || s.cur.y != s.sent.y || visible != s.sent.visible ||
+		s.modes.CursorStyle != s.sent.style || s.modes.CursorBlink != s.sent.blink
+	if !s.anyDirty && !cursorMoved && !s.paletteChanged && !s.titleChanged {
+		return nil
+	}
+	f := &Frame{
+		Cols: s.cols, Rows: s.rows,
+		CursorX: s.cur.x, CursorY: s.cur.y,
+		Cursor: s.modes.CursorStyle, CursorVisible: visible, CursorBlink: s.modes.CursorBlink,
+		ReverseVideo: s.modes.ReverseVideo,
+		Viewport:     s.viewport, ScrollbackLen: s.sb.n,
+	}
+	if cursorMoved && s.sent.y < s.rows {
+		s.dirty[s.sent.y] = true
+	}
+	s.dirty[s.cur.y] = true
+	for y := 0; y < s.rows; y++ {
+		if !s.allDirty && !s.dirty[y] {
+			continue
+		}
+		s.dirty[y] = false
+		l := s.visibleLine(y)
+		row := FrameRow{Y: y, Cells: make([]Cell, s.cols)}
+		copy(row.Cells, l.Cells)
+		for x := range row.Cells {
+			if id := row.Cells[x].Cluster; id != 0 {
+				if row.Clusters == nil {
+					row.Clusters = map[int]string{}
+				}
+				row.Clusters[x] = s.cluster(id)
+			}
+		}
+		if s.sel.active {
+			abs := s.absOfVisible(y)
+			if s.rowTouchesSel(abs) {
+				row.Selected = make([]bool, s.cols)
+				for x := range row.Selected {
+					row.Selected[x] = s.selected(x, abs)
+				}
+			}
+		}
+		f.Lines = append(f.Lines, row)
+	}
+	if s.paletteChanged || !s.sent.any {
+		p := s.palette
+		f.Palette = &p
+		s.paletteChanged = false
+	}
+	if s.titleChanged {
+		t := s.title
+		f.Title = &t
+		s.titleChanged = false
+	}
+	s.allDirty, s.anyDirty = false, false
+	s.sent = sentState{x: s.cur.x, y: s.cur.y, visible: visible, style: s.modes.CursorStyle,
+		blink: s.modes.CursorBlink, any: true}
+	return f
+}
