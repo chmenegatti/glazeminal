@@ -102,6 +102,8 @@ func (s *Screen) esc(inter []byte, final byte) {
 		s.tabs[s.cur.x] = true
 	case 'c':
 		s.fullReset()
+	case 'Z': // DECID
+		s.reply([]byte(da1))
 	case '=':
 		s.modes.AppKeypad = true
 	case '>':

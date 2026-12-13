@@ -322,6 +322,8 @@ func (s *Screen) csiInter(p *vt.Params, priv byte, inter []byte, final byte) {
 		return
 	}
 	switch {
+	case inter[0] == '*' && final == 'y' && priv == 0: // DECRQCRA
+		s.checksumRect(p)
 	case inter[0] == ' ' && final == 'q' && priv == 0: // DECSCUSR
 		n := p.Get(0, 0)
 		if n > 6 {
@@ -390,7 +392,7 @@ func (s *Screen) csiModesAndReports(p *vt.Params, final byte) {
 		}
 	case 'c':
 		if p.Get(0, 0) == 0 {
-			s.reply([]byte("\x1b[?62;22;52c"))
+			s.reply([]byte(da1))
 		}
 	case 'n':
 		switch p.Get(0, 0) {
@@ -404,4 +406,38 @@ func (s *Screen) csiModesAndReports(p *vt.Params, final byte) {
 			s.reply(fmt.Appendf(nil, "\x1b[%d;%dR", y+1, s.cur.x+1))
 		}
 	}
+}
+
+// checksumRect responde ao DECRQCRA: Pid;Pp;Pt;Pl;Pb;Pr, soma de 16 bits
+// dos codepoints do retângulo (célula vazia = espaço), como o xterm sem
+// atributos. Coordenadas relativas à região com DECOM ligado.
+// da1 é a resposta ao Primary DA e ao DECID (ESC Z).
+const da1 = "\x1b[?62;22;52c"
+
+func (s *Screen) checksumRect(p *vt.Params) {
+	id := p.Get(0, 0)
+	off := 0
+	if s.cur.origin {
+		off = s.top
+	}
+	top := min(max(p.Get(2, 1), 1)-1+off, s.rows-1)
+	left := min(max(p.Get(3, 1), 1)-1, s.cols-1)
+	bot := min(p.Get(4, s.rows)-1+off, s.rows-1)
+	right := min(p.Get(5, s.cols)-1, s.cols-1)
+	var sum uint16
+	for y := top; y <= bot; y++ {
+		l := s.visibleLine(y)
+		for x := left; x <= right; x++ {
+			c := &l.Cells[x]
+			if c.Attr&WideTail != 0 {
+				continue
+			}
+			ch := c.Ch
+			if ch == 0 {
+				ch = ' '
+			}
+			sum += uint16(ch)
+		}
+	}
+	s.reply(fmt.Appendf(nil, "\x1bP%d!~%04X\x1b\\", id, sum))
 }

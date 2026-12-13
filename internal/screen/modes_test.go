@@ -1,6 +1,7 @@
 package screen
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -183,5 +184,30 @@ func TestDECREQTPARM(t *testing.T) {
 	s.Write([]byte("\x1b[1x"))
 	if got := r.take(); got != "\x1b[3;1;1;112;112;1;0x" {
 		t.Fatalf("1x: %q", got)
+	}
+}
+
+func TestDECRQCRA(t *testing.T) {
+	s, r := newWithReplies(10, 3)
+	s.Write([]byte("AB\r\nC"))
+	s.Write([]byte("\x1b[7;1;1;1;1;1*y")) // só a célula A
+	if got := r.take(); got != "\x1bP7!~0041\x1b\\" {
+		t.Fatalf("célula: %q", got)
+	}
+	s.Write([]byte("\x1b[8;1;1;1;2;2*y")) // A B C e um vazio (espaço)
+	if got, want := r.take(), fmt.Sprintf("\x1bP8!~%04X\x1b\\", 'A'+'B'+'C'+' '); got != want {
+		t.Fatalf("retângulo: %q, quero %q", got, want)
+	}
+	s.Write([]byte("\x1b[9*y")) // padrão: a tela inteira
+	if got, want := r.take(), fmt.Sprintf("\x1bP9!~%04X\x1b\\", 'A'+'B'+'C'+27*' '); got != want {
+		t.Fatalf("tela: %q, quero %q", got, want)
+	}
+}
+
+func TestDECID(t *testing.T) {
+	s, r := newWithReplies(10, 3)
+	s.Write([]byte("\x1bZ"))
+	if got := r.take(); got != "\x1b[?62;22;52c" {
+		t.Fatalf("DECID: %q", got)
 	}
 }

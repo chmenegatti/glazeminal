@@ -20,19 +20,46 @@ Instruções do roteiro:
 
 ## vttest e esctest2
 
-**Pendente.** O `vttest` não está instalado nesta máquina e o download do código-fonte foi bloqueado durante a execução da fase. Para rodar:
+Os dois rodaram sem janela pelo `vtrun`: vttest 2.7 (20251205), compilado dos fontes, e esctest2 do repositório do Thomas Dickey.
+
+### vttest
+
+| Menu | Resultado |
+|------|-----------|
+| 1. Movimentos de cursor | ok, exceto a moldura em 132 colunas (a largura é a da janela) |
+| 2. Recursos de tela | ok: wrap, tabs, regiões de scroll, origin mode, SGR, DECSC/DECRC com DEC Special Graphics. As telas "132 column mode" ficam com 80 colunas |
+| 3. Conjuntos de caracteres | DEC Special Graphics ok. British (`ESC ( A`, `#`→`£`) e Latin-1 via SO não são mapeados (raros em UTF-8) |
+| 6. Relatórios | DSR 5/6, DA1, DA2, DA3 e DECREQTPARM ok. O vttest marca o `52` (clipboard) do DA1 como desconhecido |
+| 8. VT102 (inserir/apagar) | ok em 80 colunas; a segunda passada presume 132 colunas |
+| 11.6. Cores ISO 6429 | ok: SGR 0, BCE em ED/EL/ECH |
+
+O vttest ajudou a achar e corrigir estes problemas:
+- faltavam os charsets G0..G3 com DEC Special Graphics (SI/SO e DECSC), e as bordas de ncurses saíam como `qqqq`;
+- faltava o DECCOLM com `?40`, que limpa a tela, zera as margens e leva o cursor ao início;
+- não havia resposta ao DECREQTPARM.
+
+### esctest2
+
+Comando:
 
 ```sh
-sudo apt install vttest
-glazeminal -- vttest        # menus 1, 2, 3, 6, 8 e 11.6, à mão
-# ou sem janela, por roteiro: bin/vtrun -script vttest.roteiro -- vttest
-
-git clone https://github.com/ThomasDickey/esctest2
-glazeminal -- python3 esctest2/esctest/esctest.py --expected-terminal=xterm \
-  --logfile=esctest.log --stop-on-failure=false
+bin/vtrun -cols 80 -rows 25 -script <(printf 'waitexit 20m\n') -- \
+  python3 esctest.py --expected-terminal=xterm --xterm-checksum=400 --timeout=0.3 --force --logfile=esctest.log
 ```
 
-Registrar aqui a taxa de aprovação e as falhas por categoria. Falha que bloqueia o critério da fase vira issue no milestone da Fase 1; as demais vão para a Fase 2.
+**526 de 640 passam (82%)**; 12 são bugs conhecidos do próprio esctest e 102 falham. A primeira rodada deu 275: sem DECRQCRA o esctest não lê a tela, e sem `CSI 18 t` nem começa.
+
+| Falhas | Categoria | Destino |
+|--------|-----------|---------|
+| 18 | XtermWinops (mover, redimensionar, iconificar, ler título) | fora do escopo; ler o título fica desligado de propósito (vetor de ataque) |
+| 44 | DECCARA/DECRARA (atributos em retângulo, VT420) | Fase 2, se algum app pedir |
+| 11 | DECRQSS (consulta de SGR, DECSTBM, DECSCUSR…) | Fase 2 |
+| 15 | SGR lido por `XTREPORTSGR` (extensão do xterm) | Fase 2, junto com o DECRQSS |
+| 9 | DECDSR (variantes ?xx n do VT420) | Fase 2 |
+| 3 | OSC 5 / 105 (cores especiais) | Fase 2 |
+| 2 | RIS do modo de título, DECID | DECID corrigido depois desta rodada |
+
+Corrigido durante a rodada: DECRQCRA, XTWINOPS 18/19/22/23, DECID.
 
 ## Apps
 
@@ -44,7 +71,7 @@ Capturas da janela real em `docs/img/`, tiradas com `GDK_BACKEND=x11` e `import 
 | neovim | ok: `:set number`, `50G`, tema escuro via OSC 11, régua | [captura](img/nvim.png) + vtrun |
 | less | ok: `-N`, PageDown, busca `/150` | [captura](img/less.png) + vtrun |
 | fzf | ok: lista, filtro `77`, marcador, contador, linha divisória | [captura](img/fzf.png) + vtrun |
-| tmux | **pendente** (não instalado) | — |
+| tmux | **pendente** (não instalado; ncurses com ACS agora funciona) | — |
 | htop | **pendente** (não instalado) | — |
 | mc | **pendente** (não instalado) | — |
 | lazygit | **pendente** (não instalado) | — |
