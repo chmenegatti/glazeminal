@@ -1,4 +1,4 @@
-module github.com/chmenegatti/terminal-glaze/spike-fase0
+module github.com/chmenegatti/glazeminal/spike-fase0
 
 go 1.27.1
 

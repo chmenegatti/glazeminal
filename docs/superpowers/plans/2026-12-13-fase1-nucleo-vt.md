@@ -14,7 +14,7 @@
 
 - Build com `CGO_ENABLED=0`. Nenhuma dependência com CGo.
 - Linux primeiro: GTK4 + webkitgtk-6.0 (o padrão do Glaze). macOS e Windows ficam para a Fase 8.
-- Módulo `github.com/chmenegatti/terminal-glaze` na raiz. `spike-fase0/` continua um módulo separado e intocado.
+- Módulo `github.com/chmenegatti/glazeminal` na raiz. `spike-fase0/` continua um módulo separado e intocado.
 - Ponte: WebSocket binário em `127.0.0.1` com token aleatório de 128 bits na query, e no máximo 2 frames em voo.
 - `TERM=xterm-256color` e `COLORTERM=truecolor` no processo filho. Terminfo próprio só depois.
 - Parser sem alocação no caminho quente (`go test -bench` mostra `0 allocs/op` em texto ASCII/SGR) e vazão ≥ 200 MB/s, o piso medido no spike.
@@ -35,7 +35,7 @@
 ## Estrutura de arquivos
 
 ```
-cmd/terminal-glaze/main.go          entrada: flags (-debug), chama app.Run
+cmd/glazeminal/main.go          entrada: flags (-debug), chama app.Run
 internal/vt/params.go               Params (parâmetros e subparâmetros)
 internal/vt/parser.go               máquina de estados + Handler
 internal/screen/cell.go             Color, Attr, Cell, Line
@@ -66,17 +66,17 @@ Makefile, .github/workflows/ci.yml
 
 ### Task 1: Estrutura do repositório e CI (#3)
 
-**Files:** Create `go.mod`, `cmd/terminal-glaze/main.go`, `internal/app/app.go`, `ui/{package.json,tsconfig.json,vite.config.ts,index.html,src/main.ts}`, `Makefile`, `.github/workflows/ci.yml`, `.gitignore`.
+**Files:** Create `go.mod`, `cmd/glazeminal/main.go`, `internal/app/app.go`, `ui/{package.json,tsconfig.json,vite.config.ts,index.html,src/main.ts}`, `Makefile`, `.github/workflows/ci.yml`, `.gitignore`.
 
 **Interfaces:**
 - Produces: `app.Run(opts app.Options) error` com `Options{Debug bool}`; `app.Assets fs.FS` (embed de `ui/dist`); alvos `make ui`, `make build`, `make test`, `make dev`.
 
-- [ ] **Step 1:** `go mod init github.com/chmenegatti/terminal-glaze`; adicionar glaze, pty, websocket, uniseg.
+- [ ] **Step 1:** `go mod init github.com/chmenegatti/glazeminal`; adicionar glaze, pty, websocket, uniseg.
 - [ ] **Step 2:** Scaffold do Vite (vanilla-ts) em `ui/`, com Vitest. `vite build` gera `ui/dist`; `internal/app` faz `//go:embed all:dist` a partir de um `ui/embed.go` (pacote `ui`, `var Dist embed.FS`).
-- [ ] **Step 3:** `app.Run` abre uma janela Glaze 1000×700 com título `terminal-glaze` e uma página que diz `ok`, servida por um `http.FileServerFS` em loopback.
-- [ ] **Step 4:** Makefile: `ui` (`cd ui && pnpm i && pnpm build`), `build` (`make ui && CGO_ENABLED=0 go build -o bin/terminal-glaze ./cmd/terminal-glaze`), `test` (`go vet ./... && go test -race ./... && cd ui && pnpm test --run`), `dev`.
+- [ ] **Step 3:** `app.Run` abre uma janela Glaze 1000×700 com título `glazeminal` e uma página que diz `ok`, servida por um `http.FileServerFS` em loopback.
+- [ ] **Step 4:** Makefile: `ui` (`cd ui && pnpm i && pnpm build`), `build` (`make ui && CGO_ENABLED=0 go build -o bin/glazeminal ./cmd/glazeminal`), `test` (`go vet ./... && go test -race ./... && cd ui && pnpm test --run`), `dev`.
 - [ ] **Step 5:** CI no `ubuntu-latest`: setup Go 1.26 + Node 22 + pnpm; `make test` e `make build`. Testes de GUI ficam fora do CI.
-- [ ] **Step 6:** Rodar `make build && ./bin/terminal-glaze`. Esperado: janela com "ok".
+- [ ] **Step 6:** Rodar `make build && ./bin/glazeminal`. Esperado: janela com "ok".
 - [ ] **Step 7:** Commit `chore: estrutura do repositório, Makefile e CI (#3)`.
 
 ### Task 2: Parser VT (#4)
@@ -180,7 +180,7 @@ type Modes struct {
 }
 func (s *Screen) Modes() Modes
 ```
-DEC privados: 1, 5, 6, 7, 12, 25, 47, 1047, 1048, 1049, 9, 1000, 1002, 1003, 1004, 1006, 1016, 2004, 2026. ANSI: 4 (IRM), 20 (LNM). Respostas via `Options.Reply`: DA1 `\x1b[?62;22;52c`, DA2 `\x1b[>1;10;0c`, DA3, DSR 5/6 (respeitando o DECOM), DECRQM (`CSI ? Ps $ p` → `CSI ? Ps;Pm $ y`, com 0–4 corretos), XTVERSION (`CSI > q` → `DCS > | terminal-glaze <versão> ST`), DECSCUSR, kitty `CSI > flags u` / `CSI < n u` / `CSI = flags;mode u` / `CSI ? u` (pilha de até 16).
+DEC privados: 1, 5, 6, 7, 12, 25, 47, 1047, 1048, 1049, 9, 1000, 1002, 1003, 1004, 1006, 1016, 2004, 2026. ANSI: 4 (IRM), 20 (LNM). Respostas via `Options.Reply`: DA1 `\x1b[?62;22;52c`, DA2 `\x1b[>1;10;0c`, DA3, DSR 5/6 (respeitando o DECOM), DECRQM (`CSI ? Ps $ p` → `CSI ? Ps;Pm $ y`, com 0–4 corretos), XTVERSION (`CSI > q` → `DCS > | glazeminal <versão> ST`), DECSCUSR, kitty `CSI > flags u` / `CSI < n u` / `CSI = flags;mode u` / `CSI ? u` (pilha de até 16).
 SyncOutput (2026): enquanto ativo, `TakeFrame` (Task 9) devolve nil; o modo se desliga sozinho após 150 ms, para nunca congelar a tela.
 
 - [ ] **Step 1: Testes que falham:** `TestAltScreen1049` (salva o cursor, limpa, restaura a tela principal intacta); `TestDECRQM` (`?2004` antes e depois de ligar → `;2$y` e `;1$y`; modo desconhecido → `;0$y`); `TestDSRWithOrigin`; `TestKittyStack` (push 1, push 3, `CSI ? u` → `\x1b[?3u`, pop → `\x1b[?1u`); `TestXTVERSION`; `TestSyncTimeout` (relógio injetável via `Options.Now func() time.Time`).
@@ -328,7 +328,7 @@ O token é comparado com `subtle.ConstantTimeCompare`. A página e o `/ws` recus
 
 ### Task 11: Sessão e aplicação de ponta a ponta
 
-**Files:** Create `internal/session/session.go`, `session_test.go`. Modify `internal/app/app.go`, `cmd/terminal-glaze/main.go`.
+**Files:** Create `internal/session/session.go`, `session_test.go`. Modify `internal/app/app.go`, `cmd/glazeminal/main.go`.
 
 **Interfaces:**
 - Consumes: `screen`, `input`, `bridge`.
@@ -340,7 +340,7 @@ func (s *Session) Handle(m bridge.ClientMsg)
 func (s *Session) Done() <-chan int // código de saída
 func (s *Session) Close()
 ```
-O shell vem de `$SHELL` (fallback `/bin/sh`), com `-l`, cwd `$HOME` e env + `TERM`/`COLORTERM`/`TERM_PROGRAM=terminal-glaze`. O loop de flush segue o spike: dispara a cada leitura ou ack, com no máximo 2 frames em voo. `EvTitle` muda o título da janela via `Dispatch`. `EvClipboard` vira controle `{"t":"clipboard","data":base64}`, e o front escreve no clipboard (a confirmação por permissão fica para a Fase 3; nesta fase OSC 52 é aceito). `EvBell` vira `{"t":"bell"}`. Quando o processo termina, a sessão escreve na tela `\r\n[processo terminou com código N — pressione uma tecla para fechar]`, e a próxima tecla manda `{"t":"close"}`, que fecha a janela.
+O shell vem de `$SHELL` (fallback `/bin/sh`), com `-l`, cwd `$HOME` e env + `TERM`/`COLORTERM`/`TERM_PROGRAM=glazeminal`. O loop de flush segue o spike: dispara a cada leitura ou ack, com no máximo 2 frames em voo. `EvTitle` muda o título da janela via `Dispatch`. `EvClipboard` vira controle `{"t":"clipboard","data":base64}`, e o front escreve no clipboard (a confirmação por permissão fica para a Fase 3; nesta fase OSC 52 é aceito). `EvBell` vira `{"t":"bell"}`. Quando o processo termina, a sessão escreve na tela `\r\n[processo terminou com código N — pressione uma tecla para fechar]`, e a próxima tecla manda `{"t":"close"}`, que fecha a janela.
 
 - [ ] **Step 1: Testes que falham** (sem GUI, com `out` capturado): `TestEchoRoundTrip` (cmd `cat`, `Handle(key 'a')`, um frame acaba contendo `a`); `TestExitMessage` (cmd `sh -c "exit 3"` → `Done()` dá 3 e a tela contém a mensagem com `código 3`); `TestCloseAfterExit` (tecla depois da saída → controle `close`); `TestBackpressure` (cmd `cat` de 5 MiB sem acks → no máximo 2 frames emitidos; depois dos acks, termina).
 - [ ] **Step 2:** FAIL → implementar → PASS (`go test -race ./internal/session/`).
@@ -394,6 +394,6 @@ Um `<textarea>` invisível, posicionado sobre o cursor, recebe o foco e os event
 - [ ] **Step 1:** Rodar o `vttest` (menus 1, 2, 3, 6, 8 e 11.6) e registrar em `docs/conformidade.md` o que passa e o que falha. Falhas viram issues novas no milestone da Fase 1, ou da Fase 2 se não bloquearem o critério.
 - [ ] **Step 2:** Rodar o esctest2 dentro do terminal (`esctest.py --expected-terminal=xterm`), registrar a taxa de aprovação e as falhas por categoria.
 - [ ] **Step 3:** Checklist de apps em `docs/conformidade.md`: vim, neovim, tmux (splits + mouse), htop, less, fzf, mc, lazygit. Cada um com uma linha "ok / problema", e capturas em `docs/img/`.
-- [ ] **Step 4:** Procedimento de latência por câmera em `docs/conformidade.md` (celular a 240 fps, 30 teclas, Ghostty × terminal-glaze × terminal-glaze `?desync=1`, contar frames entre a tecla tocar e o caractere aparecer). Os números ficam com o dono do projeto e vão para a #16.
+- [ ] **Step 4:** Procedimento de latência por câmera em `docs/conformidade.md` (celular a 240 fps, 30 teclas, Ghostty × glazeminal × glazeminal `?desync=1`, contar frames entre a tecla tocar e o caractere aparecer). Os números ficam com o dono do projeto e vão para a #16.
 - [ ] **Step 5:** `go test -bench . ./internal/vt/ ./internal/screen/` e flood de 100 MB (o mesmo arquivo do spike). Registrar e conferir: parser ≥ 200 MB/s, nenhum rAF > 50 ms.
 - [ ] **Step 6:** Commit `docs: conformidade, latência e critério da Fase 1 (#15, #16, #17)`.

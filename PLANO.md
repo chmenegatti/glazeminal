@@ -1,4 +1,4 @@
-# Plano — terminal-glaze
+# Plano — Glazeminal
 
 Princípio: **terminal usável no dia a dia antes de mídia e IA.** Cada fase termina com critério de **seguir / parar**. Linux primeiro (ambiente principal), macOS e Windows depois.
 
@@ -71,7 +71,7 @@ Decisões (minhas, para revisar):
 2. **Ponte por WebSocket binário em loopback**, não `Bind`/`Eval`. Formato de frame próprio (linhas alteradas + células compactas). Agrupado por frame (~16 ms) ou na hora quando for só eco de tecla. `Bind` fica só para comandos de UI. Token aleatório por sessão no handshake.
 3. **Renderer canvas 2D primeiro**, WebGL opcional depois. Canvas 2D é mais previsível no WebKitGTK.
 4. **UI em React + TypeScript + Vite**, empacotado no binário (`embed`) e servido pelo `app://` do Glaze.
-5. **Config em TOML** em `~/.config/terminal-glaze/`. A UI lê e grava esse arquivo; mudança no arquivo recarrega ao vivo.
+5. **Config em TOML** em `~/.config/glazeminal/`. A UI lê e grava esse arquivo; mudança no arquivo recarrega ao vivo.
 6. **Plugins em WASM via wazero** (pure Go, sem CGo, sandbox) mais um front opcional em HTML/JS dentro de iframe isolado.
 7. **Segredos no keyring do sistema** (`zalando/go-keyring`, Secret Service via D-Bus no Linux).
 8. **MCP com SDK oficial Go** (`modelcontextprotocol/go-sdk`) para servidor e cliente.
@@ -116,7 +116,7 @@ Tela de preferências com seções:
 ### 3.5 Mídia
 - **Protocolos padrão** (compatibilidade com yazi, chafa, timg, ranger, neovim image.nvim): Kitty graphics protocol, Sixel e iTerm2 inline images (OSC 1337).
 - **OSC próprio** para o que não existe em protocolo padrão: vídeo, áudio, HTML e gráficos. O Go valida o payload e o front renderiza na camada de mídia ancorada nas células.
-- **CLI auxiliar** `tg` no mesmo binário: `tg show foto.png`, `tg play video.mp4`, `tg music ~/Música`, `tg chart dados.csv`.
+- **CLI auxiliar** `glz` no mesmo binário: `glz show foto.png`, `glz play video.mp4`, `glz music ~/Música`, `glz chart dados.csv`.
 - **Player de música**: painel lateral ou split com playlist, fila, controles, capa e atalhos globais de mídia (MPRIS no Linux via D-Bus).
 - Vídeo: `<video>` no painel ou em popout; o que o WebView não decodificar cai no mpv externo.
 - Imagem em `cat`/`ls`: o plugin de preview mostra miniatura ao passar o mouse sobre um caminho.
@@ -132,7 +132,7 @@ Tela de preferências com seções:
 
 ### 3.7 Servidor MCP
 Expõe o terminal para agentes externos.
-- Transportes: stdio (`tg mcp`, que conecta ao terminal em execução por socket unix) e HTTP local com token.
+- Transportes: stdio (`glz mcp`, que conecta ao terminal em execução por socket unix) e HTTP local com token.
 - Ferramentas: `list_tabs`, `list_panes`, `read_pane` (scrollback/último bloco), `send_input`, `run_command` (num painel novo ou existente, esperando o fim do bloco via OSC 133), `split_pane`, `open_tab`, `show_media`, `notify`.
 - **Permissões** por ferramenta e por cliente: permitir sempre, perguntar ou negar. Escrita/execução vem com "perguntar" por padrão, com um prompt visual no painel alvo.
 - Log de auditoria de toda chamada, visível na UI.
@@ -143,7 +143,7 @@ Expõe o terminal para agentes externos.
 - **Backend** em WASM (wazero) com API host restrita às permissões. Qualquer linguagem que compile para WASI serve (Go/TinyGo, Rust, Zig).
 - **Frontend** opcional: HTML/JS num iframe sandbox, conversando por `postMessage` com uma API tipada.
 - **Pontos de extensão**: comandos da paleta, painéis laterais, decoradores de hint, handlers de OSC, temas, provedores de IA, ferramentas MCP extras.
-- **Instalação pelo GitHub**: colar `owner/repo` ou buscar na tela (busca pela topic `terminal-glaze-plugin`). Baixa o asset do release, confere o checksum, mostra as permissões pedidas e instala. Atualização avisada na UI. Assinatura (sigstore/minisign) numa fase posterior.
+- **Instalação pelo GitHub**: colar `owner/repo` ou buscar na tela (busca pela topic `glazeminal-plugin`). Baixa o asset do release, confere o checksum, mostra as permissões pedidas e instala. Atualização avisada na UI. Assinatura (sigstore/minisign) numa fase posterior.
 - Plugins de exemplo para validar a API: player de música (se não ficar no núcleo), preview de imagem, cliente de status do Kubernetes e o tema "importar do Ghostty".
 
 ## 4. Fases
@@ -184,7 +184,7 @@ Descartável. Responde: o WebView aguenta?
 
 ### Fase 4 — Mídia (3–4 semanas)
 - [ ] Kitty graphics, Sixel e iTerm2 (testados com yazi, chafa, timg).
-- [ ] OSC próprio + CLI `tg`.
+- [ ] OSC próprio + CLI `glz`.
 - [ ] Vídeo, áudio, player de música e MPRIS.
 
 ### Fase 5 — Chat de IA (3 semanas)
@@ -220,7 +220,7 @@ Descartável. Responde: o WebView aguenta?
 | Escopo | Nunca termina | Fases com seguir/parar; mídia, IA e plugins só depois da v0.1 usável |
 
 ## 6. Em aberto
-- Nome definitivo (verificar colisão no GitHub, Flathub e domínio).
+- ~~Nome definitivo~~ → **Glazeminal** (decidido em 2026-12-13; sem colisão no GitHub, Flathub e domínio ainda não verificados).
 - Player de música no núcleo ou como plugin de referência?
 - Licença (MIT, igual ao Glaze?).
 - Repositório: `chmenegatti/<nome>`, público desde o início ou só depois da v0.1?
