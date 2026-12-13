@@ -90,3 +90,12 @@ func (s *Screen) TakeFrame() *Frame {
 		blink: s.modes.CursorBlink, any: true}
 	return f
 }
+
+// Invalidate força o próximo frame a trazer a tela inteira e a paleta
+// (front novo depois de recarregar).
+func (s *Screen) Invalidate() {
+	s.mu.Lock()
+	s.sent = sentState{}
+	s.markAll()
+	s.mu.Unlock()
+}

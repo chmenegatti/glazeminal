@@ -8,4 +8,7 @@ require (
 	github.com/rivo/uniseg v0.4.7
 )
 
-require github.com/ebitengine/purego v0.11.3 // indirect
+require (
+	github.com/creack/pty v1.1.24 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
+)

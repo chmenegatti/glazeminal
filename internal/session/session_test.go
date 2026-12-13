@@ -1,0 +1,158 @@
+package session
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/input"
+)
+
+type sink struct {
+	mu     sync.Mutex
+	frames int
+	ctl    []string
+	notify chan struct{}
+}
+
+func newSink() *sink { return &sink{notify: make(chan struct{}, 1000)} }
+
+func (k *sink) out(b []byte) {
+	k.mu.Lock()
+	switch b[0] {
+	case 'F':
+		k.frames++
+	case 'C':
+		k.ctl = append(k.ctl, string(b[1:]))
+	}
+	k.mu.Unlock()
+	k.notify <- struct{}{}
+}
+
+func (k *sink) count() int { k.mu.Lock(); defer k.mu.Unlock(); return k.frames }
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout esperando %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func keyMsg(text string) bridge.ClientMsg {
+	return bridge.ClientMsg{T: "key", Key: &input.Key{Code: "Key" + strings.ToUpper(text), Key: text, Text: text, Kind: input.Press}}
+}
+
+func TestEchoRoundTrip(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"cat"}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Handle(keyMsg("a"))
+	waitFor(t, "eco do a", func() bool {
+		s.Handle(bridge.ClientMsg{T: "ack", N: 2})
+		return strings.HasPrefix(s.scr.Dump(), "a")
+	})
+	if k.count() == 0 {
+		t.Fatal("nenhum frame emitido")
+	}
+}
+
+func TestExitMessage(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "exit 3"}, Cols: 80, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	select {
+	case code := <-s.Done():
+		if code != 3 {
+			t.Fatalf("código = %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("processo não terminou")
+	}
+	if d := s.scr.Dump(); !strings.Contains(d, "[processo terminou com código 3 — pressione uma tecla para fechar]") {
+		t.Fatalf("tela:\n%s", d)
+	}
+}
+
+func TestCloseAfterExit(t *testing.T) {
+	closed := make(chan struct{})
+	s, err := Start(Options{Cmd: []string{"true"}, Cols: 80, Rows: 5, Out: func([]byte) {},
+		OnClose: func() { close(closed) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	<-s.Done()
+	s.Handle(keyMsg("x"))
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("tecla após o fim deveria fechar")
+	}
+}
+
+func TestBackpressure(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "big.txt")
+	os.WriteFile(f, []byte(strings.Repeat("linha de teste com algum texto\n", 5<<20/31)), 0o644)
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"cat", f}, Cols: 80, Rows: 24, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	time.Sleep(300 * time.Millisecond)
+	if n := k.count(); n > 2 {
+		t.Fatalf("sem ack saíram %d frames (máximo 2)", n)
+	}
+	done := false
+	for i := 0; i < 2000 && !done; i++ {
+		s.Handle(bridge.ClientMsg{T: "ack", N: 2})
+		select {
+		case <-s.Done():
+			done = true
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if !done {
+		t.Fatal("com acks o cat deveria terminar")
+	}
+}
+
+func TestClipboardAndTitleEvents(t *testing.T) {
+	k := newSink()
+	var title string
+	var mu sync.Mutex
+	s, err := Start(Options{
+		Cmd:  []string{"printf", `\033]0;meu título\007\033]52;c;b2zDoQ==\007`},
+		Cols: 40, Rows: 5, Out: k.out,
+		OnTitle: func(t string) { mu.Lock(); title = t; mu.Unlock() },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	<-s.Done()
+	waitFor(t, "eventos", func() bool {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		mu.Lock()
+		defer mu.Unlock()
+		return title == "meu título" && len(k.ctl) > 0
+	})
+	if !strings.Contains(k.ctl[0], `"t":"clipboard"`) || !strings.Contains(k.ctl[0], `b2zDoQ==`) {
+		t.Fatalf("controle = %v", k.ctl)
+	}
+}
