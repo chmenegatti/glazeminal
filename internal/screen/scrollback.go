@@ -1,0 +1,101 @@
+package screen
+
+// ring é o histórico de linhas que saíram pelo topo da tela principal.
+type ring struct {
+	buf   []*Line
+	start int
+	n     int
+	cap   int
+}
+
+// push guarda l e devolve a linha descartada (para reaproveitar), se houver.
+func (r *ring) push(l *Line) *Line {
+	if r.cap <= 0 {
+		return l
+	}
+	if r.n < r.cap {
+		if len(r.buf) < r.cap {
+			r.buf = append(r.buf, l)
+		} else {
+			r.buf[(r.start+r.n)%r.cap] = l
+		}
+		r.n++
+		return nil
+	}
+	old := r.buf[r.start]
+	r.buf[r.start] = l
+	r.start = (r.start + 1) % r.cap
+	return old
+}
+
+// at devolve a linha i, com 0 = a mais antiga.
+func (r *ring) at(i int) *Line { return r.buf[(r.start+i)%len(r.buf)] }
+
+func (r *ring) reset() { r.buf, r.start, r.n = nil, 0, 0 }
+
+// ScrollbackLen devolve quantas linhas há no histórico.
+func (s *Screen) ScrollbackLen() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sb.n
+}
+
+// Viewport devolve quantas linhas acima do fim o usuário rolou.
+func (s *Screen) Viewport() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.viewport
+}
+
+// ScrollViewport rola a visão do histórico (positivo = para cima).
+func (s *Screen) ScrollViewport(delta int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.modes.AltScreen {
+		return
+	}
+	v := min(max(s.viewport+delta, 0), s.sb.n)
+	if v != s.viewport {
+		s.viewport = v
+		s.markAll()
+	}
+}
+
+// Cursor devolve a posição do cursor na tela.
+func (s *Screen) Cursor() (x, y int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cur.x, s.cur.y
+}
+
+// toScrollback guarda a linha que saiu pelo topo e devolve uma linha
+// limpa para entrar embaixo (reaproveitada quando o histórico está cheio).
+func (s *Screen) toScrollback(l *Line) *Line {
+	old := s.sb.push(l)
+	if old == nil || len(old.Cells) != s.cols {
+		return newLine(s.cols, s.cur.pen.BG)
+	}
+	old.clear(0, s.cols, s.cur.pen.BG)
+	old.Wrapped = false
+	return old
+}
+
+func (s *Screen) clearScrollback() {
+	s.sb.reset()
+	if s.viewport != 0 {
+		s.viewport = 0
+		s.markAll()
+	}
+}
+
+// visibleLine devolve a linha y como o usuário a vê, considerando o viewport.
+func (s *Screen) visibleLine(y int) *Line {
+	if s.viewport == 0 {
+		return s.lines[y]
+	}
+	idx := s.sb.n - s.viewport + y
+	if idx < s.sb.n {
+		return s.sb.at(idx)
+	}
+	return s.lines[idx-s.sb.n]
+}

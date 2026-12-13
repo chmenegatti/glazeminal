@@ -5,6 +5,8 @@ package screen
 import (
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/chmenegatti/glazeminal/internal/vt"
 	"github.com/rivo/uniseg"
@@ -26,6 +28,34 @@ type Options struct {
 
 const maxClusters = 100_000
 
+// Larguras do BMP, calculadas uma vez no primeiro caractere não latino.
+var (
+	bmpWidth     [0x10000]uint8
+	bmpWidthOnce sync.Once
+)
+
+func widthOf(r rune) int { return min(max(uniseg.StringWidth(string(r)), 1), 2) }
+
+// runeWidth devolve 1 ou 2 (largura 0 vira 1: o caractere ocupa uma célula).
+func runeWidth(r rune) int {
+	if r < 0x300 {
+		return 1
+	}
+	if r >= 0x10000 {
+		return widthOf(r)
+	}
+	bmpWidthOnce.Do(func() {
+		for i := range bmpWidth {
+			if i >= 0xD800 && i < 0xE000 {
+				bmpWidth[i] = 1
+				continue
+			}
+			bmpWidth[i] = uint8(widthOf(rune(i)))
+		}
+	})
+	return int(bmpWidth[r])
+}
+
 type cursor struct {
 	x, y     int
 	pen      Cell // só atributos e cores
@@ -42,6 +72,7 @@ type Screen struct {
 	lines      []*Line
 	dirty      []bool
 	anyDirty   bool
+	allDirty   bool
 
 	cur   cursor
 	saved cursor
@@ -64,6 +95,10 @@ type Screen struct {
 
 	kitty     [2][]uint8 // pilhas do protocolo de teclado (principal, alternativa)
 	syncStart time.Time
+
+	sb       ring
+	viewport int
+	joinBuf  []byte
 }
 
 func New(cols, rows int, o Options) *Screen {
@@ -74,6 +109,7 @@ func New(cols, rows int, o Options) *Screen {
 		o.Now = time.Now
 	}
 	s := &Screen{o: o, clusterID: map[string]uint32{}}
+	s.sb.cap = o.Scrollback
 	s.modes = defaultModes()
 	s.p = vt.NewParser((*handler)(s))
 	s.cols, s.rows = clampSize(cols, rows)
@@ -92,11 +128,17 @@ func clampSize(cols, rows int) (int, int) {
 	return max(cols, 1), max(rows, 1)
 }
 
-// Write alimenta o parser com a saída do PTY.
-func (s *Screen) Write(b []byte) {
+// Write alimenta o parser com a saída do PTY. Saída nova volta o
+// viewport para o fim do histórico.
+func (s *Screen) Write(b []byte) (int, error) {
 	s.mu.Lock()
+	if s.viewport != 0 {
+		s.viewport = 0
+		s.markAll()
+	}
 	s.p.Write(b)
 	s.mu.Unlock()
+	return len(b), nil
 }
 
 func (s *Screen) Size() (cols, rows int) {
@@ -122,9 +164,19 @@ func (s *Screen) mark(y int) {
 	s.anyDirty = true
 }
 
+// markAll marca a tela inteira; o frame confere allDirty antes de dirty[y].
 func (s *Screen) markAll() {
-	for i := range s.dirty {
-		s.dirty[i] = true
+	s.allDirty = true
+	s.anyDirty = true
+}
+
+func (s *Screen) markRange(top, bot int) {
+	if top == 0 && bot == s.rows-1 {
+		s.markAll()
+		return
+	}
+	for y := top; y <= bot; y++ {
+		s.dirty[y] = true
 	}
 	s.anyDirty = true
 }
@@ -252,19 +304,70 @@ func (s *Screen) wrapLine() {
 }
 
 func (s *Screen) printASCII(b []byte) {
-	for _, c := range b {
-		s.printCell(rune(c), 0, 1)
+	for len(b) > 0 {
+		if s.cur.wrapNext || s.modes.Insert {
+			s.printCell(rune(b[0]), 0, 1)
+			b = b[1:]
+			continue
+		}
+		// caminho rápido: preenche o que cabe na linha de uma vez
+		l := s.lines[s.cur.y]
+		x := s.cur.x
+		n := min(len(b), s.cols-x)
+		s.fixWide(l, x)
+		s.fixWide(l, x+n-1)
+		c := s.cur.pen
+		c.Cluster = 0
+		c.Attr &^= WideHead | WideTail
+		cells := l.Cells[x : x+n]
+		for i, ch := range b[:n] {
+			c.Ch = rune(ch)
+			cells[i] = c
+		}
+		s.mark(s.cur.y)
+		s.lastX, s.lastY, s.lastOK = x+n-1, s.cur.y, true
+		s.lastCell, s.hasLast = c, true
+		s.cur.x = x + n
+		if s.cur.x >= s.cols {
+			s.cur.x = s.cols - 1
+			if s.modes.AutoWrap {
+				s.cur.wrapNext = true
+			}
+		}
+		b = b[n:]
 	}
+}
+
+// mayJoin diz se r pode estender o grapheme anterior sem chamar o uniseg.
+// Se o anterior é latino simples, só marcas, ZWJ/ZWNJ, modificadores de
+// emoji, tags e as marcas de som do katakana de meia largura juntam.
+func mayJoin(prev *Cell, r rune) bool {
+	if prev.Cluster != 0 || prev.Ch >= 0x300 {
+		return true
+	}
+	if r < 0x300 {
+		return false
+	}
+	return unicode.Is(unicode.M, r) || r == 0x200D || r == 0x200C ||
+		(r >= 0x1F3FB && r <= 0x1F3FF) || (r >= 0xE0020 && r <= 0xE007F) ||
+		r == 0xFF9E || r == 0xFF9F
 }
 
 func (s *Screen) printRune(r rune) {
 	// tenta juntar ao grapheme da última célula impressa
-	if s.lastOK && s.lastY < s.rows && s.lastX < s.cols {
+	if s.lastOK && s.lastY < s.rows && s.lastX < s.cols && mayJoin(&s.lines[s.lastY].Cells[s.lastX], r) {
 		l := s.lines[s.lastY]
 		prev := &l.Cells[s.lastX]
-		ps := s.cellText(prev)
-		joined := ps + string(r)
-		if uniseg.GraphemeClusterCount(joined) == 1 {
+		b := s.joinBuf[:0]
+		if prev.Cluster != 0 {
+			b = append(b, s.cluster(prev.Cluster)...)
+		} else {
+			b = utf8.AppendRune(b, prev.Ch)
+		}
+		b = utf8.AppendRune(b, r)
+		s.joinBuf = b
+		if _, rest, _, _ := uniseg.FirstGraphemeCluster(b, -1); len(rest) == 0 {
+			joined := string(b)
 			id := s.intern(joined)
 			if id != 0 {
 				prev.Cluster = id
@@ -290,11 +393,7 @@ func (s *Screen) printRune(r rune) {
 			return
 		}
 	}
-	w := uniseg.StringWidth(string(r))
-	if w == 0 {
-		w = 1
-	}
-	s.printCell(r, 0, min(w, 2))
+	s.printCell(r, 0, runeWidth(r))
 }
 
 func (s *Screen) insertBlank(n int) {
@@ -337,9 +436,8 @@ func (s *Screen) scrollUp(top, bot, n int) {
 	n = min(n, bot-top+1)
 	for ; n > 0; n-- {
 		first := s.lines[top]
-		if top == 0 {
-			s.toScrollback(first)
-			first = newLine(s.cols, s.cur.pen.BG)
+		if top == 0 && bot == s.rows-1 && !s.modes.AltScreen {
+			first = s.toScrollback(first)
 		} else {
 			first.clear(0, s.cols, s.cur.pen.BG)
 			first.Wrapped = false
@@ -347,10 +445,7 @@ func (s *Screen) scrollUp(top, bot, n int) {
 		copy(s.lines[top:bot], s.lines[top+1:bot+1])
 		s.lines[bot] = first
 	}
-	for y := top; y <= bot; y++ {
-		s.dirty[y] = true
-	}
-	s.anyDirty = true
+	s.markRange(top, bot)
 }
 
 func (s *Screen) scrollDown(top, bot, n int) {
@@ -362,14 +457,8 @@ func (s *Screen) scrollDown(top, bot, n int) {
 		copy(s.lines[top+1:bot+1], s.lines[top:bot])
 		s.lines[top] = last
 	}
-	for y := top; y <= bot; y++ {
-		s.dirty[y] = true
-	}
-	s.anyDirty = true
+	s.markRange(top, bot)
 }
-
-// toScrollback recebe a linha que saiu pelo topo da tela (Task 6).
-func (s *Screen) toScrollback(l *Line) {}
 
 func (s *Screen) clampCursor() {
 	s.cur.x = min(max(s.cur.x, 0), s.cols-1)

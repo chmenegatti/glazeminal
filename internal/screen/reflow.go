@@ -1,0 +1,176 @@
+package screen
+
+func isBlankCell(c *Cell) bool {
+	return (c.Ch == ' ' || c.Ch == 0) && c.Cluster == 0 && c.BG == 0 && c.Link == 0 &&
+		c.Attr&(Inverse|UnderlineMask|Strike|Overline) == 0
+}
+
+// Resize muda o tamanho. Na tela principal as linhas lógicas (com wrap)
+// são reagrupadas e o cursor fica sobre o mesmo caractere; a tela
+// alternativa só é cortada ou preenchida.
+func (s *Screen) Resize(cols, rows int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cols, rows = clampSize(cols, rows)
+	if cols == s.cols && rows == s.rows {
+		return
+	}
+	if s.modes.AltScreen {
+		mc := s.altCursor
+		s.mainLines, mc = s.reflow(s.mainLines, mc, cols, rows)
+		s.altCursor = mc
+		s.lines = cropLines(s.lines, s.cols, cols, rows)
+		s.altLines = nil
+	} else {
+		s.lines, s.cur = s.reflow(s.lines, s.cur, cols, rows)
+		s.altLines = nil
+	}
+	oldTabs := s.tabs
+	s.cols, s.rows = cols, rows
+	s.resetTabs()
+	copy(s.tabs, oldTabs)
+	s.top, s.bot = 0, rows-1
+	s.dirty = make([]bool, rows)
+	s.viewport = 0
+	s.clampCursor()
+	s.saved.x, s.saved.y = min(s.saved.x, cols-1), min(s.saved.y, rows-1)
+	s.lastOK = false
+	s.markAll()
+}
+
+func cropLines(lines []*Line, oldCols, cols, rows int) []*Line {
+	out := make([]*Line, rows)
+	for y := range out {
+		if y < len(lines) {
+			l := lines[y]
+			cells := make([]Cell, cols)
+			copy(cells, l.Cells)
+			for x := min(oldCols, len(l.Cells)); x < cols; x++ {
+				cells[x] = Cell{Ch: ' '}
+			}
+			if t := &cells[cols-1]; t.Attr&WideHead != 0 {
+				*t = Cell{Ch: ' ', BG: t.BG}
+			}
+			out[y] = &Line{Cells: cells}
+		} else {
+			out[y] = newLine(cols, 0)
+		}
+	}
+	return out
+}
+
+// reflow reagrupa histórico + tela em linhas lógicas e as quebra de novo.
+func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cursor) {
+	// 1. todas as linhas físicas: histórico + tela
+	phys := make([]*Line, 0, s.sb.n+len(lines))
+	for i := 0; i < s.sb.n; i++ {
+		phys = append(phys, s.sb.at(i))
+	}
+	curRow := len(phys) + cur.y
+	phys = append(phys, lines...)
+	// linhas vazias abaixo do cursor não são conteúdo
+	last := len(phys) - 1
+	for last > curRow && lineBlank(phys[last]) && !phys[last-1].Wrapped {
+		last--
+	}
+	phys = phys[:last+1]
+
+	// 2. linhas lógicas; guarda em qual e em que offset está o cursor
+	type logical struct{ cells []Cell }
+	var logs []logical
+	curLog, curOff := 0, 0
+	var acc []Cell
+	for i, l := range phys {
+		if i == curRow {
+			curLog, curOff = len(logs), len(acc)+cur.x
+			if cur.wrapNext {
+				curOff++
+			}
+		}
+		acc = append(acc, l.Cells...)
+		if !l.Wrapped || i == len(phys)-1 {
+			n := len(acc)
+			for n > 0 && isBlankCell(&acc[n-1]) {
+				n--
+			}
+			logs = append(logs, logical{cells: acc[:n]})
+			acc = nil
+		}
+	}
+	if len(logs) > curLog {
+		c := logs[curLog].cells
+		for len(c) <= curOff {
+			c = append(c, Cell{Ch: ' '})
+		}
+		logs[curLog].cells = c
+	}
+
+	// 3. quebra com a nova largura
+	var out []*Line
+	newCurRow, newCurX := 0, 0
+	for li, lg := range logs {
+		l := newLine(cols, 0)
+		x := 0
+		for ci := 0; ci < len(lg.cells); ci++ {
+			c := lg.cells[ci]
+			if c.Attr&WideTail != 0 {
+				continue
+			}
+			w := 1
+			if c.Attr&WideHead != 0 {
+				w = 2
+				if cols < 2 {
+					w = 1
+					c.Attr &^= WideHead
+				}
+			}
+			if x+w > cols {
+				l.Wrapped = true
+				out = append(out, l)
+				l = newLine(cols, 0)
+				x = 0
+			}
+			if li == curLog && ci == curOff {
+				newCurRow, newCurX = len(out), x
+			}
+			l.Cells[x] = c
+			if w == 2 {
+				t := c
+				t.Ch, t.Cluster = 0, 0
+				t.Attr = t.Attr&^WideHead | WideTail
+				l.Cells[x+1] = t
+			}
+			x += w
+		}
+		out = append(out, l)
+	}
+
+	// 4. as últimas `rows` linhas vão para a tela; o resto vira histórico
+	start := max(0, len(out)-rows)
+	if newCurRow < start { // cursor tem de ficar visível
+		start = newCurRow
+	}
+	s.sb.reset()
+	for _, l := range out[:start] {
+		s.sb.push(l)
+	}
+	screen := out[start:]
+	if len(screen) > rows {
+		screen = screen[:rows]
+	}
+	for len(screen) < rows {
+		screen = append(screen, newLine(cols, 0))
+	}
+	cur.x, cur.y = newCurX, newCurRow-start
+	cur.wrapNext = false
+	return screen, cur
+}
+
+func lineBlank(l *Line) bool {
+	for i := range l.Cells {
+		if !isBlankCell(&l.Cells[i]) {
+			return false
+		}
+	}
+	return true
+}

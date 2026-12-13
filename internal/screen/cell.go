@@ -67,9 +67,25 @@ func newLine(cols int, bg Color) *Line {
 	return l
 }
 
+// blankRow é uma linha de células vazias para copiar (memmove é mais
+// rápido que atribuir célula a célula).
+var blankRow = func() []Cell {
+	r := make([]Cell, 1024)
+	for i := range r {
+		r[i] = Cell{Ch: ' '}
+	}
+	return r
+}()
+
 func (l *Line) clear(x0, x1 int, bg Color) {
 	if x1 > len(l.Cells) {
 		x1 = len(l.Cells)
+	}
+	if bg == 0 {
+		for x := x0; x < x1; {
+			x += copy(l.Cells[x:x1], blankRow)
+		}
+		return
 	}
 	for x := x0; x < x1; x++ {
 		l.Cells[x] = Cell{Ch: ' ', BG: bg}

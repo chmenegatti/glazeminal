@@ -11,7 +11,8 @@ func (s *Screen) Dump() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rows := make([]string, s.rows)
-	for y, l := range s.lines {
+	for y := range s.rows {
+		l := s.visibleLine(y)
 		var b strings.Builder
 		for x := range l.Cells {
 			c := &l.Cells[x]

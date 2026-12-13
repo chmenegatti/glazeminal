@@ -286,13 +286,8 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 		copy(s.lines[top:bot], s.lines[top+1:bot+1])
 		s.lines[bot] = first
 	}
-	for y := top; y <= bot; y++ {
-		s.dirty[y] = true
-	}
-	s.anyDirty = true
+	s.markRange(top, bot)
 }
-
-func (s *Screen) clearScrollback() {}
 
 func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {}
 func (s *Screen) osc(data []byte)                                                    {}
