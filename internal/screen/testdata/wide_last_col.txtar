@@ -1,0 +1,8 @@
+-- size --
+5x2
+-- input --
+abcd日
+-- want --
+abcd
+日
+cursor=2,1

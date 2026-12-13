@@ -1,0 +1,9 @@
+-- size --
+5x3
+-- input --
+a\r\nb\r\nc\x1b[1;1H\x1bMz
+-- want --
+z
+a
+b
+cursor=1,0

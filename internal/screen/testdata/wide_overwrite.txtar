@@ -1,0 +1,7 @@
+-- size --
+5x2
+-- input --
+日本\x1b[1;2Ha\x1b[1;3Hb
+-- want --
+ ab
+cursor=3,0

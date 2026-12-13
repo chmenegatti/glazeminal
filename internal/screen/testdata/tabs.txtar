@@ -1,0 +1,8 @@
+-- size --
+20x2
+-- input --
+a\tb\x1b[3g\tc\r\n\x1b[5G\x1bH\r\tX
+-- want --
+a       b          c
+    X
+cursor=5,1
