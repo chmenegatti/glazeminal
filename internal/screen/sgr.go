@@ -5,14 +5,14 @@ import "github.com/chmenegatti/glazeminal/internal/vt"
 func (s *Screen) sgr(p *vt.Params) {
 	pen := &s.cur.pen
 	if p.Len() == 0 {
-		*pen = Cell{}
+		*pen = Cell{Link: pen.Link} // SGR 0 não fecha hyperlink
 		return
 	}
 	for i := 0; i < p.Len(); i++ {
 		v, _ := p.Raw(i)
 		switch {
 		case v == 0:
-			*pen = Cell{}
+			*pen = Cell{Link: pen.Link}
 		case v == 1:
 			pen.Attr |= Bold
 		case v == 2:

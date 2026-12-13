@@ -105,6 +105,8 @@ func (s *Screen) fullReset() {
 	s.leaveAlt()
 	s.modes = defaultModes()
 	s.kitty = [2][]uint8{}
+	s.palette = DefaultPalette()
+	s.paletteChanged = true
 	for _, l := range s.lines {
 		l.clear(0, s.cols, 0)
 		l.Wrapped = false
@@ -290,4 +292,3 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 }
 
 func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {}
-func (s *Screen) osc(data []byte)                                                    {}

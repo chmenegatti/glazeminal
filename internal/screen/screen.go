@@ -99,6 +99,14 @@ type Screen struct {
 	sb       ring
 	viewport int
 	joinBuf  []byte
+
+	palette        Palette
+	paletteChanged bool
+	title          string
+	titleChanged   bool
+	cwd            EvCwd
+	links          []string
+	linkID         map[string]uint16
 }
 
 func New(cols, rows int, o Options) *Screen {
@@ -108,7 +116,8 @@ func New(cols, rows int, o Options) *Screen {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	s := &Screen{o: o, clusterID: map[string]uint32{}}
+	s := &Screen{o: o, clusterID: map[string]uint32{}, linkID: map[string]uint16{}}
+	s.palette = DefaultPalette()
 	s.sb.cap = o.Scrollback
 	s.modes = defaultModes()
 	s.p = vt.NewParser((*handler)(s))

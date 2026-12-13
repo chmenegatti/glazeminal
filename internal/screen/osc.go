@@ -1,0 +1,255 @@
+package screen
+
+import (
+	"bytes"
+	"encoding/base64"
+	"fmt"
+	"net/url"
+	"strconv"
+	"strings"
+)
+
+type EvTitle struct{ Title string }
+type EvCwd struct{ Host, Path string }
+
+// EvClipboard é uma escrita via OSC 52. A aplicação decide se permite.
+type EvClipboard struct {
+	Target string
+	Data   []byte
+}
+type EvColorsChanged struct{}
+
+func (EvTitle) isEvent()         {}
+func (EvCwd) isEvent()           {}
+func (EvClipboard) isEvent()     {}
+func (EvColorsChanged) isEvent() {}
+
+// Palette tem as 256 cores indexadas e as cores padrão, em 0xRRGGBB.
+type Palette struct {
+	Colors         [256]uint32
+	FG, BG, Cursor uint32
+}
+
+var base16 = [16]uint32{
+	0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5,
+	0x666666, 0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff,
+}
+
+var colorNames = map[string]int{
+	"black": 0, "red": 1, "green": 2, "yellow": 3, "blue": 4, "magenta": 5, "cyan": 6, "white": 7,
+}
+
+// DefaultPalette é a paleta inicial (a Fase 2 a substitui pelo tema).
+func DefaultPalette() Palette {
+	var p Palette
+	copy(p.Colors[:], base16[:])
+	lv := [6]uint32{0, 95, 135, 175, 215, 255}
+	i := 16
+	for r := range 6 {
+		for g := range 6 {
+			for b := range 6 {
+				p.Colors[i] = lv[r]<<16 | lv[g]<<8 | lv[b]
+				i++
+			}
+		}
+	}
+	for k := range 24 {
+		v := uint32(8 + k*10)
+		p.Colors[232+k] = v<<16 | v<<8 | v
+	}
+	p.FG, p.BG, p.Cursor = 0xd4d4d4, 0x1e1e1e, 0xd4d4d4
+	return p
+}
+
+// Palette devolve a paleta atual.
+func (s *Screen) Palette() Palette {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.palette
+}
+
+// Link devolve a URI de um id de hyperlink.
+func (s *Screen) Link(id uint16) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id == 0 || int(id) > len(s.links) {
+		return "", false
+	}
+	return s.links[id-1], true
+}
+
+func parseColor(spec string) (uint32, bool) {
+	switch {
+	case strings.HasPrefix(spec, "rgb:"):
+		parts := strings.Split(spec[4:], "/")
+		if len(parts) != 3 {
+			return 0, false
+		}
+		var c uint32
+		for _, p := range parts {
+			if len(p) < 1 || len(p) > 4 {
+				return 0, false
+			}
+			v, err := strconv.ParseUint(p, 16, 16)
+			if err != nil {
+				return 0, false
+			}
+			maxV := uint64(1)<<(4*len(p)) - 1
+			c = c<<8 | uint32(v*255/maxV)
+		}
+		return c, true
+	case strings.HasPrefix(spec, "#") && (len(spec) == 7 || len(spec) == 4):
+		h := spec[1:]
+		if len(h) == 3 {
+			h = string([]byte{h[0], h[0], h[1], h[1], h[2], h[2]})
+		}
+		v, err := strconv.ParseUint(h, 16, 32)
+		return uint32(v), err == nil
+	}
+	if i, ok := colorNames[strings.ToLower(spec)]; ok {
+		return base16[i], true
+	}
+	return 0, false
+}
+
+func colorReply(c uint32) string {
+	r, g, b := c>>16&0xff, c>>8&0xff, c&0xff
+	return fmt.Sprintf("rgb:%04x/%04x/%04x", r*257, g*257, b*257)
+}
+
+func (s *Screen) colorsChanged() {
+	s.paletteChanged = true
+	s.markAll()
+	s.emit(EvColorsChanged{})
+}
+
+func (s *Screen) osc(data []byte) {
+	ps, rest, _ := bytes.Cut(data, []byte{';'})
+	n, err := strconv.Atoi(string(ps))
+	if err != nil {
+		return
+	}
+	arg := string(rest)
+	switch n {
+	case 0, 2:
+		s.title = arg
+		s.titleChanged = true
+		s.emit(EvTitle{Title: arg})
+	case 4:
+		parts := strings.Split(arg, ";")
+		changed := false
+		for i := 0; i+1 < len(parts); i += 2 {
+			idx, err := strconv.Atoi(parts[i])
+			if err != nil || idx < 0 || idx > 255 {
+				continue
+			}
+			if parts[i+1] == "?" {
+				s.reply(fmt.Appendf(nil, "\x1b]4;%d;%s\x1b\\", idx, colorReply(s.palette.Colors[idx])))
+			} else if c, ok := parseColor(parts[i+1]); ok {
+				s.palette.Colors[idx] = c
+				changed = true
+			}
+		}
+		if changed {
+			s.colorsChanged()
+		}
+	case 10, 11, 12:
+		changed := false
+		for i, spec := range strings.Split(arg, ";") {
+			k := n + i
+			if k > 12 {
+				break
+			}
+			dst := s.dynColor(k)
+			if spec == "?" {
+				s.reply(fmt.Appendf(nil, "\x1b]%d;%s\x1b\\", k, colorReply(*dst)))
+			} else if c, ok := parseColor(spec); ok {
+				*dst = c
+				changed = true
+			}
+		}
+		if changed {
+			s.colorsChanged()
+		}
+	case 104:
+		def := DefaultPalette()
+		if arg == "" {
+			s.palette.Colors = def.Colors
+		} else {
+			for _, p := range strings.Split(arg, ";") {
+				if i, err := strconv.Atoi(p); err == nil && i >= 0 && i < 256 {
+					s.palette.Colors[i] = def.Colors[i]
+				}
+			}
+		}
+		s.colorsChanged()
+	case 110, 111, 112:
+		def := DefaultPalette()
+		*s.dynColor(n - 100) = *def.dynColorOf(n - 100)
+		s.colorsChanged()
+	case 7:
+		u, err := url.Parse(arg)
+		if err != nil || u.Scheme != "file" {
+			return
+		}
+		s.cwd = EvCwd{Host: u.Host, Path: u.Path}
+		s.emit(s.cwd)
+	case 8:
+		params, uri, ok := strings.Cut(arg, ";")
+		if !ok {
+			return
+		}
+		s.cur.pen.Link = s.internLink(params, uri)
+	case 52:
+		target, payload, ok := strings.Cut(arg, ";")
+		if !ok || payload == "?" {
+			return // leitura do clipboard nunca é atendida
+		}
+		d, err := base64.StdEncoding.DecodeString(payload)
+		if err != nil {
+			return
+		}
+		if target == "" {
+			target = "c"
+		}
+		s.emit(EvClipboard{Target: target, Data: d})
+	}
+}
+
+func (s *Screen) dynColor(k int) *uint32 { return s.palette.dynColorOf(k) }
+
+func (p *Palette) dynColorOf(k int) *uint32 {
+	switch k {
+	case 10:
+		return &p.FG
+	case 11:
+		return &p.BG
+	}
+	return &p.Cursor
+}
+
+const maxLinks = 65535
+
+// internLink devolve o id do hyperlink (0 = sem link). Links com o mesmo
+// id= e a mesma URI são reaproveitados.
+func (s *Screen) internLink(params, uri string) uint16 {
+	if uri == "" {
+		return 0
+	}
+	key := uri
+	for _, kv := range strings.Split(params, ":") {
+		if id, ok := strings.CutPrefix(kv, "id="); ok && id != "" {
+			key = id + "\x00" + uri
+		}
+	}
+	if id, ok := s.linkID[key]; ok {
+		return id
+	}
+	if len(s.links) >= maxLinks {
+		return 0
+	}
+	s.links = append(s.links, uri)
+	id := uint16(len(s.links))
+	s.linkID[key] = id
+	return id
+}
