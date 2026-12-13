@@ -219,6 +219,8 @@ func (s *Screen) csi(p *vt.Params, priv byte, inter []byte, final byte) {
 			s.top, s.bot = t, b
 			s.moveTo(0, 0)
 		}
+	case 'm':
+		s.sgr(p)
 	case 's':
 		s.saveCursor()
 	case 'u':

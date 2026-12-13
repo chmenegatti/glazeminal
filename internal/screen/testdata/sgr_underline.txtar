@@ -1,0 +1,7 @@
+-- size --
+20x2
+-- input --
+\x1b[4:0mA\x1b[4:1mB\x1b[4:2mC\x1b[4:3mD\x1b[4:4mE\x1b[4:5mF
+\x1b[58;5;1mG\x1b[58:2::1:2:3mH\x1b[59mI\x1b[mJ
+-- want-attrs --
+AB[ul=1]C[ul=2]D[ul=3]E[ul=4]F[ul=5]G[ul=5,ulc=1:1]H[ul=5,ulc=2:010203]I[ul=5]J
