@@ -1,0 +1,143 @@
+// Package bridge é a ponte com o front: frame binário v1 (Go → JS),
+// mensagens JSON (JS → Go) e o servidor HTTP/WebSocket em loopback.
+package bridge
+
+import (
+	"encoding/binary"
+	"encoding/json"
+
+	"github.com/chmenegatti/glazeminal/internal/input"
+	"github.com/chmenegatti/glazeminal/internal/screen"
+)
+
+const (
+	ProtocolVersion = 1
+	HeaderBytes     = 26
+	CellBytes       = 20
+	paletteEntries  = 259
+)
+
+// Frame binário v1, little endian:
+//
+//	'F' u8 | ver u8 | seq u32 | cols u16 | rows u16 | cx u16 | cy u16
+//	cursor u8 (bit0 visível, bit1 pisca, bits2-3 estilo)
+//	flags u8 (bit0 paleta, bit1 título, bit2 vídeo reverso)
+//	viewport u32 | sblen u32 | nrows u16
+//	[paleta: 259 × u32 (256, fg, bg, cursor)] [título: u16 len + UTF-8]
+//	nrows × ( y u16 | nclusters u16 | nclusters × (x u16 | len u16 | UTF-8) | cols × célula )
+//	célula (20 bytes): ch u32 (bit31 = selecionada) | fg u32 | bg u32 | ul u32 | attr u16 | link u16
+func EncodeFrame(seq uint32, f *screen.Frame) []byte {
+	size := HeaderBytes
+	if f.Palette != nil {
+		size += paletteEntries * 4
+	}
+	if f.Title != nil {
+		size += 2 + len(*f.Title)
+	}
+	for _, l := range f.Lines {
+		size += 4 + len(l.Cells)*CellBytes
+		for _, c := range l.Clusters {
+			size += 4 + len(c)
+		}
+	}
+	b := make([]byte, 0, size)
+	le := binary.LittleEndian
+	b = append(b, 'F', ProtocolVersion)
+	b = le.AppendUint32(b, seq)
+	b = le.AppendUint16(b, uint16(f.Cols))
+	b = le.AppendUint16(b, uint16(f.Rows))
+	b = le.AppendUint16(b, uint16(f.CursorX))
+	b = le.AppendUint16(b, uint16(f.CursorY))
+	var cur byte
+	if f.CursorVisible {
+		cur |= 1
+	}
+	if f.CursorBlink {
+		cur |= 2
+	}
+	cur |= byte(f.Cursor&3) << 2
+	var flags byte
+	if f.Palette != nil {
+		flags |= 1
+	}
+	if f.Title != nil {
+		flags |= 2
+	}
+	if f.ReverseVideo {
+		flags |= 4
+	}
+	b = append(b, cur, flags)
+	b = le.AppendUint32(b, uint32(f.Viewport))
+	b = le.AppendUint32(b, uint32(f.ScrollbackLen))
+	b = le.AppendUint16(b, uint16(len(f.Lines)))
+	if p := f.Palette; p != nil {
+		for _, c := range p.Colors {
+			b = le.AppendUint32(b, c)
+		}
+		b = le.AppendUint32(b, p.FG)
+		b = le.AppendUint32(b, p.BG)
+		b = le.AppendUint32(b, p.Cursor)
+	}
+	if f.Title != nil {
+		b = le.AppendUint16(b, uint16(len(*f.Title)))
+		b = append(b, *f.Title...)
+	}
+	for _, l := range f.Lines {
+		b = le.AppendUint16(b, uint16(l.Y))
+		b = le.AppendUint16(b, uint16(len(l.Clusters)))
+		for x := range l.Cells { // ordem estável por coluna
+			if s, ok := l.Clusters[x]; ok {
+				b = le.AppendUint16(b, uint16(x))
+				b = le.AppendUint16(b, uint16(len(s)))
+				b = append(b, s...)
+			}
+		}
+		for x, c := range l.Cells {
+			ch := uint32(c.Ch)
+			if l.Selected != nil && l.Selected[x] {
+				ch |= 1 << 31
+			}
+			b = le.AppendUint32(b, ch)
+			b = le.AppendUint32(b, uint32(c.FG))
+			b = le.AppendUint32(b, uint32(c.BG))
+			b = le.AppendUint32(b, uint32(c.UL))
+			b = le.AppendUint16(b, uint16(c.Attr))
+			b = le.AppendUint16(b, c.Link)
+		}
+	}
+	return b
+}
+
+// EncodeControl monta uma mensagem de controle: 'C' + JSON.
+func EncodeControl(v any) []byte {
+	j, _ := json.Marshal(v)
+	return append([]byte{'C'}, j...)
+}
+
+// ClientMsg é uma mensagem do front. T: key|text|paste|mouse|resize|scroll|ack|select|copy|focus|close.
+type ClientMsg struct {
+	T     string       `json:"t"`
+	Key   *input.Key   `json:"key,omitempty"`
+	Mouse *input.Mouse `json:"mouse,omitempty"`
+	Text  string       `json:"text,omitempty"`
+	Cols  int          `json:"cols,omitempty"`
+	Rows  int          `json:"rows,omitempty"`
+	Delta int          `json:"delta,omitempty"`
+	N     int          `json:"n,omitempty"`
+	Sel   *SelMsg      `json:"sel,omitempty"`
+	In    bool         `json:"in,omitempty"`
+}
+
+// SelMsg: Op start|extend|clear; Mode = screen.SelMode.
+type SelMsg struct {
+	Op   string `json:"op"`
+	Col  int    `json:"col"`
+	Row  int    `json:"row"`
+	Mode uint8  `json:"mode"`
+}
+
+func ParseClientMsg(b []byte) (ClientMsg, error) {
+	var m ClientMsg
+	err := json.Unmarshal(b, &m)
+	return m, err
+}
