@@ -1,0 +1,143 @@
+package workspace
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+)
+
+type prefsReply struct {
+	T     string `json:"t"`
+	State struct {
+		Fields []struct {
+			Key    string `json:"key"`
+			InFile bool   `json:"inFile"`
+		} `json:"fields"`
+		Error string `json:"error"`
+	} `json:"state"`
+	Fonts struct {
+		OK bool `json:"ok"`
+	} `json:"fonts"`
+	Warning *struct{ Key, Text string } `json:"warning"`
+}
+
+type prefsSink struct {
+	mu   sync.Mutex
+	msgs []prefsReply
+}
+
+func (p *prefsSink) out(b []byte) {
+	if b[0] != 'C' {
+		return
+	}
+	var m prefsReply
+	if json.Unmarshal(b[1:], &m) == nil && m.T == "prefs" {
+		p.mu.Lock()
+		p.msgs = append(p.msgs, m)
+		p.mu.Unlock()
+	}
+}
+
+func (p *prefsSink) next(t *testing.T, n int) prefsReply {
+	t.Helper()
+	waitFor(t, "resposta prefs", func() bool { p.mu.Lock(); defer p.mu.Unlock(); return len(p.msgs) >= n })
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.msgs[n-1]
+}
+
+func newWSPrefs(t *testing.T, dir string) (*Workspace, *prefsSink) {
+	k := &prefsSink{}
+	w := New(Options{Cmd: []string{"sh"}, Dir: "/", Out: k.out, OnQuit: func() {}, ConfigDir: dir})
+	t.Cleanup(w.Close)
+	return w, k
+}
+
+func setMsg(name, value string) bridge.ClientMsg {
+	return bridge.ClientMsg{T: "prefs-set", Name: name, Value: json.RawMessage(value)}
+}
+
+func TestPrefsGetSendsState(t *testing.T) {
+	w, k := newWSPrefs(t, t.TempDir())
+	w.Handle(bridge.ClientMsg{T: "prefs-get"})
+	if r := k.next(t, 1); len(r.State.Fields) != 13 || r.State.Error != "" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestPrefsSetWritesAndReplies(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	w.Handle(setMsg("font.size", "16"))
+	r := k.next(t, 1)
+	if r.Warning != nil {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "config.toml"))
+	if !strings.Contains(string(b), "size = 16.0") {
+		t.Fatalf("arquivo:\n%s", b)
+	}
+	found := false
+	for _, f := range r.State.Fields {
+		if f.Key == "font.size" {
+			found = f.InFile
+		}
+	}
+	if !found {
+		t.Fatal("font.size não aparece como no arquivo")
+	}
+}
+
+func TestPrefsSetWarningNoWrite(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	w.Handle(setMsg("scrollback", "50"))
+	r := k.next(t, 1)
+	if r.Warning == nil || r.Warning.Key != "scrollback" || !strings.Contains(r.Warning.Text, "fora de") {
+		t.Fatalf("%+v", r.Warning)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "config.toml"))
+	if strings.Contains(string(b), "\nscrollback = 50") {
+		t.Fatalf("gravou:\n%s", b)
+	}
+}
+
+func TestPrefsSetNullRemoves(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("scrollback = 500\n"), 0o600)
+	w, k := newWSPrefs(t, dir)
+	w.Handle(setMsg("scrollback", "null"))
+	k.next(t, 1)
+	b, _ := os.ReadFile(filepath.Join(dir, "config.toml"))
+	if string(b) != "" {
+		t.Fatalf("arquivo: %q", b)
+	}
+}
+
+func TestPrefsNoConfigDir(t *testing.T) {
+	w, k := newWSPrefs(t, "")
+	w.Handle(bridge.ClientMsg{T: "prefs-get"})
+	if r := k.next(t, 1); r.State.Error == "" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestPrefsSetsInOrderNoLostEdit(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	for i := range 20 {
+		w.Handle(setMsg("font.padding", fmt.Sprint(i)))
+		w.Handle(setMsg("scrollback", fmt.Sprint(1000+i)))
+	}
+	k.next(t, 40)
+	b, _ := os.ReadFile(filepath.Join(dir, "config.toml"))
+	if !strings.Contains(string(b), "padding = 19") || !strings.Contains(string(b), "scrollback = 1019") {
+		t.Fatalf("edição perdida ou fora de ordem:\n%s", b)
+	}
+}
