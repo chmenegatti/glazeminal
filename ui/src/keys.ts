@@ -18,6 +18,7 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   hints: ['ctrl+shift+h'],
   new_tab: ['ctrl+shift+t'],
   paste: ['ctrl+shift+v'],
+  preferences: ['ctrl+comma'],
   prompt_next: ['ctrl+shift+down'],
   prompt_prev: ['ctrl+shift+up'],
   search: ['ctrl+shift+f'],
@@ -33,7 +34,7 @@ const NAMED: Record<string, string> = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   PageUp: 'pageup', PageDown: 'pagedown', Home: 'home', End: 'end', Tab: 'tab',
   Enter: 'enter', NumpadEnter: 'enter', Space: 'space', Insert: 'insert', Delete: 'delete',
-  Equal: 'equal', Minus: 'minus', NumpadAdd: 'plus', NumpadSubtract: 'minus',
+  Equal: 'equal', Minus: 'minus', Comma: 'comma', NumpadAdd: 'plus', NumpadSubtract: 'minus',
   Escape: 'escape', Backspace: 'backspace',
 };
 
@@ -71,6 +72,7 @@ const ACTIONS: Record<string, WindowAction | Shortcut> = {
   search: 'search',
   hints: 'hints',
   help: 'help',
+  preferences: 'preferences',
   prompt_prev: 'promptPrev',
   prompt_next: 'promptNext',
 };

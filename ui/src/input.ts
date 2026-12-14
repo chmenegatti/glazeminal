@@ -14,7 +14,7 @@ export function modsOf(e: ModKeys, caps = false, num = false): number {
 }
 
 export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset' |
-  'search' | 'promptPrev' | 'promptNext' | 'hints' | 'help';
+  'search' | 'promptPrev' | 'promptNext' | 'hints' | 'help' | 'preferences';
 
 let keymap = new Keymap(DEFAULT_KEYS);
 
@@ -145,6 +145,8 @@ export interface InputCtx {
   /** a janela ganhou/perdeu o foco do teclado */
   windowFocus?(on: boolean): void;
   toggleHelp?(): void;
+  /** Ctrl+, : tela de preferências */
+  openPrefs?(): void;
   /** tecla tomada por um modo (hints); true = consumida */
   captureKey?(e: KeyboardEvent): boolean;
   /** abre a barra de busca do painel */
@@ -223,6 +225,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'promptNext': toPane({ t: 'prompt', delta: 1, key: keyEventToMsg(e)?.key }); break;
       case 'hints': toPane({ t: 'hints' }); break;
       case 'help': ctx.toggleHelp?.(); break;
+      case 'preferences': ctx.openPrefs?.(); break;
     }
   };
 

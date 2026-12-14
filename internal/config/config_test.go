@@ -226,3 +226,44 @@ func TestEnsureFileCreatesCommentedDefaults(t *testing.T) {
 		t.Fatalf("sobrescreveu o arquivo editado: %q", b)
 	}
 }
+
+func TestParseDetailedKeys(t *testing.T) {
+	data := []byte("scrollback = 50\n[font]\nsize = 100\n")
+	_, ws, err := ParseDetailed(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, plain, _ := Parse(data)
+	if len(ws) != 2 || len(plain) != 2 {
+		t.Fatalf("avisos: %v / %v", ws, plain)
+	}
+	keys := map[string]string{}
+	for i, w := range ws {
+		keys[w.Key] = w.Text
+		if w.Text != plain[i] {
+			t.Errorf("texto %q != %q", w.Text, plain[i])
+		}
+	}
+	if keys["scrollback"] == "" || keys["font.size"] == "" {
+		t.Fatalf("chaves: %v", keys)
+	}
+}
+
+func TestLigaturesDefaultAndParse(t *testing.T) {
+	if Default().Font.Ligatures {
+		t.Fatal("padrão deve ser false")
+	}
+	c, _, err := Parse([]byte("[font]\nligatures = true\n"))
+	if err != nil || !c.Font.Ligatures {
+		t.Fatalf("ligatures: %v %v", c.Font.Ligatures, err)
+	}
+}
+
+func TestPreferencesAction(t *testing.T) {
+	if k := Default().Keys["preferences"]; len(k) != 1 || k[0] != "ctrl+comma" {
+		t.Fatalf("preferences = %v", k)
+	}
+	if n, err := NormalizeKey("Ctrl+Comma"); err != nil || n != "ctrl+comma" {
+		t.Fatalf("NormalizeKey = %q %v", n, err)
+	}
+}

@@ -35,6 +35,7 @@ const template = `# Configuração do Glazeminal. Descomente e mude o que quiser
 # size = 14                  # 6–72; Ctrl+= / Ctrl+- / Ctrl+0 partem daqui
 # line_height = 1.2          # 0,8–3
 # padding = 0                # margem em px em volta da área dos painéis (0–100)
+# ligatures = false          # ligaduras da fonte (->, =>, !=)
 
 # [theme]
 # name = "glazeminal"        # ver lista abaixo
