@@ -2,6 +2,7 @@ package session
 
 import (
 	"os"
+	"time"
 	"strings"
 	"sync"
 	"testing"
@@ -68,4 +69,21 @@ func TestControlsCarryPane(t *testing.T) {
 	}
 	waitFor(t, "bell com pane", func() bool { return has(`"t":"bell"`) })
 	waitFor(t, "modes com pane", func() bool { return has(`"mouse":true`) })
+}
+
+// Quem vê a mensagem de fim na tela pode apertar a tecla que fecha: nessa
+// hora a sessão já tem que estar marcada como encerrada.
+func TestExitedBeforeMessageShows(t *testing.T) {
+	for range 30 {
+		s := startQuiet(t, "exit 4")
+		deadline := time.Now().Add(5 * time.Second)
+		for !strings.Contains(s.Dump(), "código 4") { // sem dormir: a janela é curta
+			if time.Now().After(deadline) {
+				t.Fatal("timeout esperando a mensagem")
+			}
+		}
+		if !s.Exited() {
+			t.Fatal("mensagem na tela antes de Exited()")
+		}
+	}
 }

@@ -118,10 +118,12 @@ func Start(o Options) (*Session, error) {
 				code = -1
 			}
 		}
-		s.scr.Write(fmt.Appendf(nil, "\r\n\x1b[0m[processo terminou com código %d — pressione uma tecla para fechar]", code))
+		// marca antes de escrever: quem vê a mensagem e aperta uma tecla
+		// precisa encontrar a sessão já encerrada (senão a tecla vai ao PTY)
 		s.mu.Lock()
 		s.exited = true
 		s.mu.Unlock()
+		s.scr.Write(fmt.Appendf(nil, "\r\n\x1b[0m[processo terminou com código %d — pressione uma tecla para fechar]", code))
 		s.poke()
 		if s.o.OnExit != nil {
 			s.o.OnExit(code)
