@@ -11,19 +11,29 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"github.com/coder/websocket"
 )
 
 // Server serve o front e um único WebSocket em 127.0.0.1. Tudo fica sob
-// /<token>/: quem não sabe o token (128 bits) leva 403.
+// /<token>/: quem não sabe o token (128 bits) leva 403. Uma conexão nova
+// (página recarregada) substitui a anterior: a antiga é fechada e o onConn
+// dela termina antes do onConn da nova começar.
 type Server struct {
 	ln     net.Listener
 	srv    *http.Server
 	token  string
-	busy   atomic.Bool
 	onConn func(*Conn)
+
+	turn sync.Mutex // serializa a troca de conexão
+	mu   sync.Mutex
+	cur  *slot // conexão em uso (mu)
+}
+
+type slot struct {
+	ws     *websocket.Conn
+	cancel context.CancelFunc
+	done   chan struct{}
 }
 
 // Conn é a conexão WebSocket com o front.
@@ -73,18 +83,38 @@ func (s *Server) checkToken(path string) (string, bool) {
 }
 
 func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
-	if !s.busy.CompareAndSwap(false, true) {
-		http.Error(w, "já existe uma conexão", http.StatusConflict)
-		return
-	}
-	defer s.busy.Store(false)
+	s.turn.Lock()
 	ws, err := websocket.Accept(w, r, nil)
 	if err != nil {
+		s.turn.Unlock()
 		return
 	}
 	ws.SetReadLimit(4 << 20)
-	c := &Conn{ws: ws, ctx: r.Context()}
-	s.onConn(c)
+	s.mu.Lock()
+	prev := s.cur
+	s.mu.Unlock()
+	if prev != nil {
+		prev.cancel()
+		go prev.ws.Close(websocket.StatusGoingAway, "substituída por outra conexão")
+		<-prev.done
+	}
+	ctx, cancel := context.WithCancel(r.Context())
+	me := &slot{ws: ws, cancel: cancel, done: make(chan struct{})}
+	s.mu.Lock()
+	s.cur = me
+	s.mu.Unlock()
+	s.turn.Unlock()
+
+	defer func() {
+		s.mu.Lock()
+		if s.cur == me {
+			s.cur = nil
+		}
+		s.mu.Unlock()
+		cancel()
+		close(me.done)
+	}()
+	s.onConn(&Conn{ws: ws, ctx: ctx})
 	ws.Close(websocket.StatusNormalClosure, "")
 }
 

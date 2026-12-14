@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -155,18 +156,55 @@ func dial(t *testing.T, srv *Server) (*websocket.Conn, error) {
 
 var errConflict = os.ErrExist
 
-func TestServerSingleConn(t *testing.T) {
-	block := make(chan struct{})
-	srv, _ := NewServer(assets, func(c *Conn) { <-block })
+func TestSecondConnReplacesFirst(t *testing.T) {
+	var active, maxActive, calls atomic.Int32
+	srv, _ := NewServer(assets, func(c *Conn) {
+		calls.Add(1)
+		n := active.Add(1)
+		for {
+			m := maxActive.Load()
+			if n <= m || maxActive.CompareAndSwap(m, n) {
+				break
+			}
+		}
+		defer active.Add(-1)
+		for {
+			if _, err := c.Recv(); err != nil {
+				return
+			}
+		}
+	})
 	defer srv.Close()
-	defer close(block)
 	c1, err := dial(t, srv)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c1.CloseNow()
-	if _, err := dial(t, srv); err != errConflict {
-		t.Fatalf("segunda conexão deveria levar 409, veio %v", err)
+	waitCond(t, func() bool { return calls.Load() == 1 })
+	c2, err := dial(t, srv) // recarregar a página: não pode levar 409
+	if err != nil {
+		t.Fatalf("segunda conexão: %v", err)
+	}
+	defer c2.CloseNow()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if _, _, err := c1.Read(ctx); err == nil || ctx.Err() != nil {
+		t.Fatalf("a primeira conexão deveria ser fechada: %v", err)
+	}
+	waitCond(t, func() bool { return calls.Load() == 2 })
+	if m := maxActive.Load(); m != 1 {
+		t.Fatalf("onConn rodou em paralelo (%d)", m)
+	}
+}
+
+func waitCond(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("timeout")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
