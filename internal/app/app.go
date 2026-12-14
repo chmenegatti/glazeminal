@@ -39,12 +39,14 @@ func Serve(ctx context.Context, cmd []string, onTitle func(string), onQuit func(
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
+	hadGood := false
 	apply := func(l config.Loaded, err error) {
 		if err != nil {
 			log.Printf("glazeminal: %v", err)
-			ws.Notice(err.Error() + "\n(mantida a configuração anterior)")
+			ws.Notice(configErrorNotice(err, hadGood))
 			return
 		}
+		hadGood = true
 		ws.Apply(l)
 		ws.Notice(strings.Join(l.Warnings, "\n"))
 	}
@@ -113,4 +115,13 @@ func Run(opts Options) error {
 	w.Navigate(u)
 	w.Run()
 	return nil
+}
+
+// configErrorNotice é o aviso de uma config que não carregou: depois de
+// uma config boa ela continua valendo; na partida, valem os padrões.
+func configErrorNotice(err error, hadGood bool) string {
+	if hadGood {
+		return err.Error() + "\n(mantida a configuração anterior)"
+	}
+	return err.Error() + "\n(usando os padrões)"
 }

@@ -210,6 +210,7 @@ func Parse(data []byte) (Config, []string, error) {
 		c.Cursor.Blink = *v
 	}
 
+	explicit := map[string]bool{}
 	for action, keys := range f.Keys {
 		if !slices.Contains(Actions, action) {
 			w("config.toml: [keys] ação desconhecida %q", action)
@@ -228,11 +229,24 @@ func Parse(data []byte) (Config, []string, error) {
 		}
 		if ok {
 			c.Keys[action] = norm
+			explicit[action] = true
 		}
 	}
-	// conflitos: a tecla fica com a primeira ação em ordem alfabética
-	owner := map[string]string{}
+	// conflitos: atalho escrito pelo usuário vence o padrão; entre dois do
+	// mesmo tipo, fica a primeira ação em ordem alfabética
+	order := make([]string, 0, len(Actions))
 	for _, a := range Actions {
+		if explicit[a] {
+			order = append(order, a)
+		}
+	}
+	for _, a := range Actions {
+		if !explicit[a] {
+			order = append(order, a)
+		}
+	}
+	owner := map[string]string{}
+	for _, a := range order {
 		kept := Keys{}
 		for _, k := range c.Keys[a] {
 			if o, dup := owner[k]; dup {

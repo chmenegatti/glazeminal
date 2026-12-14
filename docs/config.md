@@ -15,7 +15,7 @@ Salvar o arquivo aplica na hora, sem reiniciar nada:
 ```toml
 # Comando de cada painel novo. Vazio = $SHELL -l.
 # `glazeminal -- comando` na linha de comando tem prioridade.
-shell = "/bin/zsh -l"
+shell = "/bin/zsh -l"      # dividido por espaços, sem aspas: para algo complexo, aponte um script
 
 # Linhas de histórico por painel (100–1 000 000).
 scrollback = 10000
@@ -74,7 +74,7 @@ Teclas aceitas:
 - edição: `tab`, `enter`, `space`, `insert`, `delete`, `escape`, `backspace`;
 - símbolos: `equal`, `minus`, `plus` (`plus` é o + do teclado numérico).
 
-Se duas ações usam a mesma tecla, a tecla fica com a primeira em ordem alfabética, e a janela mostra um aviso.
+Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o padrão da outra perde a tecla). Se as duas foram escritas por você, fica a primeira em ordem alfabética. Nos dois casos a janela mostra um aviso.
 
 | Ação | Padrão |
 |---|---|

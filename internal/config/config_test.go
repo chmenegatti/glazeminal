@@ -147,3 +147,18 @@ func TestDefaultKeysMatchUI(t *testing.T) {
 		t.Fatalf("keys.ts ≠ Default():\n%v\n%v", ui, Default().Keys)
 	}
 }
+
+// Atalho escrito pelo usuário vence um padrão na mesma tecla, mesmo que a
+// ação padrão venha antes na ordem alfabética.
+func TestExplicitKeyBeatsDefault(t *testing.T) {
+	c, w := mustParse(t, "[keys]\nzoom = \"ctrl+shift+w\"\n")
+	if !reflect.DeepEqual(c.Keys["zoom"], Keys{"ctrl+shift+w"}) {
+		t.Fatalf("zoom = %v", c.Keys["zoom"])
+	}
+	if len(c.Keys["close"]) != 0 {
+		t.Fatalf("close ainda tem %v", c.Keys["close"])
+	}
+	if len(w) != 1 || !strings.Contains(w[0], "close") {
+		t.Fatalf("avisos: %v", w)
+	}
+}
