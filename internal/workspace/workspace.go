@@ -430,9 +430,10 @@ func (w *Workspace) Notice(text string) {
 // conhece, e só depois as sessões reenviam a tela inteira. Um frame antigo
 // que escape antes do layout é descartado e coberto pelo reenvio.
 func (w *Workspace) Reattach(out func([]byte)) {
-	// Enquanto config, aviso e layout vão direto ao front novo, o que os
-	// painéis emitirem é descartado: cada um reenvia o frame completo no
-	// s.Reattach abaixo. Assim nenhum frame chega antes do layout.
+	// Enquanto config, aviso e layout vão direto ao front novo, o que sair
+	// por w.send é descartado. Cada sessão troca a saída para o front novo
+	// e invalida a tela de uma vez (session.Reattach), então nenhum delta
+	// chega antes do frame cheio nem antes do layout.
 	discard := func([]byte) {}
 	w.out.Store(&discard)
 	w.sendConfigTo(out)
@@ -443,7 +444,6 @@ func (w *Workspace) Reattach(out func([]byte)) {
 		out(bridge.EncodeControl(map[string]string{"t": "notice", "text": n}))
 	}
 	w.publishTo(out)
-	w.out.Store(&out)
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))
 	for _, s := range w.sess {
@@ -451,8 +451,9 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	}
 	w.mu.Unlock()
 	for _, s := range ss {
-		s.Reattach(w.send)
+		s.Reattach(out)
 	}
+	w.out.Store(&out)
 }
 
 // commandDone avisa (notificação + marca na aba) quando um comando longo

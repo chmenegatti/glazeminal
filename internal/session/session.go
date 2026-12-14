@@ -267,6 +267,9 @@ func (s *Session) flushLoop() {
 		s.inflight++
 		s.seq++
 		seq := s.seq
+		// out lido junto com o TakeFrame: um frame tirado antes de um
+		// Reattach vai para o front antigo, nunca na frente do frame cheio
+		out := *s.out.Load()
 		var ctl []byte
 		if m := s.modesNow(); s.sentMods == nil || *s.sentMods != m {
 			s.sentMods = &m
@@ -274,9 +277,9 @@ func (s *Session) flushLoop() {
 		}
 		s.mu.Unlock()
 		if ctl != nil {
-			s.send(ctl)
+			out(ctl)
 		}
-		s.send(bridge.EncodeFrame(s.o.Pane, seq, f))
+		out(bridge.EncodeFrame(s.o.Pane, seq, f))
 	}
 }
 
@@ -296,13 +299,15 @@ func (s *Session) modesNow() modesMsg {
 func (s *Session) Done() <-chan int { return s.done }
 
 // Reattach prepara a sessão para um front novo (recarga da página).
+// A troca de saída e a invalidação acontecem sob s.mu, a mesma trava do
+// TakeFrame no flushLoop: o primeiro frame do front novo é o cheio.
 func (s *Session) Reattach(out func([]byte)) {
-	s.out.Store(&out)
 	s.mu.Lock()
+	s.out.Store(&out)
 	s.inflight = 0
 	s.sentMods = nil
-	s.mu.Unlock()
 	s.scr.Invalidate()
+	s.mu.Unlock()
 	s.poke()
 }
 
