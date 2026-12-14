@@ -167,6 +167,8 @@ export interface Keyboard {
   focus(): void;
   /** tamanho da config: base de Ctrl+= / Ctrl+- / Ctrl+0 */
   setBaseFont(px: number): void;
+  /** tamanho em uso (com o zoom de Ctrl+= / Ctrl+-) */
+  currentFont(): number;
   placeIME(): void;
   pasteClipboard(pane: number): Promise<void>;
   guard: PasteGuard;
@@ -280,7 +282,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
   window.addEventListener('blur', () => reporter.blur(false));
   root.addEventListener('mousedown', () => focus());
   window.addEventListener('focus', focus);
-  return { focus, setBaseFont, placeIME, pasteClipboard, guard };
+  return { focus, setBaseFont, currentFont: () => fontSize, placeIME, pasteClipboard, guard };
 }
 
 /** Relata foco da janela uma vez por mudança; o foco ir para um elemento

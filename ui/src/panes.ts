@@ -6,6 +6,8 @@ import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboa
 import { chordOf, DEFAULT_KEYS, Keymap, windowAction } from './keys';
 import { ContextMenu, menuItems, urlAt } from './contextmenu';
 import { HelpOverlay } from './help';
+import { keepZoom } from './prefs';
+import { PrefsView, type PrefsMsg } from './prefsview';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
@@ -140,6 +142,17 @@ export class Panes {
   private keys: Record<string, string[]> = DEFAULT_KEYS; // atalhos em vigor (ajuda)
   private help?: HelpOverlay;
   private menu = new ContextMenu();
+  private prefs = new PrefsView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus());
+
+  /** Ctrl+, : abre a tela de preferências (ou traz o foco de volta a ela) */
+  openPrefs(): void {
+    this.help?.destroy();
+    this.help = undefined;
+    this.prefs.open();
+  }
+
+  /** config recarregada ou aviso novo: a tela relê o estado */
+  refreshPrefs(): void { this.prefs.refresh(); }
 
   /** botão direito no painel v: menu no ponto (x, y) */
   contextMenu(v: PaneView, x: number, y: number, at: MenuAt): void {
@@ -161,6 +174,7 @@ export class Panes {
       case 'search': this.openSearch(v); return;
       case 'hints': this.ctx.send({ t: 'hints', pane }); return;
       case 'help': this.toggleHelp(); return;
+      case 'preferences': this.openPrefs(); return;
       case 'open_config': this.ctx.send({ t: 'action', action: 'open-config' }); return;
     }
     const a = windowAction(id); // split_right, split_down, new_tab, close
@@ -180,6 +194,10 @@ export class Panes {
 
   /** teclado enquanto os hints ou a ajuda estão na tela */
   captureKey(e: KeyboardEvent): boolean {
+    if (this.prefs.isOpen) {
+      if (e.type === 'keydown') this.swallow.add(e.code);
+      return this.prefs.key(e);
+    }
     if (this.menu.isOpen) {
       if (e.type === 'keydown') this.swallow.add(e.code);
       return this.menu.key(e);
@@ -225,6 +243,9 @@ export class Panes {
   control(c: Control): void {
     const e = this.entries.get(Number(c.pane));
     switch (c.t) {
+      case 'prefs':
+        this.prefs.update(c as unknown as PrefsMsg);
+        break;
       case 'search':
         e?.search?.result(c as unknown as SearchResult);
         break;
@@ -247,6 +268,7 @@ export class Panes {
 
   /** config nova do Go: fonte, padding, seleção (atalhos: Task 6) */
   applyConfig(c: UIConfig): void {
+    const prevSize = this.config?.font.size;
     this.config = c;
     setKeymap(new Keymap(c.keys));
     this.keys = c.keys;
@@ -255,8 +277,10 @@ export class Panes {
     this.area.style.background = hex(c.background); // o padding fica na cor do tema
     document.body.style.background = hex(c.background);
     for (const e of this.entries.values()) e.view.renderer.setSelectionBG(c.selection);
-    this.kb?.setBaseFont(c.font.size);
-    this.setFont(fontSpec(c));
+    // o zoom da sessão (Ctrl+= / Ctrl+-) só cai quando o font.size muda
+    const size = keepZoom(prevSize ?? c.font.size, c.font.size, this.kb?.currentFont() ?? c.font.size);
+    if (prevSize !== c.font.size) this.kb?.setBaseFont(c.font.size);
+    this.setFont({ ...fontSpec(c), sizePx: size });
   }
 
   setFont(font: FontSpec): void {
