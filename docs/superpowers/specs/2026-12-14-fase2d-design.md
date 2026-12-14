@@ -2,10 +2,11 @@
 
 **Intenção.** Última parte da Fase 2 (PLANO §6): o terminal precisa aguentar uso diário como principal. Fechar a janela e reabrir deve trazer de volta as abas e splits onde estavam; os bugs menores adiados da Fase 1 e as falhas restantes do esctest2 saem do caminho antes da Fase 3.
 
-**Escopo (aprovado em 2026-12-14).** Três partes independentes, nesta ordem, num PR só:
+**Escopo (aprovado em 2026-12-14).** Quatro partes independentes, nesta ordem, num PR só:
 1. **#76** — pendências menores da revisão da Fase 1.
 2. **#75** — conformidade restante.
 3. **#28** — restauração de sessão, só a estrutura.
+4. **Menu de contexto** no botão direito (pedido em 2026-12-14).
 
 ## Abordagens (#28)
 
@@ -71,6 +72,15 @@ Cada item vira teste que falha antes e passa depois:
 - **OSC 5 / 105**: cores especiais (bold, underline…) aceitas e consultáveis; sem efeito de render além do que já existe.
 - **Critério de pronto** *(decisão minha)*: passam no esctest2 as categorias DECRQSS (11), XTREPORTSGR (15), DECDSR (9) e OSC 5/105 (3), ou seja, de 526 para pelo menos 564 de 640, sem regressão; o que não passar por bug do próprio esctest vai documentado. vttest 3 mostra £ e Latin-1 corretos.
 - **Charsets:** British (`ESC ( A`, `#` → `£`) e Latin-1 como G1 via SO (vttest 3).
+
+## Menu de contexto (botão direito, aprovado em 2026-12-14)
+
+- Botão direito no painel abre um menu HTML próprio no ponto do clique (o menu nativo do WebKit continua suprimido). Se o app pediu mouse (vim, htop), o clique direito vai para o app e **Shift+botão direito** força o menu.
+- Itens, nesta ordem: Copiar (desabilitado sem seleção), Colar, Selecionar tudo · Abrir link / Copiar link (só sobre link OSC 8 ou URL solta) · Dividir à direita, Dividir abaixo, Nova aba, Fechar painel · Buscar…, Hints, Abrir configuração…, Ajuda.
+- Cada item mostra o primeiro atalho configurado da ação (o mesmo `formatChord` da ajuda F1); item sem atalho não mostra nada.
+- Fecha com Esc, clique fora, rolagem, perda de foco da janela ou ao executar. Navegável por teclado (↑/↓, Enter); enquanto aberto, teclas não vão ao terminal.
+- Ações reaproveitam o que os atalhos já fazem. Novidades no Go: **Selecionar tudo** (histórico + tela) e **Abrir configuração** (ação `open-config`: cria `config.toml` com os padrões comentados se não existir e abre pelo `opener`).
+- Sem "Recortar" (a saída do terminal não é editável). "Abrir configuração" vira a tela de preferências na Fase 3.
 
 ## Fica com quem implementa
 
