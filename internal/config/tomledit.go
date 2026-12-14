@@ -15,7 +15,7 @@ var ErrUnsupported = errors.New("esta chave está escrita de um jeito que a tela
 
 var (
 	reHeader    = regexp.MustCompile(`^\s*\[\s*([A-Za-z0-9_-]+)\s*\]\s*(#.*)?$`)
-	reArrHeader = regexp.MustCompile(`^\s*\[\[`)
+	reArrHeader = regexp.MustCompile(`^\s*\[`) // qualquer outro cabeçalho: [[x]], [a.b], ["a"]
 	reCHeader   = regexp.MustCompile(`^\s*# ?\[\s*([A-Za-z0-9_-]+)\s*\]\s*(#.*)?$`)
 	reKey       = regexp.MustCompile(`^\s*([A-Za-z0-9_-]+(?:\s*\.\s*[A-Za-z0-9_-]+)*)\s*=`)
 	reCKey      = regexp.MustCompile(`^(\s*)# ?([A-Za-z0-9_-]+)\s*=`)
@@ -65,13 +65,21 @@ func SetKey(src []byte, key string, value any) ([]byte, error) {
 		curTable    = ""
 		ctxTable    = "" // tabela da linha comentada: a do último cabeçalho, ativo ou comentado
 		ctxHeader   = -1 // linha do "# [tabela]" em vigor, se ctxTable veio de um
+		firstAny    = -1 // primeiro cabeçalho, ativo ou comentado
+		// "# [tabela]" com chave ativa abaixo (antes do próximo cabeçalho
+		// ativo): descomentá-lo levaria essas chaves para a tabela
+		dirty = map[int]bool{}
+		open  []int // "# [tabela]" vistos desde o último cabeçalho ativo
 	)
 	for i := 0; i < len(lines); i++ {
 		l := body(i)
 		if m := reHeader.FindStringSubmatch(l); m != nil {
-			curTable, ctxTable, ctxHeader = m[1], m[1], -1
+			curTable, ctxTable, ctxHeader, open = m[1], m[1], -1, nil
 			if firstHeader < 0 {
 				firstHeader = i
+			}
+			if firstAny < 0 {
+				firstAny = i
 			}
 			if m[1] == table && table != "" {
 				if activeTable >= 0 {
@@ -82,14 +90,21 @@ func SetKey(src []byte, key string, value any) ([]byte, error) {
 			continue
 		}
 		if reArrHeader.MatchString(l) {
-			curTable, ctxTable, ctxHeader = "\x00", "\x00", -1
+			curTable, ctxTable, ctxHeader, open = "\x00", "\x00", -1, nil
 			if firstHeader < 0 {
 				firstHeader = i
+			}
+			if firstAny < 0 {
+				firstAny = i
 			}
 			continue
 		}
 		if m := reCHeader.FindStringSubmatch(l); m != nil {
 			ctxTable, ctxHeader = m[1], i
+			open = append(open, i)
+			if firstAny < 0 {
+				firstAny = i
+			}
 			continue
 		}
 		if m := reKey.FindStringSubmatchIndex(l); m != nil {
@@ -113,6 +128,9 @@ func SetKey(src []byte, key string, value any) ([]byte, error) {
 			}
 			if curTable == table && table != "" {
 				lastInTable = endLine
+			}
+			for _, h := range open {
+				dirty[h] = true
 			}
 			i = endLine
 			continue
@@ -160,7 +178,7 @@ func SetKey(src []byte, key string, value any) ([]byte, error) {
 		case c.ctable == table && c.header < 0:
 			ok = activeTable >= 0 // sob o [tabela] ativo
 		case c.ctable == table:
-			ok = activeTable < 0 // sob "# [tabela]" e a tabela não existe ativa
+			ok = activeTable < 0 && !dirty[c.header] // sob "# [tabela]" livre e a tabela não existe ativa
 		}
 		if !ok {
 			continue
@@ -196,8 +214,10 @@ func SetKey(src []byte, key string, value any) ([]byte, error) {
 		return append(out, lines[at:]...)
 	}
 	switch {
-	case table == "" && firstHeader >= 0:
-		return join(insert(firstHeader, newLine), trail), nil
+	case table == "" && firstAny >= 0:
+		// antes do primeiro cabeçalho, mesmo comentado: descomentá-lo depois
+		// não pode puxar a chave para dentro da tabela
+		return join(insert(firstAny, newLine), trail), nil
 	case table == "":
 		return join(insert(len(lines), newLine), trail), nil
 	case activeTable >= 0:

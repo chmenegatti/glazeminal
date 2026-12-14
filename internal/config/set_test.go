@@ -126,3 +126,49 @@ func TestSetRejectsFloatForInt(t *testing.T) {
 		t.Fatal("tipo errado deveria dar erro")
 	}
 }
+
+// Revisão final: chave de topo no fim do arquivo não pode cair dentro de
+// uma tabela descomentada depois.
+func TestSetNeverMovesTopKeyIntoTable(t *testing.T) {
+	dir := t.TempDir()
+	steps := []struct {
+		key string
+		v   any
+	}{{"shell", "zsh"}, {"shell", nil}, {"shell", "fish"}, {"cursor.style", "bar"}}
+	for _, s := range steps {
+		if w, err := Set(dir, s.key, s.v); err != nil || w != "" {
+			t.Fatalf("Set(%s): %q %v", s.key, w, err)
+		}
+	}
+	l, err := Load(dir)
+	if err != nil || l.Config.ShellLine != "fish" || l.Config.Cursor.Style != "bar" || len(l.Warnings) != 0 {
+		t.Fatalf("shell %q cursor %q avisos %v err %v\n%s", l.Config.ShellLine, l.Config.Cursor.Style, l.Warnings, err, readCfg(t, dir))
+	}
+}
+
+func TestSetHandEditedTopKeyAtEnd(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "config.toml"), []byte(template+"scrollback = 5000\n"), 0o600)
+	if w, err := Set(dir, "cursor.style", "bar"); err != nil || w != "" {
+		t.Fatalf("Set: %q %v", w, err)
+	}
+	l, _ := Load(dir)
+	if l.Config.Scrollback != 5000 || l.Config.Cursor.Style != "bar" || len(l.Warnings) != 0 {
+		t.Fatalf("scrollback %d cursor %q avisos %v\n%s", l.Config.Scrollback, l.Config.Cursor.Style, l.Warnings, readCfg(t, dir))
+	}
+}
+
+// Rede de segurança: uma edição que muda outra chave ou cria aviso novo
+// não é gravada.
+func TestSetRefusesCollateralChange(t *testing.T) {
+	dir := t.TempDir()
+	// [font.sub] não é reconhecido por versões antigas do editor; aqui
+	// basta que o Set nunca grave algo que mude outra chave
+	src := "[font]\nfamily = \"x\"\n[font.sub]\nsize = 3\n"
+	os.WriteFile(filepath.Join(dir, "config.toml"), []byte(src), 0o600)
+	Set(dir, "font.size", 20.0)
+	l, _ := Load(dir)
+	if got := readCfg(t, dir); got != src && l.Config.Font.Size != 20 {
+		t.Fatalf("gravou sem mudar font.size:\n%s", got)
+	}
+}

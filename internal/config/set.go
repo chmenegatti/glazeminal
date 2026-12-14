@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -109,7 +111,8 @@ func Set(dir, key string, value any) (warning string, err error) {
 	if err != nil {
 		return "", err
 	}
-	_, warns, err := ParseDetailed(out)
+	oldCfg, oldWarns, _ := ParseDetailed(src)
+	newCfg, warns, err := ParseDetailed(out)
 	if err != nil {
 		return "", err
 	}
@@ -117,6 +120,26 @@ func Set(dir, key string, value any) (warning string, err error) {
 		if w.Key == key {
 			return w.Text, nil
 		}
+	}
+	// rede de segurança: a edição só pode mudar a própria chave e não pode
+	// criar aviso novo em outra
+	had := map[string]bool{}
+	for _, w := range oldWarns {
+		had[w.Text] = true
+	}
+	for _, w := range warns {
+		if !had[w.Text] {
+			return "", ErrUnsupported
+		}
+	}
+	ov, nv := prefValues(oldCfg), prefValues(newCfg)
+	for k := range ov {
+		if k != key && ov[k] != nv[k] {
+			return "", ErrUnsupported
+		}
+	}
+	if !maps.EqualFunc(oldCfg.Keys, newCfg.Keys, slices.Equal) {
+		return "", ErrUnsupported
 	}
 	if key == "theme.name" && value != nil {
 		themes, _ := Themes(filepath.Join(dir, "themes"))

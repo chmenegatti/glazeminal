@@ -172,3 +172,22 @@ func TestTomlValue(t *testing.T) {
 		}
 	}
 }
+
+func TestSetKeyUnknownHeadersAreTables(t *testing.T) {
+	got := setOK(t, "[font]\nfamily = \"x\"\n[font.sub]\nsize = 3\n", "font.size", 20.0)
+	if want := "[font]\nfamily = \"x\"\nsize = 20.0\n[font.sub]\nsize = 3\n"; got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+	got = setOK(t, "[theme.x]\nshell = \"a\"\n", "shell", "zsh")
+	if want := "shell = \"zsh\"\n[theme.x]\nshell = \"a\"\n"; got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestSetKeyCommentedHeaderWithActiveKeysBelow(t *testing.T) {
+	got := setOK(t, "# [cursor]\n# style = \"block\"\nscrollback = 5000\n", "cursor.style", "bar")
+	c, w, err := Parse([]byte(got))
+	if err != nil || len(w) != 0 || c.Scrollback != 5000 || c.Cursor.Style != "bar" {
+		t.Fatalf("%v %v %+v\n%s", w, err, c.Cursor, got)
+	}
+}
