@@ -30,6 +30,7 @@ const ctx: InputCtx = {
   captureKey: (e) => panes.captureKey(e),
   toggleHelp: () => panes.toggleHelp(),
   openPrefs: () => panes.openPrefs(),
+  modalFocus: () => panes.modalFocus(),
   contextMenu: (v, x, y, at) => panes.contextMenu(v, x, y, at),
 };
 const currentFont = (): FontSpec => (panes.config ? fontSpec(panes.config) : font);

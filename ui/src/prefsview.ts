@@ -44,11 +44,19 @@ export class PrefsView {
 
   get isOpen(): boolean { return this.el !== undefined; }
 
+  /** onde pôr o foco ao voltar à janela: o campo que o tinha ou a busca */
+  focusTarget(): HTMLElement | null {
+    if (!this.el) return null;
+    return this.lastFocus && this.el.contains(this.lastFocus) ? this.lastFocus : (this.search ?? null);
+  }
+  private lastFocus?: HTMLElement;
+
   open(): void {
     if (this.el) { this.search?.focus(); return; }
     const el = h('div', 'prefs');
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'Preferências');
+    el.dataset.glzInternal = ''; // foco aqui não é saída da janela (input.ts)
     const head = h('div', 'prefs-head');
     head.append(h('span', 'prefs-title', 'Preferências'));
     const close = h('button', 'prefs-x', '×');
@@ -73,6 +81,7 @@ export class PrefsView {
     el.append(head, search, main);
     el.addEventListener('keydown', (e) => this.onKey(e));
     el.addEventListener('keyup', (e) => e.stopPropagation());
+    el.addEventListener('focusin', (e) => { this.lastFocus = e.target as HTMLElement; });
     document.body.append(el);
     this.el = el;
     this.body = body;

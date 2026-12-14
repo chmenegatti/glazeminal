@@ -151,6 +151,9 @@ export class Panes {
     this.prefs.open();
   }
 
+  /** foco ao voltar à janela com a tela de preferências aberta */
+  modalFocus(): HTMLElement | null { return this.prefs.focusTarget(); }
+
   /** config recarregada ou aviso novo: a tela relê o estado */
   refreshPrefs(): void { this.prefs.refresh(); }
 

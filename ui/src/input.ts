@@ -147,6 +147,8 @@ export interface InputCtx {
   toggleHelp?(): void;
   /** Ctrl+, : tela de preferências */
   openPrefs?(): void;
+  /** elemento que deve receber o foco quando a janela volta (camada modal aberta) */
+  modalFocus?(): HTMLElement | null;
   /** tecla tomada por um modo (hints); true = consumida */
   captureKey?(e: KeyboardEvent): boolean;
   /** abre a barra de busca do painel */
@@ -275,14 +277,22 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
   });
   ta.addEventListener('focus', () => reporter.focus());
   // foco indo para a barra de busca (dentro do terminal) não é saída da janela
-  ta.addEventListener('blur', (e) => {
-    const to = e.relatedTarget;
-    reporter.blur(to instanceof Node && root.contains(to));
-  });
+  // (nem para a tela de preferências, que fica fora do root)
+  ta.addEventListener('blur', (e) => reporter.blur(insideTerminal(e.relatedTarget, root)));
   window.addEventListener('blur', () => reporter.blur(false));
   root.addEventListener('mousedown', () => focus());
-  window.addEventListener('focus', focus);
+  // de volta à janela: o foco vai para a camada aberta (preferências), se houver
+  window.addEventListener('focus', () => { const m = ctx.modalFocus?.(); if (m) m.focus(); else focus(); });
   return { focus, setBaseFont, currentFont: () => fontSize, placeIME, pasteClipboard, guard };
+}
+
+/** O elemento que recebeu o foco é do próprio terminal (dentro do root,
+ * ou numa camada marcada data-glz-internal, como as preferências)? */
+export function insideTerminal(to: unknown, root: { contains(n: never): boolean }): boolean {
+  if (!to || typeof to !== 'object') return false;
+  if (root.contains(to as never)) return true;
+  const c = (to as { closest?: (sel: string) => unknown }).closest;
+  return typeof c === 'function' && c.call(to, '[data-glz-internal]') != null;
 }
 
 /** Relata foco da janela uma vez por mudança; o foco ir para um elemento
