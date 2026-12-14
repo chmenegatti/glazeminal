@@ -211,3 +211,41 @@ func TestDECID(t *testing.T) {
 		t.Fatalf("DECID: %q", got)
 	}
 }
+
+func TestResizeInAlt47KeepsMainCursor(t *testing.T) {
+	s := New(20, 10, Options{})
+	for i := 1; i <= 30; i++ {
+		fmt.Fprintf(s, "linha%02d", i)
+		if i < 30 {
+			s.Write([]byte("\r\n"))
+		}
+	}
+	// 1049 deixa um altCursor velho em (0,0); o cursor volta ao fim
+	s.Write([]byte("\x1b[H\x1b[?1049h\x1b[?1049l\x1b[10;8H\x1b[?47h"))
+	s.Resize(20, 5)
+	s.Write([]byte("\x1b[?47l"))
+	if got := s.Dump(); !strings.Contains(got, "linha30") {
+		t.Fatalf("última linha sumiu da principal: %q", got)
+	}
+}
+
+func TestAltScreenClearsSelection(t *testing.T) {
+	for _, seq := range []string{"\x1b[?1049h", "\x1b[?47h", "\x1b[?1047h"} {
+		s := New(20, 5, Options{})
+		s.Write([]byte("palavra"))
+		s.SelectStart(Point{Col: 1, Row: 0}, SelWord)
+		if s.SelectionText() == "" {
+			t.Fatal("seleção não começou")
+		}
+		s.Write([]byte(seq))
+		if got := s.SelectionText(); got != "" {
+			t.Fatalf("%q: seleção sobreviveu à troca de tela: %q", seq, got)
+		}
+		s.SelectStart(Point{Col: 1, Row: 0}, SelChar)
+		s.SelectExtend(Point{Col: 3, Row: 0})
+		s.Write([]byte("\x1b[?1049l\x1b[?47l\x1b[?1047l"))
+		if got := s.SelectionText(); got != "" {
+			t.Fatalf("%q: seleção sobreviveu à volta: %q", seq, got)
+		}
+	}
+}

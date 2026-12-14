@@ -88,6 +88,9 @@ func (s *Screen) enterAlt(clear bool) {
 	if s.modes.AltScreen {
 		return
 	}
+	// cursor da principal: âncora do reflow num resize dentro da alternativa
+	// (o 1049 também o restaura ao sair)
+	s.altCursor = s.cur
 	s.mainLines = s.lines
 	if len(s.altLines) != s.rows || (len(s.altLines) > 0 && len(s.altLines[0].Cells) != s.cols) {
 		s.altLines = make([]*Line, s.rows)
@@ -97,6 +100,7 @@ func (s *Screen) enterAlt(clear bool) {
 	}
 	s.lines = s.altLines
 	s.modes.AltScreen = true
+	s.sel.active = false
 	s.dropMatches()
 	if clear {
 		for _, l := range s.lines {
@@ -116,6 +120,7 @@ func (s *Screen) leaveAlt() {
 	s.lines = s.mainLines
 	s.mainLines = nil
 	s.modes.AltScreen = false
+	s.sel.active = false
 	s.dropMatches()
 	s.lastOK = false
 	s.markAll()
@@ -175,10 +180,7 @@ func (s *Screen) setDECMode(mode int, on bool) {
 		}
 	case 1049:
 		if on {
-			if !s.modes.AltScreen {
-				s.altCursor = s.cur
-				s.enterAlt(true)
-			}
+			s.enterAlt(true)
 		} else if s.modes.AltScreen {
 			s.leaveAlt()
 			s.cur = s.altCursor
