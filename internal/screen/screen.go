@@ -95,6 +95,9 @@ type Screen struct {
 	altLines  []*Line
 	altCursor cursor // cursor salvo pelo 1049
 	sca, sace int    // DECSCA e DECSACE: só guardados para o DECRQSS
+	// cores especiais do OSC 5 (padrão = cor do texto quando não definidas)
+	special    [5]uint32
+	specialSet [5]bool
 
 	kitty     [2][]uint8 // pilhas do protocolo de teclado (principal, alternativa)
 	syncStart time.Time

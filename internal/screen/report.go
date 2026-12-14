@@ -135,3 +135,44 @@ func (s *Screen) xtreportsgr(p *vt.Params) {
 	}
 	s.reply([]byte("\x1b[" + strings.Join(common, ";") + "m"))
 }
+
+// decdsr responde as variantes CSI ? Ps n do VT420 com "não há" ou "não
+// suportado": impressora, UDK, teclado, locator, macros, checksum,
+// integridade e várias sessões.
+func (s *Screen) decdsr(p *vt.Params) {
+	var r string
+	switch p.Get(0, 0) {
+	case 15:
+		r = "\x1b[?13n" // sem impressora
+	case 25:
+		r = "\x1b[?20n" // UDK destravadas
+	case 26:
+		r = "\x1b[?27;1n" // teclado norte-americano (nível 2, como o DA2)
+	case 53, 55:
+		r = "\x1b[?50n" // sem locator DEC
+	case 56:
+		r = "\x1b[?57;0n"
+	case 62:
+		r = "\x1b[0*{" // sem espaço de macros
+	case 63:
+		r = fmt.Sprintf("\x1bP%d!~0000\x1b\\", p.Get(1, 0))
+	case 75:
+		r = "\x1b[?70n" // sem erros de comunicação
+	case 85:
+		r = "\x1b[?83n" // sem várias sessões
+	default:
+		return
+	}
+	s.reply([]byte(r))
+}
+
+// xtgettcap responde DCS + q <nomes em hex> ST. Só "Co" (número de cores,
+// que o esctest usa para achar as cores especiais em OSC 4); o resto
+// responde como desconhecido.
+func (s *Screen) xtgettcap(data string) {
+	if strings.EqualFold(data, "436F") {
+		s.reply([]byte("\x1bP1+r436F=323536\x1b\\")) // "256"
+		return
+	}
+	s.reply([]byte("\x1bP0+r\x1b\\"))
+}

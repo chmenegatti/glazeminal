@@ -119,6 +119,8 @@ func (s *Screen) fullReset() {
 	s.top, s.bot = 0, s.rows-1
 	s.leaveAlt()
 	s.modes = defaultModes()
+	clear(s.specialSet[:])
+	s.sca, s.sace = 0, 0
 	s.modes.CursorStyle, s.modes.CursorBlink = s.baseCursor, s.baseBlink
 	s.appCursor = false
 	s.kitty = [2][]uint8{}
@@ -322,6 +324,9 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {
 	if priv == 0 && len(inter) == 1 && inter[0] == '$' && final == 'q' && p.Len() == 0 {
 		s.decrqss(string(data))
+	}
+	if priv == 0 && len(inter) == 1 && inter[0] == '+' && final == 'q' && p.Len() == 0 {
+		s.xtgettcap(string(data))
 	}
 }
 

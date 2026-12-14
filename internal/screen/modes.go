@@ -278,6 +278,8 @@ func (s *Screen) csiPrivate(p *vt.Params, priv byte, final byte) {
 			v, _ := p.Raw(i)
 			s.setDECMode(v, final == 'h')
 		}
+	case priv == '?' && final == 'n' && p.Get(0, 0) != 6:
+		s.decdsr(p)
 	case priv == '?' && final == 'n' && p.Get(0, 0) == 6:
 		y := s.cur.y
 		if s.cur.origin {
