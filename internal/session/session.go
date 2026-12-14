@@ -141,10 +141,10 @@ func (s *Session) onEvent(e screen.Event) {
 	case screen.EvCwd:
 		s.noteCwd(ev)
 	case screen.EvBell:
-		s.send(bridge.EncodeControl(map[string]string{"t": "bell"}))
+		s.send(bridge.EncodeControl(map[string]any{"t": "bell", "pane": s.o.Pane}))
 	case screen.EvClipboard:
-		s.send(bridge.EncodeControl(map[string]string{
-			"t": "clipboard", "data": base64.StdEncoding.EncodeToString(ev.Data)}))
+		s.send(bridge.EncodeControl(map[string]any{
+			"t": "clipboard", "pane": s.o.Pane, "data": base64.StdEncoding.EncodeToString(ev.Data)}))
 	}
 }
 
@@ -221,11 +221,12 @@ func (s *Session) flushLoop() {
 // relatar o mouse ou selecionar.
 type modesMsg struct {
 	T     string `json:"t"`
+	Pane  uint32 `json:"pane"`
 	Mouse bool   `json:"mouse"`
 }
 
 func (s *Session) modesNow() modesMsg {
-	return modesMsg{T: "modes", Mouse: s.scr.Modes().Mouse != screen.MouseOff}
+	return modesMsg{T: "modes", Pane: s.o.Pane, Mouse: s.scr.Modes().Mouse != screen.MouseOff}
 }
 
 // Done entrega o código de saída quando o processo termina.
@@ -303,7 +304,7 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 			}
 		}
 	case "copy":
-		s.send(bridge.EncodeControl(map[string]string{"t": "copy", "text": s.scr.SelectionText()}))
+		s.send(bridge.EncodeControl(map[string]any{"t": "copy", "pane": s.o.Pane, "text": s.scr.SelectionText()}))
 	case "ack":
 		s.mu.Lock()
 		s.inflight = max(s.inflight-m.N, 0)

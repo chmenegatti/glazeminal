@@ -2,6 +2,8 @@ package session
 
 import (
 	"os"
+	"strings"
+	"sync"
 	"testing"
 )
 
@@ -37,4 +39,33 @@ func TestCwdFallsBackToDir(t *testing.T) {
 	if got := s.Cwd(); got != "/" {
 		t.Fatalf("depois do fim: %q", got)
 	}
+}
+
+func TestControlsCarryPane(t *testing.T) {
+	var mu sync.Mutex
+	var ctls []string
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033[?1000h\a'; sleep 2`}, Cols: 40, Rows: 5, Pane: 7,
+		Out: func(b []byte) {
+			if b[0] == 'C' {
+				mu.Lock()
+				ctls = append(ctls, string(b[1:]))
+				mu.Unlock()
+			}
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	has := func(sub string) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range ctls {
+			if strings.Contains(c, sub) && strings.Contains(c, `"pane":7`) {
+				return true
+			}
+		}
+		return false
+	}
+	waitFor(t, "bell com pane", func() bool { return has(`"t":"bell"`) })
+	waitFor(t, "modes com pane", func() bool { return has(`"mouse":true`) })
 }
