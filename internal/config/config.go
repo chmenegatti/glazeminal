@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -143,16 +144,7 @@ func Parse(data []byte) (Config, []string, error) {
 	var f file
 	md, err := toml.Decode(string(data), &f)
 	if err != nil {
-		var pe toml.ParseError
-		if errors.As(err, &pe) {
-			// o erro num fim de linha sai com a linha seguinte; conta pelo byte
-			line := pe.Position.Line
-			if s := pe.Position.Start; s > 0 && s <= len(data) {
-				line = strings.Count(string(data[:s]), "\n") + 1
-			}
-			return c, nil, fmt.Errorf("config.toml, linha %d: %s", line, pe.Message)
-		}
-		return c, nil, fmt.Errorf("config.toml: %v", err)
+		return c, nil, fmt.Errorf("config.toml, %s", tomlError(data, err))
 	}
 	var warn []string
 	w := func(format string, a ...any) { warn = append(warn, fmt.Sprintf(format, a...)) }
@@ -307,4 +299,35 @@ func validKey(k string) bool {
 		}
 	}
 	return slices.Contains(namedKeys, k)
+}
+
+var typeErrRe = regexp.MustCompile(`^toml: (?:line (\d+) )?\(last key "([^"]*)"\): incompatible types`)
+
+// tomlError resume um erro do toml em pt-BR: "linha N: motivo". Tipo
+// errado vira "campo X com tipo errado" em vez do texto do decodificador.
+func tomlError(data []byte, err error) string {
+	var pe toml.ParseError
+	if !errors.As(err, &pe) {
+		// erro de tipo do decodificador não é ParseError: só texto
+		if m := typeErrRe.FindStringSubmatch(err.Error()); m != nil {
+			if m[1] == "" {
+				return fmt.Sprintf("campo %q com tipo errado", m[2])
+			}
+			return fmt.Sprintf("linha %s: campo %q com tipo errado", m[1], m[2])
+		}
+		return err.Error()
+	}
+	// o erro num fim de linha sai com a linha seguinte; conta pelo byte
+	line := pe.Position.Line
+	if s := pe.Position.Start; s > 0 && s <= len(data) {
+		line = strings.Count(string(data[:s]), "\n") + 1
+	}
+	if strings.Contains(pe.Message, "incompatible types") || strings.Contains(pe.Message, "type mismatch") {
+		key := pe.LastKey
+		if key == "" {
+			key = "?"
+		}
+		return fmt.Sprintf("linha %d: campo %q com tipo errado", line, key)
+	}
+	return fmt.Sprintf("linha %d: %s", line, pe.Message)
 }

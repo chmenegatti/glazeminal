@@ -78,3 +78,21 @@ func TestBadUserTheme(t *testing.T) {
 		t.Fatal("tema ruim não deveria entrar")
 	}
 }
+
+func TestConfigInThemesDirWarning(t *testing.T) {
+	dir := t.TempDir()
+	writeTheme(t, dir, "config.toml", "[font]\nsize = 18\n[cursor]\nstyle = \"bar\"\n")
+	_, w := Themes(dir)
+	if len(w) != 1 || w[0] != "config.toml está em themes/; mova para ~/.config/glazeminal/" {
+		t.Fatalf("avisos: %q", w)
+	}
+}
+
+func TestThemeErrorIsShort(t *testing.T) {
+	dir := t.TempDir()
+	writeTheme(t, dir, "ruim.toml", "foreground = 3\n")
+	_, w := Themes(dir)
+	if len(w) != 1 || !strings.HasPrefix(w[0], "tema ruim.toml: ") || strings.Contains(w[0], dir) || strings.Contains(w[0], "incompatible") {
+		t.Fatalf("aviso: %q", w)
+	}
+}
