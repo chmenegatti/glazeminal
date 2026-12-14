@@ -9,7 +9,7 @@ export interface Handlers {
   onControl?: (c: Control) => void;
   /** frame que não decodificou ou não aplicou: quem chama manda o ack
    * mesmo assim, senão o Go para de mandar (no máximo 2 em voo) */
-  onBadFrame?: (err: unknown) => void;
+  onBadFrame?: (err: unknown, pane: number) => void;
 }
 
 const utf8 = new TextDecoder();
@@ -21,7 +21,8 @@ export function route(buf: ArrayBuffer, h: Handlers): void {
       const f = decodeFrame(buf);
       h.onFrame?.(f);
     } catch (err) {
-      h.onBadFrame?.(err);
+      const pane = buf.byteLength >= 6 ? new DataView(buf).getUint32(2, true) : 0;
+      h.onBadFrame?.(err, pane);
     }
   } else if (kind === 0x43) {
     try {
@@ -34,7 +35,7 @@ export class Transport {
   private ws: WebSocket;
   onFrame?: (f: DecodedFrame) => void;
   onControl?: (c: Control) => void;
-  onBadFrame?: (err: unknown) => void;
+  onBadFrame?: (err: unknown, pane: number) => void;
   onOpen?: () => void;
   onClose?: () => void;
 

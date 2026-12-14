@@ -148,6 +148,19 @@ export class Renderer {
     this.ctx.fillRect(0, 0, w, h);
   }
 
+  /** o canvas mudou de tamanho na página (layout novo, aba que voltou) */
+  refit(): void {
+    this.resizeCanvas();
+    this.markAll();
+  }
+
+  /** painel fechado: para o pisca */
+  destroy(): void {
+    clearInterval(this.blinkTimer);
+    this.onDrawn = undefined;
+    this.onCursor = undefined;
+  }
+
   markAll(): void {
     for (let y = 0; y < this.rows; y++) this.dirty.add(y);
     this.schedule();

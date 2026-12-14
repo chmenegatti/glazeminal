@@ -1,24 +1,32 @@
 import { DEFAULT_FONT_FAMILY } from './font';
-import { attachInput, type TermModes } from './input';
-import { Renderer, type FontSpec } from './renderer';
+import { attachKeyboard, type InputCtx } from './input';
+import { Panes, type LayoutMsg } from './panes';
+import { type FontSpec } from './renderer';
 import { Transport, type Control } from './transport';
 
 const root = document.getElementById('term')!;
-const canvas = document.createElement('canvas');
-canvas.className = 'grid';
-root.appendChild(canvas);
+const tabbar = document.createElement('div');
+tabbar.id = 'tabs';
+const area = document.createElement('div');
+area.id = 'area';
+root.append(tabbar, area);
 
 const params = new URLSearchParams(location.search);
 const font: FontSpec = { family: DEFAULT_FONT_FAMILY, sizePx: 14, lineHeight: 1.2 };
-const renderer = new Renderer(canvas, font, params.get('desync') === '1');
 const transport = new Transport(location.href);
-const modes: TermModes = { mouse: false };
 
-renderer.onDrawn = (n) => transport.send({ t: 'ack', n });
-transport.onFrame = (f) => renderer.apply(f);
-transport.onBadFrame = (err) => {
+const ctx: InputCtx = {
+  send: (m) => transport.send(m),
+  focused: () => panes.focused(),
+  setFontSize: (px) => panes.setFont({ ...font, sizePx: px }),
+};
+const panes = new Panes(tabbar, area, font, ctx, params.get('desync') === '1');
+panes.setKeyboard(attachKeyboard(root, ctx));
+
+transport.onFrame = (f) => panes.frame(f);
+transport.onBadFrame = (err, pane) => {
   console.error('frame inválido', err);
-  transport.send({ t: 'ack', n: 1 });
+  transport.send({ t: 'ack', pane, n: 1 });
 };
 
 function utf8FromBase64(b64: string): string {
@@ -28,53 +36,32 @@ function utf8FromBase64(b64: string): string {
 
 transport.onControl = (c: Control) => {
   switch (c.t) {
+    case 'layout':
+      panes.layout(c as unknown as LayoutMsg);
+      break;
     case 'clipboard':
       navigator.clipboard?.writeText(utf8FromBase64(String(c.data))).catch(() => {});
       break;
     case 'copy':
       if (c.text) navigator.clipboard?.writeText(String(c.text)).catch(() => {});
       break;
-    case 'modes':
-      modes.mouse = Boolean(c.mouse);
-      canvas.style.cursor = modes.mouse ? 'default' : 'text';
-      break;
-    case 'bell':
-      root.classList.add('bell');
-      setTimeout(() => root.classList.remove('bell'), 120);
-      break;
     case 'error':
       root.textContent = `Erro: ${c.text}`;
       break;
+    default:
+      panes.control(c);
   }
 };
-
-let lastGrid = '';
-function sendResize(): void {
-  const { cols, rows } = renderer.gridFor({ w: root.clientWidth, h: root.clientHeight });
-  const key = `${cols}x${rows}`;
-  if (key === lastGrid) return;
-  lastGrid = key;
-  transport.send({ t: 'resize', cols, rows });
-}
-
-transport.onOpen = () => { lastGrid = ''; sendResize(); };
-
-let resizeTimer = 0;
-new ResizeObserver(() => {
-  clearTimeout(resizeTimer);
-  resizeTimer = window.setTimeout(sendResize, 50);
-}).observe(root);
-
-attachInput(root, canvas, renderer, transport, modes, (px) => {
-  renderer.setFont({ ...font, sizePx: px });
-  sendResize();
-});
-canvas.style.cursor = 'text';
+transport.onOpen = () => panes.reset();
 
 if (params.get('perf') === '1') {
   setInterval(() => {
-    const p = renderer.perf;
-    if (p.frames) transport.send({ t: 'perf', text: JSON.stringify(p) });
-    renderer.perf = { maxDraw: 0, maxGap: 0, frames: 0 };
+    let frames = 0, maxDraw = 0, maxGap = 0;
+    for (const v of panes.views()) {
+      const p = v.renderer.perf;
+      frames += p.frames; maxDraw = Math.max(maxDraw, p.maxDraw); maxGap = Math.max(maxGap, p.maxGap);
+      v.renderer.perf = { maxDraw: 0, maxGap: 0, frames: 0 };
+    }
+    if (frames) transport.send({ t: 'perf', text: JSON.stringify({ maxDraw, maxGap, frames }) });
   }, 1000);
 }

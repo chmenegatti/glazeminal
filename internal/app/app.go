@@ -26,21 +26,13 @@ func Assets() fs.FS {
 	return sub
 }
 
-// Run abre a janela e bloqueia até ela fechar.
-func Run(opts Options) error {
-	w, err := glaze.New(opts.Debug)
-	if err != nil {
-		return err
-	}
-	defer w.Destroy()
-
+// Serve sobe a ponte com o workspace de painéis, sem janela (a janela, ou
+// tools/webrun para testar num navegador).
+func Serve(cmd []string, onTitle func(string), onQuit func()) (*bridge.Server, *workspace.Workspace, error) {
 	ws := workspace.New(workspace.Options{
-		Cmd:     opts.Cmd,
-		Out:     func([]byte) {}, // trocado pela conexão abaixo
-		OnTitle: func(t string) { w.Dispatch(func() { w.SetTitle(t) }) },
-		OnQuit:  func() { w.Dispatch(w.Terminate) },
+		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
+		OnTitle: onTitle, OnQuit: onQuit,
 	})
-	defer ws.Close()
 	srv, err := bridge.NewServer(Assets(), func(c *bridge.Conn) {
 		// a primeira conexão e as de página recarregada ligam o front às
 		// mesmas sessões; o primeiro resize cria a primeira aba
@@ -58,9 +50,28 @@ func Run(opts Options) error {
 		}
 	})
 	if err != nil {
+		ws.Close()
+		return nil, nil, err
+	}
+	return srv, ws, nil
+}
+
+// Run abre a janela e bloqueia até ela fechar.
+func Run(opts Options) error {
+	w, err := glaze.New(opts.Debug)
+	if err != nil {
+		return err
+	}
+	defer w.Destroy()
+
+	srv, ws, err := Serve(opts.Cmd,
+		func(t string) { w.Dispatch(func() { w.SetTitle(t) }) },
+		func() { w.Dispatch(w.Terminate) })
+	if err != nil {
 		return err
 	}
 	defer srv.Close()
+	defer ws.Close()
 
 	w.SetTitle("Glazeminal")
 	w.SetSize(1000, 700, glaze.HintNone)

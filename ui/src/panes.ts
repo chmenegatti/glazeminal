@@ -1,0 +1,233 @@
+// Painéis no front: um canvas e um Renderer por painel, posicionados pelo
+// layout que vem do Go, mais barra de abas e divisores arrastáveis.
+import type { DecodedFrame } from './frame';
+import { attachMouse, type InputCtx, type Keyboard, type PaneView } from './input';
+import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect } from './layout';
+import { Renderer, type FontSpec } from './renderer';
+import type { Control } from './transport';
+
+interface Entry {
+  view: PaneView;
+  div: HTMLDivElement;
+  detach: () => void;
+  grid: string;
+  rect: string;
+}
+
+export interface LayoutMsg { layout: LayoutSnap; titles: Record<string, string> }
+
+export class Panes {
+  private entries = new Map<number, Entry>();
+  private snap: LayoutSnap = { tabs: [], active: 0 };
+  private titles: Record<string, string> = {};
+  private divs: HTMLDivElement[] = [];
+  private kb?: Keyboard;
+  private resizeTimer = 0;
+  private booted = false;
+
+  constructor(
+    private tabbar: HTMLElement,
+    private area: HTMLElement,
+    private font: FontSpec,
+    private ctx: InputCtx,
+    private desync: boolean,
+  ) {
+    // clique na barra não tira o foco do textarea (o teclado segue no painel)
+    tabbar.addEventListener('mousedown', (e) => e.preventDefault());
+    new ResizeObserver(() => {
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = window.setTimeout(() => this.relayout(), 50);
+    }).observe(area);
+  }
+
+  setKeyboard(kb: Keyboard): void { this.kb = kb; }
+
+  /** conexão nova: o próximo layout vazio pede a primeira aba */
+  reset(): void {
+    this.booted = false;
+    for (const e of this.entries.values()) e.grid = '';
+  }
+
+  focused(): PaneView | undefined {
+    const t = this.snap.tabs[this.snap.active];
+    return t ? this.entries.get(t.focus)?.view : undefined;
+  }
+
+  activeTab() { return this.snap.tabs[this.snap.active]; }
+
+  views(): PaneView[] { return [...this.entries.values()].map((e) => e.view); }
+
+  frame(f: DecodedFrame): void {
+    const e = this.entries.get(f.pane);
+    if (e) e.view.renderer.apply(f);
+    else this.ctx.send({ t: 'ack', pane: f.pane, n: 1 }); // painel que o front ainda não conhece
+  }
+
+  control(c: Control): void {
+    const e = this.entries.get(Number(c.pane));
+    switch (c.t) {
+      case 'modes':
+        if (!e) return;
+        e.view.modes.mouse = Boolean(c.mouse);
+        e.view.canvas.style.cursor = e.view.modes.mouse ? 'default' : 'text';
+        break;
+      case 'bell': {
+        const el = e?.div ?? this.area;
+        el.classList.add('bell');
+        setTimeout(() => el.classList.remove('bell'), 120);
+        break;
+      }
+    }
+  }
+
+  setFont(font: FontSpec): void {
+    this.font = font;
+    for (const e of this.entries.values()) { e.view.renderer.setFont(font); e.grid = ''; }
+    this.relayout();
+  }
+
+  layout(m: LayoutMsg): void {
+    this.snap = m.layout;
+    this.titles = m.titles ?? {};
+    const alive = new Set<number>();
+    const walk = (n: { pane?: number; a?: unknown; b?: unknown }) => {
+      if (n.a) { walk(n.a as typeof n); walk(n.b as typeof n); } else if (n.pane) alive.add(n.pane);
+    };
+    for (const t of this.snap.tabs) walk(t.root);
+    for (const [id, e] of this.entries) {
+      if (alive.has(id)) continue;
+      e.detach();
+      e.view.renderer.destroy();
+      e.div.remove();
+      this.entries.delete(id);
+    }
+    for (const id of alive) if (!this.entries.has(id)) this.create(id);
+    if (this.snap.tabs.length === 0 && !this.booted) {
+      // primeira conexão: o Go cria a primeira aba com o tamanho real
+      this.booted = true;
+      const g = gridOf(this.areaRect(), this.cell());
+      this.ctx.send({ t: 'resize', cols: g.cols, rows: g.rows });
+    }
+    this.booted = true;
+    this.relayout();
+    this.drawTabs();
+  }
+
+  private cell() {
+    const any = this.entries.values().next().value as Entry | undefined;
+    if (any) return any.view.renderer.cellSize();
+    // ainda sem painel: mede com um renderer descartável
+    const r = new Renderer(document.createElement('canvas'), this.font);
+    const c = r.cellSize();
+    r.destroy();
+    return c;
+  }
+
+  private areaRect(): Rect {
+    return { x: 0, y: 0, w: this.area.clientWidth, h: this.area.clientHeight };
+  }
+
+  private create(id: number): void {
+    const div = document.createElement('div');
+    div.className = 'pane';
+    const canvas = document.createElement('canvas');
+    canvas.className = 'grid';
+    canvas.style.cursor = 'text';
+    div.appendChild(canvas);
+    this.area.appendChild(div);
+    const renderer = new Renderer(canvas, this.font, this.desync);
+    const view: PaneView = { pane: id, canvas, renderer, modes: { mouse: false } };
+    renderer.onDrawn = (n) => this.ctx.send({ t: 'ack', pane: id, n });
+    renderer.onCursor = () => { if (this.focused() === view) this.kb?.placeIME(); };
+    const detach = this.kb ? attachMouse(view, this.ctx, this.kb) : () => {};
+    this.entries.set(id, { view, div, detach, grid: '', rect: '' });
+  }
+
+  /** posiciona os painéis da aba ativa e manda resize de quem mudou */
+  relayout(): void {
+    const tab = this.activeTab();
+    for (const d of this.divs) d.remove();
+    this.divs = [];
+    for (const e of this.entries.values()) e.div.style.visibility = 'hidden';
+    if (!tab) return;
+    const area = this.areaRect();
+    const rects = paneRects(tab.root, area, tab.zoomed ? tab.focus : undefined);
+    const cell = this.cell();
+    this.area.classList.toggle('sync', tab.sync);
+    for (const [id, r] of rects) {
+      const e = this.entries.get(id);
+      if (!e) continue;
+      Object.assign(e.div.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, visibility: 'visible' });
+      e.div.classList.toggle('focused', id === tab.focus && rects.size > 1);
+      const rk = `${r.x},${r.y},${r.w},${r.h}`;
+      if (rk !== e.rect) { e.rect = rk; e.view.renderer.refit(); }
+      const g = gridOf(r, cell);
+      const gk = `${g.cols}x${g.rows}`;
+      if (gk !== e.grid) {
+        e.grid = gk;
+        this.ctx.send({ t: 'resize', pane: id, cols: g.cols, rows: g.rows });
+      }
+    }
+    if (!tab.zoomed) for (const d of dividers(tab.root, area)) this.addDivider(d);
+    this.kb?.placeIME();
+  }
+
+  private addDivider(d: ReturnType<typeof dividers>[number]): void {
+    const el = document.createElement('div');
+    el.className = `divider ${d.dir === 0 ? 'h' : 'v'}`;
+    Object.assign(el.style, { left: `${d.rect.x}px`, top: `${d.rect.y}px`, width: `${d.rect.w}px`, height: `${d.rect.h}px` });
+    el.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const base = this.area.getBoundingClientRect();
+      let raf = 0;
+      const move = (ev: MouseEvent) => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => {
+          const ratio = ratioAt(d, ev.clientX - base.left, ev.clientY - base.top);
+          this.ctx.send({ t: 'action', action: 'ratio', pane: d.pane, dir: d.dir, ratio });
+        });
+      };
+      const up = () => {
+        window.removeEventListener('mousemove', move);
+        window.removeEventListener('mouseup', up);
+        this.kb?.focus();
+      };
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+    });
+    this.area.appendChild(el);
+    this.divs.push(el);
+  }
+
+  private drawTabs(): void {
+    const bar = this.tabbar;
+    bar.replaceChildren();
+    this.snap.tabs.forEach((t, i) => {
+      const b = document.createElement('div');
+      b.className = 'tab' + (i === this.snap.active ? ' active' : '');
+      const label = document.createElement('span');
+      label.textContent = this.titles[String(t.focus)] || 'Shell';
+      b.title = label.textContent;
+      const x = document.createElement('button');
+      x.textContent = '×';
+      x.title = 'Fechar aba';
+      x.addEventListener('mousedown', (e) => e.stopPropagation());
+      x.addEventListener('click', () => {
+        const leaves: number[] = [];
+        const walk = (n: typeof t.root) => { if (n.a && n.b) { walk(n.a); walk(n.b); } else if (n.pane) leaves.push(n.pane); };
+        walk(t.root);
+        for (const p of leaves) this.ctx.send({ t: 'action', action: 'close', pane: p });
+      });
+      b.append(label, x);
+      b.addEventListener('mousedown', () => this.ctx.send({ t: 'action', action: 'tab', tab: i }));
+      bar.appendChild(b);
+    });
+    const plus = document.createElement('button');
+    plus.className = 'newtab';
+    plus.textContent = '+';
+    plus.title = 'Nova aba (Ctrl+Shift+T)';
+    plus.addEventListener('click', () => this.ctx.send({ t: 'action', action: 'new-tab' }));
+    bar.appendChild(plus);
+  }
+}
