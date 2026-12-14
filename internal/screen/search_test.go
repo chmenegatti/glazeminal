@@ -138,3 +138,31 @@ func TestSearchAnchorsIgnoreTrailingBlanks(t *testing.T) {
 		t.Fatalf("count %d", n)
 	}
 }
+
+// O teto guarda as mais novas: a atual é a última da tela.
+func TestSearchCapKeepsNewest(t *testing.T) {
+	s := New(80, 5, Options{Scrollback: 1000})
+	for range 300 {
+		s.Write([]byte(strings.Repeat("a", 79) + "\r\n"))
+	}
+	s.Search(regexp.MustCompile("a"))
+	last := s.srch.matches[len(s.srch.matches)-1]
+	if last.start.abs < s.pushed-1 {
+		t.Fatalf("atual em abs %d; a mais nova está em %d", last.start.abs, s.pushed)
+	}
+}
+
+// Tela alternativa (vim, htop) e clear não herdam destaques de posição.
+func TestSearchDroppedOnAltScreenAndClear(t *testing.T) {
+	for _, seq := range []string{"\x1b[?1049hvim-text-here", "\x1b[2J\x1b[Hnovo-texto"} {
+		s := New(20, 3, Options{})
+		s.Write([]byte("foo bar foo"))
+		s.Search(regexp.MustCompile("foo"))
+		s.TakeFrame()
+		s.Write([]byte(seq))
+		f := s.TakeFrame()
+		if got := matchCols(f, 0, Match); got != "" && got != "?" {
+			t.Fatalf("%q: destaque sobrou: %q", seq, got)
+		}
+	}
+}

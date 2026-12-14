@@ -250,15 +250,37 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
     const text = e.clipboardData?.getData('text/plain');
     if (text) toPane({ t: 'paste', text });
   });
-  const setFocus = (on: boolean) => {
+  const reporter = new FocusReporter((on) => {
     ctx.windowFocus?.(on);
     ctx.send({ t: 'focus', in: on }); // o Go entrega ao painel em foco dele
-  };
-  ta.addEventListener('focus', () => setFocus(true));
-  ta.addEventListener('blur', () => setFocus(false));
+  });
+  ta.addEventListener('focus', () => reporter.focus());
+  // foco indo para a barra de busca (dentro do terminal) não é saída da janela
+  ta.addEventListener('blur', (e) => {
+    const to = e.relatedTarget;
+    reporter.blur(to instanceof Node && root.contains(to));
+  });
+  window.addEventListener('blur', () => reporter.blur(false));
   root.addEventListener('mousedown', () => focus());
   window.addEventListener('focus', focus);
   return { focus, setBaseFont, placeIME, pasteClipboard, guard };
+}
+
+/** Relata foco da janela uma vez por mudança; o foco ir para um elemento
+ * do próprio terminal (barra de busca) não conta como saída. */
+export class FocusReporter {
+  private on = false;
+  constructor(private send: (on: boolean) => void) {}
+  focus(): void {
+    if (this.on) return;
+    this.on = true;
+    this.send(true);
+  }
+  blur(internal: boolean): void {
+    if (internal || !this.on) return;
+    this.on = false;
+    this.send(false);
+  }
 }
 
 /** Mouse de um painel: relato à aplicação, seleção, roda, botão do meio.

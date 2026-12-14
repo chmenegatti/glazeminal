@@ -2,6 +2,7 @@
 package session
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -61,6 +62,10 @@ type Session struct {
 
 	cmdStart time.Time // último OSC 133;C (só a goroutine de leitura mexe)
 
+	searchQ      chan func() // buscas em ordem (searchLoop)
+	searchMu     sync.Mutex
+	searchCancel context.CancelFunc
+
 	kick    chan struct{}
 	replies chan []byte
 	done    chan int
@@ -109,7 +114,7 @@ func Start(o Options) (*Session, error) {
 		o.Dir, _ = os.UserHomeDir()
 	}
 	s := &Session{o: o, kick: make(chan struct{}, 1), replies: make(chan []byte, 256),
-		done: make(chan int, 1), stop: make(chan struct{})}
+		done: make(chan int, 1), stop: make(chan struct{}), searchQ: make(chan func(), 16)}
 	s.out.Store(&o.Out)
 	s.scr = screen.New(o.Cols, o.Rows, screen.Options{
 		// chamado com a tela travada: só enfileira (cópia) e descarta se a
@@ -136,6 +141,7 @@ func Start(o Options) (*Session, error) {
 	s.ptmx = ptmx
 	go s.flushLoop()
 	go s.replyLoop()
+	go s.searchLoop()
 	go func() {
 		s.readLoop()
 		code := 0
@@ -331,7 +337,6 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		s.scroll(m.Delta)
 	case "search":
 		s.search(m)
-		s.poke()
 	case "hints":
 		s.send(bridge.EncodeControl(map[string]any{"t": "hints", "pane": s.o.Pane, "hints": hints.Find(s.scr.VisibleRunes())}))
 	case "open":
@@ -402,21 +407,54 @@ func (s *Session) openAt(p screen.Point) {
 }
 
 // search: Delta 0 = busca nova com Text; ±1 = próxima mais antiga/nova.
+// Roda numa goroutine (a busca no histórico grande leva tempo): uma busca
+// nova cancela a anterior, e os passos esperam a vez em ordem.
 func (s *Session) search(m bridge.ClientMsg) {
-	reply := map[string]any{"t": "search", "pane": s.o.Pane}
+	reply := func(r map[string]any) {
+		r["t"], r["pane"] = "search", s.o.Pane
+		s.send(bridge.EncodeControl(r))
+		s.poke()
+	}
 	if m.Delta == 0 {
 		re, err := compileQuery(m.Text)
 		if err != nil {
-			reply["error"] = "regex inválida: " + err.Error()
-			s.send(bridge.EncodeControl(reply))
+			reply(map[string]any{"error": "regex inválida: " + err.Error()})
 			return
 		}
-		n := s.scr.Search(re)
-		reply["count"], reply["index"] = n, n
-	} else {
-		reply["index"], reply["count"] = s.scr.SearchStep(m.Delta)
+		ctx, cancel := context.WithCancel(context.Background())
+		s.searchMu.Lock()
+		if s.searchCancel != nil {
+			s.searchCancel()
+		}
+		s.searchCancel = cancel
+		s.searchMu.Unlock()
+		s.searchQ <- func() {
+			n, err := s.scr.SearchCtx(ctx, re)
+			if err == nil {
+				reply(map[string]any{"count": n, "index": n})
+			}
+		}
+		return
 	}
-	s.send(bridge.EncodeControl(reply))
+	s.searchQ <- func() {
+		if s.scr.SearchStale() {
+			s.scr.SearchRefresh(context.Background())
+		}
+		i, n := s.scr.SearchStep(m.Delta)
+		reply(map[string]any{"index": i, "count": n})
+	}
+}
+
+// searchLoop executa as buscas em ordem, fora de Handle.
+func (s *Session) searchLoop() {
+	for {
+		select {
+		case f := <-s.searchQ:
+			f()
+		case <-s.stop:
+			return
+		}
+	}
 }
 
 // compileQuery: regex RE2; sem maiúscula na consulta, ignora a caixa.

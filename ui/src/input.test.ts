@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyEventToMsg, localShortcut, mouseButton, modsOf, ctrlClickOpens } from './input';
+import { keyEventToMsg, localShortcut, mouseButton, modsOf, ctrlClickOpens, FocusReporter } from './input';
 
 type KE = Partial<KeyboardEvent>;
 const ev = (o: KE) => ({ type: 'keydown', repeat: false, isComposing: false, ctrlKey: false, shiftKey: false,
@@ -160,5 +160,17 @@ describe('ctrlClickOpens', () => {
     expect(ctrlClickOpens(ev({ ctrlKey: false }), false, 3)).toBe(false);
     expect(ctrlClickOpens(ev({ shiftKey: true }), false, 3)).toBe(false);
     expect(ctrlClickOpens(ev({ button: 2 }), false, 3)).toBe(false);
+  });
+});
+
+describe('FocusReporter', () => {
+  it('foco para a barra de busca não conta como saída da janela', () => {
+    const sent: boolean[] = [];
+    const f = new FocusReporter((on) => sent.push(on));
+    f.focus();
+    f.blur(true); // foco foi para um elemento dentro do terminal
+    f.focus();
+    f.blur(false); // saiu de verdade
+    expect(sent).toEqual([true, false]);
   });
 });

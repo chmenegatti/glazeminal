@@ -15,6 +15,7 @@ func (s *Screen) Resize(cols, rows int) {
 	if cols == s.cols && rows == s.rows {
 		return
 	}
+	s.dropMatches()
 	if s.modes.AltScreen {
 		mc := s.altCursor
 		s.mainLines, mc = s.reflow(s.mainLines, mc, cols, rows)

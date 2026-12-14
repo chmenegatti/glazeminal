@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -391,4 +392,23 @@ func TestOpenAtRejectsUnsafeLink(t *testing.T) {
 		t.Fatal("abriu link perigoso")
 	}
 	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "javascript") })
+}
+
+// A busca roda fora de Handle: teclado e outros painéis não esperam.
+func TestSearchHandleReturnsFast(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sleep", "30"}, Cols: 120, Rows: 5, Scrollback: 300_000, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for i := range 100_000 {
+		fmt.Fprintf(s.scr, "linha %d com texto\r\n", i)
+	}
+	t0 := time.Now()
+	s.Handle(bridge.ClientMsg{T: "search", Text: "nada-casa"})
+	if d := time.Since(t0); d > 50*time.Millisecond {
+		t.Fatalf("Handle levou %v", d)
+	}
+	waitFor(t, "resposta", func() bool { return k.hasControl(`"t":"search"`, `"count":0`) })
 }
