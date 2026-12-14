@@ -14,7 +14,19 @@ export interface FontSpec {
 const A = {
   bold: 1, dim: 2, italic: 4, blink: 8, inverse: 16, invisible: 32, strike: 64, overline: 128,
   wideHead: 256, wideTail: 512, ulShift: 10, ulMask: 7 << 10,
+  match: 1 << 13, matchCurrent: 1 << 14,
 };
+
+function mixRGB(a: number, b: number, t: number): number {
+  const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s;
+  return (ch(16) | ch(8) | ch(0)) >>> 0;
+}
+
+/** cores do destaque da busca: amarelo do tema (40% sobre o fundo) e o
+ * amarelo brilhante para a ocorrência atual */
+export function matchColors(p: Uint32Array): { match: number; current: number } {
+  return { match: mixRGB(p[257], p[3], 0.4), current: p[11] };
+}
 
 const hexCache = new Map<number, string>();
 function css(rgb: number): string {
@@ -48,8 +60,11 @@ export class Renderer {
   private gul = new Uint32Array(0);
   private gattr = new Uint16Array(0);
   private gsel = new Uint8Array(0);
+  private glink = new Uint16Array(0);
+  private hoverLink = 0;
   private clusters = new Map<number, string>();
   private palette = defaultPalette();
+  private matchCol = matchColors(this.palette);
   private reverse = false;
   private cur = { x: 0, y: 0, visible: true, blink: true, style: 0 as 0 | 1 | 2 };
   private blinkOn = true;
@@ -136,6 +151,7 @@ export class Renderer {
     this.gul = new Uint32Array(n);
     this.gattr = new Uint16Array(n);
     this.gsel = new Uint8Array(n);
+    this.glink = new Uint16Array(n);
     this.clusters.clear();
     this.resizeCanvas();
   }
@@ -181,6 +197,7 @@ export class Renderer {
     if (f.palette) {
       const bgChanged = f.palette[257] !== this.palette[257];
       this.palette = f.palette;
+      this.matchCol = matchColors(f.palette);
       this.glyphs.clear();
       if (bgChanged) this.resizeCanvas(); // repinta a sobra abaixo/à direita do grid
       for (let y = 0; y < this.rows; y++) this.dirty.add(y);
@@ -197,6 +214,7 @@ export class Renderer {
       this.gul.set(l.ul, o);
       this.gattr.set(l.attr, o);
       this.gsel.set(l.selected, o);
+      this.glink.set(l.link, o);
       for (let x = 0; x < this.cols; x++) this.clusters.delete(o + x);
       for (const [x, s] of l.clusters) this.clusters.set(o + x, s);
       this.dirty.add(l.y);
@@ -253,6 +271,9 @@ export class Renderer {
     let fg = this.color(this.gfg[i], true);
     let bg = this.color(this.gbg[i], false);
     if (this.gattr[i] & A.inverse) [fg, bg] = [bg, fg];
+    const at = this.gattr[i];
+    if (at & A.matchCurrent) [fg, bg] = [this.palette[257], this.matchCol.current];
+    else if (at & A.match) bg = this.matchCol.match;
     if (this.gsel[i]) bg = this.selectionBG;
     return { fg, bg };
   }
@@ -326,10 +347,42 @@ export class Renderer {
     }
   }
 
+  /** texto da linha como está na tela, uma runa por coluna (ver rowString) */
+  rowText(row: number): string {
+    if (row < 0 || row >= this.rows) return '';
+    const o = row * this.cols;
+    const local = new Map<number, string>();
+    for (let x = 0; x < this.cols; x++) {
+      const c = this.clusters.get(o + x);
+      if (c !== undefined) local.set(x, c);
+    }
+    return rowString(this.gch.subarray(o, o + this.cols), this.gattr.subarray(o, o + this.cols), local);
+  }
+
+  /** id do hyperlink OSC 8 da célula (0 = nenhum) */
+  linkAt(col: number, row: number): number {
+    if (col < 0 || row < 0 || col >= this.cols || row >= this.rows) return 0;
+    return this.glink[row * this.cols + col];
+  }
+
+  /** sublinha as células do link id (0 = nenhum), com Ctrl sobre ele */
+  setHoverLink(id: number): void {
+    if (id === this.hoverLink) return;
+    const old = this.hoverLink;
+    this.hoverLink = id;
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        const l = this.glink[y * this.cols + x];
+        if (l !== 0 && (l === old || l === id)) { this.dirty.add(y); break; }
+      }
+    }
+    this.schedule();
+  }
+
   private drawDecorations(i: number, x: number, py: number, span: number, fg: number): void {
     const a = this.gattr[i], ctx = this.ctx, cw = this.cw, ch = this.ch;
     const x0 = x * cw, w = span * cw;
-    const ul = (a & A.ulMask) >> A.ulShift;
+    const ul = (a & A.ulMask) >> A.ulShift || (this.hoverLink !== 0 && this.glink[i] === this.hoverLink ? 1 : 0);
     if (ul) {
       const c = this.gul[i] ? this.color(this.gul[i], true) : fg;
       ctx.fillStyle = css(c);
@@ -387,4 +440,17 @@ export class Renderer {
       ctx.drawImage(g.canvas, px, py, g.w / this.dpr, ch);
     }
   }
+}
+
+/** Uma runa por coluna, como o Go espera em hints.Find: metade direita de
+ * caractere largo vira \0, cluster vira o primeiro code point, vazio vira
+ * espaço. */
+export function rowString(ch: ArrayLike<number>, attr: ArrayLike<number>, clusters: Map<number, string>): string {
+  let out = '';
+  for (let x = 0; x < ch.length; x++) {
+    if (attr[x] & A.wideTail) { out += '\u0000'; continue; }
+    const c = clusters.get(x);
+    out += c !== undefined ? String.fromCodePoint(c.codePointAt(0)!) : String.fromCodePoint(ch[x] || 32);
+  }
+  return out;
 }

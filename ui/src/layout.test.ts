@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dividers, gridOf, paneRects, type NodeSnap } from './layout';
+import { dividers, gridOf, paneRects, type NodeSnap, leavesOf } from './layout';
 
 const H = (a: NodeSnap, b: NodeSnap, ratio = 0.5): NodeSnap => ({ dir: 0, ratio, a, b });
 const V = (a: NodeSnap, b: NodeSnap, ratio = 0.5): NodeSnap => ({ dir: 1, ratio, a, b });
@@ -59,5 +59,12 @@ describe('gridOf', () => {
   });
   it('arredonda para baixo', () => {
     expect(gridOf({ x: 0, y: 0, w: 801, h: 340 }, { w: 8, h: 17 })).toEqual({ cols: 100, rows: 20 });
+  });
+});
+
+describe('leavesOf', () => {
+  it('lista os painéis da árvore em ordem', () => {
+    const root = { a: { pane: 1 }, b: { a: { pane: 2 }, b: { pane: 3 } } };
+    expect(leavesOf(root as never)).toEqual([1, 2, 3]);
   });
 });

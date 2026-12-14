@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"regexp"
@@ -160,5 +161,22 @@ func TestExplicitKeyBeatsDefault(t *testing.T) {
 	}
 	if len(w) != 1 || !strings.Contains(w[0], "close") {
 		t.Fatalf("avisos: %v", w)
+	}
+}
+
+func TestShellIntegrationSetting(t *testing.T) {
+	if !Default().ShellIntegration {
+		t.Fatal("padrão deveria ser ligado")
+	}
+	c, _ := mustParse(t, "shell_integration = false\n")
+	if c.ShellIntegration {
+		t.Fatal("false não aplicou")
+	}
+}
+
+// Ctrl+Shift+U é a entrada Unicode do IBus no GNOME: hints ficam no H.
+func TestHintsDefaultAvoidsIBus(t *testing.T) {
+	if got := Default().Keys["hints"]; fmt.Sprint(got) != "[ctrl+shift+h]" {
+		t.Fatalf("%v", got)
 	}
 }

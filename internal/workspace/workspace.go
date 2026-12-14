@@ -8,15 +8,21 @@
 package workspace
 
 import (
+	"crypto/rand"
+	"fmt"
 	"log"
+	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/layout"
 	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/chmenegatti/glazeminal/internal/session"
+	"github.com/chmenegatti/glazeminal/internal/shellint"
 )
 
 type Options struct {
@@ -25,6 +31,10 @@ type Options struct {
 	Out     func([]byte)
 	OnTitle func(string) // título do painel em foco (janela)
 	OnQuit  func()       // o último painel fechou
+	// Notify mostra uma notificação do desktop (nil = não notifica)
+	Notify func(title, body string) error
+	// Open abre um link ou arquivo já validado (nil = não abre)
+	Open func(target string) error
 }
 
 type Workspace struct {
@@ -41,7 +51,10 @@ type Workspace struct {
 	winTit string
 
 	cfg    *config.Loaded // nil = padrões (sem config.toml)
-	notice string         // aviso de config em vigor ("" = nenhum)
+	notice string                 // aviso de config em vigor ("" = nenhum)
+	shDir  string                 // scripts da shell integration (shellDir)
+	active map[layout.PaneID]bool // painéis com aviso de comando longo pendente
+	nfail  bool                   // já logou falha de notificação
 
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn
@@ -49,9 +62,10 @@ type Workspace struct {
 
 // layoutMsg é o controle {t:"layout"} mandado ao front.
 type layoutMsg struct {
-	T      string                   `json:"t"`
-	Layout layout.Snapshot          `json:"layout"`
-	Titles map[layout.PaneID]string `json:"titles"`
+	T        string                   `json:"t"`
+	Layout   layout.Snapshot          `json:"layout"`
+	Titles   map[layout.PaneID]string `json:"titles"`
+	Activity []layout.PaneID          `json:"activity,omitempty"` // comando longo terminou fora de vista
 }
 
 func New(o Options) *Workspace {
@@ -86,12 +100,28 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 	id := w.next
 	so := session.Options{
 		Cmd: w.o.Cmd, Dir: dir, Cols: cols, Rows: rows, Pane: uint32(id), Out: w.send,
-		OnTitle: func(t string) { w.setTitle(id, t) },
-		OnClose: func() { w.closePane(id) },
+		OnTitle:   func(t string) { w.setTitle(id, t) },
+		OnClose:   func() { w.closePane(id) },
+		OnCommand: func(exit int, d time.Duration) { w.commandDone(id, exit, d) },
+		Open:      w.o.Open,
 	}
 	if c := w.cfg; c != nil {
 		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade
 			so.Cmd = c.Config.Shell
+			if len(so.Cmd) == 0 {
+				so.Cmd = session.DefaultCmd()
+			}
+			if c.Config.ShellIntegration {
+				if d, err := w.shellDir(); err == nil {
+					so.Token = rand.Text()
+					so.Cmd, so.Env = shellint.Inject(so.Cmd, os.Environ(), d, so.Token)
+					if !slices.Contains(so.Env, "GLAZEMINAL_TOKEN="+so.Token) {
+						so.Token = "" // shell sem integração
+					}
+				} else {
+					log.Printf("glazeminal: shell integration: %v", err)
+				}
+			}
 		}
 		so.Scrollback = c.Config.Scrollback
 		p := c.Theme.Palette()
@@ -154,7 +184,18 @@ func (w *Workspace) publishTo(send func([]byte)) {
 			lost, gained = nil, nil
 		}
 	}
+	if w.winFocus {
+		delete(w.active, w.lay.Focused())
+	}
 	msg := layoutMsg{T: "layout", Layout: w.lay.Snapshot(), Titles: map[layout.PaneID]string{}}
+	for id := range w.active {
+		if _, ok := w.sess[id]; ok {
+			msg.Activity = append(msg.Activity, id)
+		} else {
+			delete(w.active, id)
+		}
+	}
+	slices.Sort(msg.Activity)
 	for k, v := range w.titles {
 		msg.Titles[k] = v
 	}
@@ -414,9 +455,73 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	}
 }
 
+// commandDone avisa (notificação + marca na aba) quando um comando longo
+// termina num painel sem foco ou com a janela sem foco.
+func (w *Workspace) commandDone(id layout.PaneID, exit int, d time.Duration) {
+	w.mu.Lock()
+	after := 0
+	if w.cfg != nil {
+		after = w.cfg.Config.NotifyAfter
+	}
+	_, alive := w.sess[id]
+	hidden := id != w.lay.Focused() || !w.winFocus
+	if !alive || after <= 0 || d < time.Duration(after)*time.Second || !hidden {
+		w.mu.Unlock()
+		return
+	}
+	if w.active == nil {
+		w.active = map[layout.PaneID]bool{}
+	}
+	w.active[id] = true
+	title := w.titles[id]
+	if title == "" {
+		title = fmt.Sprintf("Painel %d", id)
+	}
+	notify := w.o.Notify
+	w.mu.Unlock()
+	if notify != nil {
+		body := fmt.Sprintf("%s — %s, saída %d", title, d.Round(time.Second), exit)
+		if err := notify("Comando terminou", body); err != nil {
+			w.mu.Lock()
+			first := !w.nfail
+			w.nfail = true
+			w.mu.Unlock()
+			if first {
+				log.Printf("glazeminal: notificação: %v", err)
+			}
+		}
+	}
+	w.publish()
+}
+
+// shellDir instala os scripts da shell integration uma vez por processo
+// (chamado com w.mu preso).
+func (w *Workspace) shellDir() (string, error) {
+	if w.shDir != "" {
+		// a limpeza do /tmp pode ter apagado os scripts numa sessão longa
+		if _, err := os.Stat(w.shDir); err == nil {
+			return w.shDir, nil
+		}
+		w.shDir = ""
+	}
+	d, err := os.MkdirTemp("", "glazeminal-shell-*")
+	if err != nil {
+		return "", err
+	}
+	if err := shellint.Install(d); err != nil {
+		os.RemoveAll(d)
+		return "", err
+	}
+	w.shDir = d
+	return d, nil
+}
+
 // Close encerra todas as sessões.
 func (w *Workspace) Close() {
 	w.mu.Lock()
+	if w.shDir != "" {
+		defer os.RemoveAll(w.shDir)
+	}
 	ss := w.sess
 	w.sess = map[layout.PaneID]*session.Session{}
 	w.quit = true

@@ -2,17 +2,22 @@
 package session
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/hints"
 	"github.com/chmenegatti/glazeminal/internal/input"
+	"github.com/chmenegatti/glazeminal/internal/opener"
 	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/creack/pty"
 )
@@ -20,8 +25,17 @@ import (
 const maxInflight = 2
 
 type Options struct {
-	Cmd        []string // vazio = $SHELL -l
-	Dir        string   // vazio = $HOME
+	Cmd []string // vazio = $SHELL -l
+	Dir string   // vazio = $HOME
+	Env []string // ambiente base do filho; nil = o do processo
+	// OnCommand: comando terminou (OSC 133;D) depois de um 133;C, com a
+	// duração entre os dois. Chamado fora da trava da tela.
+	// Token, se não vazio, é o que a shell integration manda em OSC 133;C/D;
+	// marcas sem ele (saída de programas) não contam como comando.
+	Token     string
+	OnCommand func(exit int, d time.Duration)
+	// Open abre um alvo já validado pelo opener (nil = não abre)
+	Open       func(target string) error
 	Cols, Rows int
 	Pane       uint32          // id do painel nos frames (frame v2)
 	Scrollback int             // 0 = padrão do screen
@@ -49,6 +63,12 @@ type Session struct {
 	out  atomic.Pointer[func([]byte)]
 	osc7 atomic.Pointer[string] // último OSC 7 local (ver cwd.go) // troca no Reattach; lido sem trava
 
+	cmdStart time.Time // último OSC 133;C (só a goroutine de leitura mexe)
+
+	searchQ      chan func() // buscas em ordem (searchLoop)
+	searchMu     sync.Mutex
+	searchCancel context.CancelFunc
+
 	kick    chan struct{}
 	replies chan []byte
 	done    chan int
@@ -58,6 +78,12 @@ type Session struct {
 // send entrega ao front atual. Não pega s.mu: é chamado com a tela travada.
 func (s *Session) send(b []byte) { (*s.out.Load())(b) }
 
+// DefaultCmd é o comando de um painel sem -- cmd nem shell na config.
+func DefaultCmd() []string { return defaultCmd() }
+
+// Cmd devolve o comando que a sessão rodou.
+func (s *Session) Cmd() []string { return s.cmd.Args }
+
 func defaultCmd() []string {
 	sh := os.Getenv("SHELL")
 	if sh == "" {
@@ -66,9 +92,12 @@ func defaultCmd() []string {
 	return []string{sh, "-l"}
 }
 
-func childEnv() []string {
+func childEnv(base []string) []string {
+	if base == nil {
+		base = os.Environ()
+	}
 	var env []string
-	for _, e := range os.Environ() {
+	for _, e := range base {
 		k, _, _ := strings.Cut(e, "=")
 		switch k {
 		case "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION":
@@ -88,7 +117,7 @@ func Start(o Options) (*Session, error) {
 		o.Dir, _ = os.UserHomeDir()
 	}
 	s := &Session{o: o, kick: make(chan struct{}, 1), replies: make(chan []byte, 256),
-		done: make(chan int, 1), stop: make(chan struct{})}
+		done: make(chan int, 1), stop: make(chan struct{}), searchQ: make(chan func(), 16)}
 	s.out.Store(&o.Out)
 	s.scr = screen.New(o.Cols, o.Rows, screen.Options{
 		// chamado com a tela travada: só enfileira (cópia) e descarta se a
@@ -107,7 +136,7 @@ func Start(o Options) (*Session, error) {
 	}
 	s.cmd = exec.Command(o.Cmd[0], o.Cmd[1:]...)
 	s.cmd.Dir = o.Dir
-	s.cmd.Env = childEnv()
+	s.cmd.Env = childEnv(o.Env)
 	ptmx, err := pty.StartWithSize(s.cmd, &pty.Winsize{Cols: uint16(o.Cols), Rows: uint16(o.Rows)})
 	if err != nil {
 		return nil, fmt.Errorf("iniciando %s: %w", o.Cmd[0], err)
@@ -115,6 +144,7 @@ func Start(o Options) (*Session, error) {
 	s.ptmx = ptmx
 	go s.flushLoop()
 	go s.replyLoop()
+	go s.searchLoop()
 	go func() {
 		s.readLoop()
 		code := 0
@@ -150,6 +180,18 @@ func (s *Session) onEvent(e screen.Event) {
 		}
 	case screen.EvCwd:
 		s.noteCwd(ev)
+	case screen.EvCommandStart:
+		if ev.Token == s.o.Token {
+			s.cmdStart = time.Now()
+		}
+	case screen.EvCommandEnd:
+		if ev.Token != s.o.Token {
+			break
+		}
+		if !s.cmdStart.IsZero() && s.o.OnCommand != nil {
+			go s.o.OnCommand(ev.Exit, time.Since(s.cmdStart))
+		}
+		s.cmdStart = time.Time{}
 	case screen.EvBell:
 		s.send(bridge.EncodeControl(map[string]any{"t": "bell", "pane": s.o.Pane}))
 	case screen.EvClipboard:
@@ -301,6 +343,29 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		}
 	case "scroll":
 		s.scroll(m.Delta)
+	case "search":
+		s.search(m)
+	case "hints":
+		s.send(bridge.EncodeControl(map[string]any{"t": "hints", "pane": s.o.Pane, "hints": hints.Find(s.scr.VisibleRunes())}))
+	case "open":
+		s.open(m.Text, m.Kind)
+	case "open-at":
+		if m.Sel != nil {
+			s.openAt(screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}, m.Link, m.Text)
+		}
+	case "prompt":
+		// na tela alternativa não há prompts: a tecla do atalho vai ao app
+		if s.scr.Modes().AltScreen {
+			if m.Key != nil && !exited {
+				s.write(input.EncodeKey(*m.Key, s.scr.Modes()))
+			}
+			return
+		}
+		s.scr.JumpPrompt(m.Delta)
+		s.poke()
+	case "search-clear":
+		s.scr.SearchClear()
+		s.poke()
 	case "select":
 		if m.Sel != nil {
 			p := screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}
@@ -325,6 +390,109 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 
 // scroll rola o histórico; na tela alternativa (modo 1007, ligado por
 // padrão) vira setas, como no xterm. Delta > 0 = para cima.
+// open valida text com o opener (caminho relativo ao cwd do painel) e
+// abre; o que não pode ser aberto vira aviso na janela.
+func (s *Session) open(text, kind string) {
+	target, err := opener.Target(text, kind, s.Cwd())
+	if err == nil && s.o.Open != nil {
+		err = s.o.Open(target)
+	}
+	if err != nil {
+		s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": err.Error()}))
+	}
+}
+
+// openAt abre o hyperlink OSC 8 da célula, ou a URL/caminho de texto que
+// passa por ela; sem nada ali, não faz nada. link e row são o id e a linha
+// que o front estava mostrando (a tela do servidor pode ter andado); vazios,
+// vale a tela atual. Caminho que não existe não gera aviso (and/or, 1/2).
+func (s *Session) openAt(p screen.Point, link int, row string) {
+	uri, ok := s.scr.LinkByID(link)
+	if !ok && link == 0 {
+		uri, ok = s.scr.LinkAt(p)
+	}
+	if ok {
+		s.open(uri, "url")
+		return
+	}
+	var line []rune
+	if row != "" {
+		line = []rune(row)
+	} else if rows := s.scr.VisibleRunes(); p.Row >= 0 && p.Row < len(rows) {
+		line = rows[p.Row]
+	}
+	for _, h := range hints.Find([][]rune{line}) {
+		if (h.Kind == "url" || h.Kind == "path") && p.Col >= h.Col && p.Col < h.Col+h.Len {
+			if h.Kind == "path" {
+				if _, err := opener.Target(h.Text, h.Kind, s.Cwd()); err != nil {
+					return
+				}
+			}
+			s.open(h.Text, h.Kind)
+			return
+		}
+	}
+}
+
+// search: Delta 0 = busca nova com Text; ±1 = próxima mais antiga/nova.
+// Roda numa goroutine (a busca no histórico grande leva tempo): uma busca
+// nova cancela a anterior, e os passos esperam a vez em ordem.
+func (s *Session) search(m bridge.ClientMsg) {
+	reply := func(r map[string]any) {
+		r["t"], r["pane"] = "search", s.o.Pane
+		s.send(bridge.EncodeControl(r))
+		s.poke()
+	}
+	if m.Delta == 0 {
+		re, err := compileQuery(m.Text)
+		if err != nil {
+			reply(map[string]any{"error": "regex inválida: " + err.Error()})
+			return
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		s.searchMu.Lock()
+		if s.searchCancel != nil {
+			s.searchCancel()
+		}
+		s.searchCancel = cancel
+		s.searchMu.Unlock()
+		s.searchQ <- func() {
+			n, err := s.scr.SearchCtx(ctx, re)
+			if err == nil {
+				reply(map[string]any{"count": n, "index": n})
+			}
+		}
+		return
+	}
+	s.searchQ <- func() {
+		if s.scr.SearchStale() {
+			s.scr.SearchRefresh(context.Background())
+		}
+		i, n := s.scr.SearchStep(m.Delta)
+		reply(map[string]any{"index": i, "count": n})
+	}
+}
+
+// searchLoop executa as buscas em ordem, fora de Handle.
+func (s *Session) searchLoop() {
+	for {
+		select {
+		case f := <-s.searchQ:
+			f()
+		case <-s.stop:
+			return
+		}
+	}
+}
+
+// compileQuery: regex RE2; sem maiúscula na consulta, ignora a caixa.
+func compileQuery(q string) (*regexp.Regexp, error) {
+	if strings.ToLower(q) == q {
+		q = "(?i)" + q
+	}
+	return regexp.Compile(q)
+}
+
 func (s *Session) scroll(delta int) {
 	modes := s.scr.Modes()
 	if !modes.AltScreen {

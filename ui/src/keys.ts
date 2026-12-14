@@ -14,8 +14,12 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   font_down: ['ctrl+minus'],
   font_reset: ['ctrl+0'],
   font_up: ['ctrl+equal', 'ctrl+shift+equal', 'ctrl+plus'],
+  hints: ['ctrl+shift+h'],
   new_tab: ['ctrl+shift+t'],
   paste: ['ctrl+shift+v'],
+  prompt_next: ['ctrl+shift+down'],
+  prompt_prev: ['ctrl+shift+up'],
+  search: ['ctrl+shift+f'],
   split_down: ['ctrl+alt+d', 'ctrl+shift+o'],
   split_right: ['ctrl+alt+r', 'ctrl+shift+e'],
   sync: ['ctrl+alt+s'],
@@ -63,6 +67,10 @@ const ACTIONS: Record<string, WindowAction | Shortcut> = {
   font_up: 'fontUp',
   font_down: 'fontDown',
   font_reset: 'fontReset',
+  search: 'search',
+  hints: 'hints',
+  prompt_prev: 'promptPrev',
+  prompt_next: 'promptNext',
 };
 
 export class Keymap {

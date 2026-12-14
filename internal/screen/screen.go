@@ -117,7 +117,9 @@ type Screen struct {
 	linkID         map[string]uint16
 
 	sel    selection
-	pushed int64 // total de linhas já mandadas ao histórico (base das linhas absolutas)
+	srch   search
+	gen    uint64 // muda quando o conteúdo deixa de bater com as posições (dropMatches)
+	pushed int64  // total de linhas já mandadas ao histórico (base das linhas absolutas)
 	sent   sentState
 }
 
@@ -496,7 +498,7 @@ func (s *Screen) scrollUp(top, bot, n int) {
 			first = s.toScrollback(first)
 		} else {
 			first.clear(0, s.cols, s.cur.pen.BG)
-			first.Wrapped = false
+			first.Wrapped, first.Prompt = false, false
 		}
 		copy(s.lines[top:bot], s.lines[top+1:bot+1])
 		s.lines[bot] = first
@@ -509,7 +511,7 @@ func (s *Screen) scrollDown(top, bot, n int) {
 	for ; n > 0; n-- {
 		last := s.lines[bot]
 		last.clear(0, s.cols, s.cur.pen.BG)
-		last.Wrapped = false
+		last.Wrapped, last.Prompt = false, false
 		copy(s.lines[top+1:bot+1], s.lines[top:bot])
 		s.lines[top] = last
 	}

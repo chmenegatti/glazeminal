@@ -31,6 +31,11 @@ describe('Keymap', () => {
     expect(km.action(ev({ code: 'NumpadAdd', ctrlKey: true }))).toBe('fontUp');
     expect(km.action(ev({ code: 'Equal', ctrlKey: true, shiftKey: true }))).toBe('fontUp');
   });
+  it('busca e pulo entre prompts', () => {
+    expect(km.action(ev({ code: 'KeyF', ctrlKey: true, shiftKey: true }))).toBe('search');
+    expect(km.action(ev({ code: 'ArrowUp', ctrlKey: true, shiftKey: true }))).toBe('promptPrev');
+    expect(km.action(ev({ code: 'ArrowDown', ctrlKey: true, shiftKey: true }))).toBe('promptNext');
+  });
   it('tecla comum não é atalho', () => {
     expect(km.action(ev({ code: 'KeyE', ctrlKey: true }))).toBeNull();
   });

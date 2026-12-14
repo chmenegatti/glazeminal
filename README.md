@@ -4,7 +4,7 @@
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fase 2a (abas e splits) e 2b (configuração) prontas. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
+**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fases 2a (abas e splits), 2b (configuração) e 2c (shell integration, busca, hints, links) prontas; 2d (restauração de sessão) a seguir. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
 
 **Atalhos padrão** (todos configuráveis; ver [docs/config.md](docs/config.md))
 
@@ -19,10 +19,16 @@
 | Ctrl+PageUp / Ctrl+PageDown | Aba anterior / próxima |
 | Ctrl+Alt+S | Sincronizar a digitação entre os painéis da aba |
 | Ctrl+Shift+arrastar | Mover o painel para um lado de outro |
+| Ctrl+Shift+F | Buscar no histórico (regex; Enter/Shift+Enter navegam, Esc fecha) |
+| Ctrl+Shift+↑ / Ctrl+Shift+↓ | Prompt anterior / próximo |
+| Ctrl+Shift+H | Hints: letra abre URL/caminho, Shift+letra copia (também hashes e IPs) |
+| Ctrl+clique | Abrir link (OSC 8 ou URL no texto) |
 
 Configuração em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
 
 Instalar no menu do usuário, com ícone: `make install-desktop` (binário em `~/.local/bin`, ícones no tema hicolor e `glazeminal.desktop`). O ícone fica em `assets/icons/glazeminal.svg`; `make icons` regera os PNGs.
+
+Shell integration automática para bash, zsh e fish (sem mexer nos seus arquivos): marca onde cada prompt e comando começa, e um comando que demora 10 s ou mais e termina fora de vista gera notificação do desktop e um ponto na aba.
 
 Novo painel ou aba abre no diretório do painel em foco (OSC 7 ou o processo em primeiro plano).
 

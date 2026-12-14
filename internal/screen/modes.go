@@ -97,6 +97,7 @@ func (s *Screen) enterAlt(clear bool) {
 	}
 	s.lines = s.altLines
 	s.modes.AltScreen = true
+	s.dropMatches()
 	if clear {
 		for _, l := range s.lines {
 			l.clear(0, s.cols, s.cur.pen.BG)
@@ -115,6 +116,7 @@ func (s *Screen) leaveAlt() {
 	s.lines = s.mainLines
 	s.mainLines = nil
 	s.modes.AltScreen = false
+	s.dropMatches()
 	s.lastOK = false
 	s.markAll()
 }

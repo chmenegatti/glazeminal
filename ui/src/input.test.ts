@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyEventToMsg, localShortcut, mouseButton, modsOf } from './input';
+import { keyEventToMsg, localShortcut, mouseButton, modsOf, ctrlClickOpens, FocusReporter } from './input';
 
 type KE = Partial<KeyboardEvent>;
 const ev = (o: KE) => ({ type: 'keydown', repeat: false, isComposing: false, ctrlKey: false, shiftKey: false,
@@ -144,5 +144,38 @@ describe('dropSide', () => {
   it('centro escolhe o lado do eixo maior', () => {
     expect(dropSide(r, 200, 100)).toBe(1);
     expect(dropSide({ x: 0, y: 0, w: 100, h: 300 }, 50, 150)).toBe(3);
+  });
+});
+
+describe('ctrlClickOpens', () => {
+  const ev = (o: Partial<{ button: number; ctrlKey: boolean; shiftKey: boolean; detail: number }>) =>
+    ({ button: 0, ctrlKey: true, shiftKey: false, detail: 1, ...o });
+  it('sem mouse do app, abre ao soltar (Ctrl+arrastar ainda seleciona)', () => {
+    expect(ctrlClickOpens(ev({}), false, 0)).toBe('release');
+    expect(ctrlClickOpens(ev({}), false, 3)).toBe('release');
+  });
+  it('Ctrl+duplo clique seleciona palavra', () => {
+    expect(ctrlClickOpens(ev({ detail: 2 }), false, 0)).toBe('no');
+  });
+  it('com mouse do app, só link OSC 8, na hora', () => {
+    expect(ctrlClickOpens(ev({}), true, 0)).toBe('no');
+    expect(ctrlClickOpens(ev({}), true, 3)).toBe('now');
+  });
+  it('sem Ctrl, com Shift ou outro botão: não', () => {
+    expect(ctrlClickOpens(ev({ ctrlKey: false }), false, 0)).toBe('no');
+    expect(ctrlClickOpens(ev({ shiftKey: true }), false, 0)).toBe('no');
+    expect(ctrlClickOpens(ev({ button: 2 }), false, 0)).toBe('no');
+  });
+});
+
+describe('FocusReporter', () => {
+  it('foco para a barra de busca não conta como saída da janela', () => {
+    const sent: boolean[] = [];
+    const f = new FocusReporter((on) => sent.push(on));
+    f.focus();
+    f.blur(true); // foco foi para um elemento dentro do terminal
+    f.focus();
+    f.blur(false); // saiu de verdade
+    expect(sent).toEqual([true, false]);
   });
 });

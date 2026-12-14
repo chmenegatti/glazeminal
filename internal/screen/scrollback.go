@@ -77,7 +77,7 @@ func (s *Screen) toScrollback(l *Line) *Line {
 		return newLine(s.cols, s.cur.pen.BG)
 	}
 	old.clear(0, s.cols, s.cur.pen.BG)
-	old.Wrapped = false
+	old.Wrapped, old.Prompt = false, false
 	return old
 }
 
@@ -99,4 +99,77 @@ func (s *Screen) visibleLine(y int) *Line {
 		return s.sb.at(idx)
 	}
 	return s.lines[idx-s.sb.n]
+}
+
+// JumpPrompt rola a visão até o prompt anterior (dir < 0) ou o próximo
+// (dir > 0), com a linha do prompt no topo. Devolve false se não há
+// prompt nessa direção (ou a visão não mudaria).
+func (s *Screen) JumpPrompt(dir int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.modes.AltScreen {
+		return false
+	}
+	top := s.absOfVisible(0)
+	first := s.pushed - int64(s.sb.n)
+	step := int64(1)
+	if dir < 0 {
+		step = -1
+	}
+	for abs := top + step; abs >= first && abs < s.pushed+int64(s.rows); abs += step {
+		l := s.lineAt(abs)
+		if l == nil || !l.Prompt {
+			continue
+		}
+		v := min(max(int(s.pushed-abs), 0), s.sb.n)
+		if v == s.viewport {
+			return false
+		}
+		s.viewport = v
+		s.markAll()
+		return true
+	}
+	return false
+}
+
+// PromptCount conta as linhas marcadas como prompt (histórico + tela).
+func (s *Screen) PromptCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for i := 0; i < s.sb.n; i++ {
+		if s.sb.at(i).Prompt {
+			n++
+		}
+	}
+	for _, l := range s.lines {
+		if l.Prompt {
+			n++
+		}
+	}
+	return n
+}
+
+// VisibleRunes devolve a visão atual com uma runa por coluna; a metade
+// direita de um caractere largo é 0 (para os hints).
+func (s *Screen) VisibleRunes() [][]rune {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([][]rune, s.rows)
+	for y := range s.rows {
+		l := s.visibleLine(y)
+		r := make([]rune, len(l.Cells))
+		for x, c := range l.Cells {
+			switch {
+			case c.Attr&WideTail != 0:
+				r[x] = 0
+			case c.Ch == 0:
+				r[x] = ' '
+			default:
+				r[x] = c.Ch
+			}
+		}
+		out[y] = r
+	}
+	return out
 }

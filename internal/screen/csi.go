@@ -112,6 +112,7 @@ func (s *Screen) esc(inter []byte, final byte) {
 }
 
 func (s *Screen) fullReset() {
+	s.dropMatches()
 	s.cur = cursor{}
 	s.saved = cursor{}
 	s.top, s.bot = 0, s.rows-1
@@ -280,8 +281,10 @@ func (s *Screen) eraseDisplay(mode int) {
 		s.eraseRect(0, s.cur.y, s.cur.x+1, s.cur.y+1)
 	case 2:
 		s.eraseRect(0, 0, s.cols, s.rows)
+		s.dropMatches()
 	case 3:
 		s.clearScrollback()
+		s.dropMatches()
 	}
 	s.cur.wrapNext = false
 }

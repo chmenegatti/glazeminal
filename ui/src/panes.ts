@@ -4,9 +4,12 @@ import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
 import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type PaneView } from './input';
 import { Keymap } from './keys';
-import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect } from './layout';
+import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
+import { SearchBar, type SearchResult } from './search';
+import { HintOverlay, type Hint } from './hints';
+import { showNotice } from './notice';
 
 interface Entry {
   view: PaneView;
@@ -14,14 +17,16 @@ interface Entry {
   detach: () => void;
   grid: string;
   rect: string;
+  search?: SearchBar;
 }
 
-export interface LayoutMsg { layout: LayoutSnap; titles: Record<string, string> }
+export interface LayoutMsg { layout: LayoutSnap; titles: Record<string, string>; activity?: number[] }
 
 export class Panes {
   private entries = new Map<number, Entry>();
   private snap: LayoutSnap = { tabs: [], active: 0 };
   private titles: Record<string, string> = {};
+  private activity = new Set<number>();
   private divs: HTMLDivElement[] = [];
   private kb?: Keyboard;
   private resizeTimer = 0;
@@ -127,9 +132,52 @@ export class Panes {
     else this.ctx.send({ t: 'ack', pane: f.pane, n: 1 }); // painel que o front ainda não conhece
   }
 
+  private hints?: HintOverlay;
+  private swallow = new Set<string>(); // keyup das teclas usadas nos hints
+
+  /** teclado enquanto os hints estão na tela */
+  captureKey(e: KeyboardEvent): boolean {
+    if (e.type === 'keyup') {
+      if (this.swallow.delete(e.code)) return true;
+      return this.hints !== undefined;
+    }
+    if (!this.hints || e.type !== 'keydown') return false;
+    this.swallow.add(e.code);
+    if (this.hints.key(e) === 'done') {
+      this.hints.destroy();
+      this.hints = undefined;
+    }
+    return true;
+  }
+
+  private showHints(e: Entry, list: Hint[]): void {
+    this.hints?.destroy();
+    this.hints = undefined;
+    if (list.length === 0) { showNotice('Nenhum link, caminho, hash ou IP na tela'); return; }
+    const pane = e.view.pane;
+    this.hints = new HintOverlay(e.div, e.view.canvas, e.view.renderer.cellSize(), list, (h, copy) => {
+      if (copy) navigator.clipboard?.writeText(h.text).catch(() => {});
+      else this.ctx.send({ t: 'open', pane, text: h.text, kind: h.kind });
+    });
+  }
+
+  /** abre (ou foca) a barra de busca do painel */
+  openSearch(v: PaneView): void {
+    const e = this.entries.get(v.pane);
+    if (!e) return;
+    e.search ??= new SearchBar(e.div, (m) => this.ctx.send({ ...m, pane: v.pane }), () => this.kb?.focus());
+    e.search.open();
+  }
+
   control(c: Control): void {
     const e = this.entries.get(Number(c.pane));
     switch (c.t) {
+      case 'search':
+        e?.search?.result(c as unknown as SearchResult);
+        break;
+      case 'hints':
+        if (e) this.showHints(e, (c.hints as Hint[] | undefined) ?? []);
+        break;
       case 'modes':
         if (!e) return;
         e.view.modes.mouse = Boolean(c.mouse);
@@ -166,6 +214,7 @@ export class Panes {
   layout(m: LayoutMsg): void {
     this.snap = m.layout;
     this.titles = m.titles ?? {};
+    this.activity = new Set(m.activity ?? []);
     const alive = new Set<number>();
     const walk = (n: { pane?: number; a?: unknown; b?: unknown }) => {
       if (n.a) { walk(n.a as typeof n); walk(n.b as typeof n); } else if (n.pane) alive.add(n.pane);
@@ -286,7 +335,8 @@ export class Panes {
     bar.replaceChildren();
     this.snap.tabs.forEach((t, i) => {
       const b = document.createElement('div');
-      b.className = 'tab' + (i === this.snap.active ? ' active' : '');
+      const busy = leavesOf(t.root).some((p) => this.activity.has(p));
+      b.className = 'tab' + (i === this.snap.active ? ' active' : '') + (busy ? ' activity' : '');
       const label = document.createElement('span');
       label.textContent = this.titles[String(t.focus)] || 'Shell';
       b.title = label.textContent;
@@ -295,10 +345,7 @@ export class Panes {
       x.title = 'Fechar aba';
       x.addEventListener('mousedown', (e) => e.stopPropagation());
       x.addEventListener('click', () => {
-        const leaves: number[] = [];
-        const walk = (n: typeof t.root) => { if (n.a && n.b) { walk(n.a); walk(n.b); } else if (n.pane) leaves.push(n.pane); };
-        walk(t.root);
-        for (const p of leaves) this.ctx.send({ t: 'action', action: 'close', pane: p });
+        for (const p of leavesOf(t.root)) this.ctx.send({ t: 'action', action: 'close', pane: p });
       });
       b.append(label, x);
       b.addEventListener('mousedown', () => this.ctx.send({ t: 'action', action: 'tab', tab: i }));

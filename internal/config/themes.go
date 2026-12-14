@@ -53,6 +53,10 @@ func Themes(userDir string) (map[string]Theme, []string) {
 	}
 	files, _ := filepath.Glob(filepath.Join(userDir, "*.toml"))
 	for _, f := range files {
+		if filepath.Base(f) == "config.toml" {
+			warn = append(warn, "config.toml está em themes/; mova para ~/.config/glazeminal/")
+			continue
+		}
 		data, err := os.ReadFile(f)
 		if err == nil {
 			var th Theme
@@ -61,7 +65,7 @@ func Themes(userDir string) (map[string]Theme, []string) {
 				continue
 			}
 		}
-		warn = append(warn, fmt.Sprintf("tema %s: %v", f, err))
+		warn = append(warn, fmt.Sprintf("tema %s: %s", filepath.Base(f), tomlError(data, err)))
 	}
 	return out, warn
 }

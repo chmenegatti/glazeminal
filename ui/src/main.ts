@@ -26,6 +26,8 @@ const ctx: InputCtx = {
   clicked: (v) => panes.clicked(v),
   windowFocus: (on) => panes.setWindowFocus(on),
   moveStart: (v) => panes.moveStart(v),
+  openSearch: (v) => panes.openSearch(v),
+  captureKey: (e) => panes.captureKey(e),
 };
 const currentFont = (): FontSpec => (panes.config ? fontSpec(panes.config) : font);
 const panes = new Panes(tabbar, area, font, ctx, params.get('desync') === '1');
@@ -51,6 +53,7 @@ transport.onControl = (c: Control) => {
       panes.applyConfig(c as unknown as UIConfig);
       break;
     case 'notice':
+    case 'toast':
       showNotice(String(c.text ?? ''));
       break;
     case 'clipboard':

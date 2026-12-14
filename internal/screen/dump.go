@@ -30,6 +30,31 @@ func (s *Screen) Dump() string {
 	return strings.Join(rows[:n], "\n") + fmt.Sprintf("\ncursor=%d,%d", s.cur.x, s.cur.y)
 }
 
+// DumpPrompts é Dump com "> " na frente das linhas marcadas como prompt
+// (OSC 133;A) e "  " nas outras, sem a linha do cursor.
+func (s *Screen) DumpPrompts() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows := make([]string, s.rows)
+	for y := range s.rows {
+		l := s.visibleLine(y)
+		var b strings.Builder
+		for x := range l.Cells {
+			c := &l.Cells[x]
+			if c.Attr&WideTail != 0 {
+				continue
+			}
+			b.WriteString(s.cellText(c))
+		}
+		mark := "  "
+		if l.Prompt {
+			mark = "> "
+		}
+		rows[y] = mark + strings.TrimRight(b.String(), " ")
+	}
+	return strings.Join(rows, "\n")
+}
+
 // DumpAttrs mostra cada célula com atributos não padrão como
 // "texto[atributos]". Células padrão aparecem só como texto.
 func (s *Screen) DumpAttrs() string {

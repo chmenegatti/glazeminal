@@ -19,6 +19,18 @@ type EvClipboard struct {
 }
 type EvColorsChanged struct{}
 
+// EvCommandStart (OSC 133;C) e EvCommandEnd (OSC 133;D[;código]) marcam o
+// início da saída de um comando e o seu fim, vindos da shell integration.
+// Token é a opção glz=… que os scripts do Glazeminal mandam junto.
+type EvCommandStart struct{ Token string }
+type EvCommandEnd struct {
+	Exit  int
+	Token string
+}
+
+func (EvCommandStart) isEvent() {}
+func (EvCommandEnd) isEvent()   {}
+
 func (EvTitle) isEvent()         {}
 func (EvCwd) isEvent()           {}
 func (EvClipboard) isEvent()     {}
@@ -96,6 +108,30 @@ func (s *Screen) Link(id uint16) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if id == 0 || int(id) > len(s.links) {
+		return "", false
+	}
+	return s.links[id-1], true
+}
+
+// LinkAt devolve a URI do hyperlink (OSC 8) da célula visível p.
+func (s *Screen) LinkAt(p Point) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p.Row < 0 || p.Row >= s.rows || p.Col < 0 || p.Col >= s.cols {
+		return "", false
+	}
+	id := s.visibleLine(p.Row).Cells[p.Col].Link
+	if id == 0 || int(id) > len(s.links) {
+		return "", false
+	}
+	return s.links[id-1], true
+}
+
+// LinkByID devolve o URI do hyperlink id (os ids não são reaproveitados).
+func (s *Screen) LinkByID(id int) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id <= 0 || id > len(s.links) {
 		return "", false
 	}
 	return s.links[id-1], true
@@ -221,11 +257,32 @@ func (s *Screen) osc(data []byte) {
 		s.colorsChanged()
 	case 7:
 		u, err := url.Parse(arg)
-		if err != nil || u.Scheme != "file" {
+		switch {
+		case err == nil && u.Scheme == "file":
+			s.cwd = EvCwd{Host: u.Host, Path: u.Path}
+		case strings.HasPrefix(arg, "file://"):
+			// caminho sem percent-encoding que não é URL válida (ex.: "50%")
+			host, path, ok := strings.Cut(arg[len("file://"):], "/")
+			if !ok {
+				return
+			}
+			s.cwd = EvCwd{Host: host, Path: "/" + path}
+		default:
 			return
 		}
-		s.cwd = EvCwd{Host: u.Host, Path: u.Path}
 		s.emit(s.cwd)
+	case 133:
+		kind, param, _ := strings.Cut(arg, ";")
+		switch kind {
+		case "A":
+			s.lines[s.cur.y].Prompt = true
+		case "C":
+			s.emit(EvCommandStart{Token: markToken(param)})
+		case "D":
+			code, opts, _ := strings.Cut(param, ";")
+			n, _ := strconv.Atoi(code)
+			s.emit(EvCommandEnd{Exit: n, Token: markToken(opts)})
+		}
 	case 8:
 		params, uri, ok := strings.Cut(arg, ";")
 		if !ok {
@@ -284,4 +341,14 @@ func (s *Screen) internLink(params, uri string) uint16 {
 	id := uint16(len(s.links))
 	s.linkID[key] = id
 	return id
+}
+
+// markToken acha glz=… nas opções k=v (separadas por ;) de um OSC 133.
+func markToken(opts string) string {
+	for _, o := range strings.Split(opts, ";") {
+		if v, ok := strings.CutPrefix(o, "glz="); ok {
+			return v
+		}
+	}
+	return ""
 }

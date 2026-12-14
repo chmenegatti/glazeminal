@@ -1,8 +1,10 @@
 package session
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -243,4 +245,235 @@ func TestExitWithBackgroundJobHoldingPTY(t *testing.T) {
 	if !strings.Contains(s.scr.Dump(), "código 4") {
 		t.Fatalf("tela:\n%s", s.scr.Dump())
 	}
+}
+
+func TestSearchSmartCase(t *testing.T) {
+	re, _ := compileQuery("erro")
+	if !re.MatchString("ERRO") {
+		t.Fatal("minúscula deveria ignorar caixa")
+	}
+	re, _ = compileQuery("Erro")
+	if re.MatchString("erro") {
+		t.Fatal("com maiúscula diferencia caixa")
+	}
+}
+
+func TestSearchMessages(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf 'um alvo\\ndois alvo\\n'; sleep 30"}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "dois alvo") })
+	s.Handle(bridge.ClientMsg{T: "search", Text: "alvo"})
+	waitFor(t, "resposta", func() bool { return k.hasControl(`"t":"search"`, `"count":2`, `"index":2`) })
+	s.Handle(bridge.ClientMsg{T: "search", Delta: 1})
+	waitFor(t, "passo", func() bool { return k.hasControl(`"t":"search"`, `"count":2`, `"index":1`) })
+	s.Handle(bridge.ClientMsg{T: "search", Text: "("})
+	waitFor(t, "erro", func() bool { return k.hasControl(`"t":"search"`, "regex inválida") })
+}
+
+// hasControl: alguma mensagem de controle contém todos os trechos.
+func (k *sink) hasControl(parts ...string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, c := range k.ctl {
+		ok := true
+		for _, p := range parts {
+			ok = ok && strings.Contains(c, p)
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+func TestPromptJumpMessage(t *testing.T) {
+	k := newSink()
+	script := `for i in 1 2; do printf '\033]133;A\007$ x\n'; seq 40; done; sleep 30`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", script}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return s.scr.PromptCount() == 2 && s.scr.ScrollbackLen() > 70 })
+	s.Handle(bridge.ClientMsg{T: "prompt", Delta: -1})
+	if s.scr.Viewport() == 0 {
+		t.Fatal("não rolou até o prompt")
+	}
+}
+
+type opens struct {
+	mu   sync.Mutex
+	list []string
+}
+
+func (o *opens) open(t string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.list = append(o.list, t)
+	return nil
+}
+func (o *opens) all() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return append([]string(nil), o.list...)
+}
+
+func TestHintsMessage(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf 'ver https://a.b/c\\n'; sleep 30"}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "https://a.b/c") })
+	s.Handle(bridge.ClientMsg{T: "hints"})
+	waitFor(t, "hints", func() bool {
+		return k.hasControl(`"t":"hints"`, `"text":"https://a.b/c"`, `"label":"a"`, `"col":4`)
+	})
+}
+
+func TestOpenMessage(t *testing.T) {
+	k := newSink()
+	o := &opens{}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0o644)
+	s, err := Start(Options{Cmd: []string{"sleep", "30"}, Dir: dir, Cols: 40, Rows: 5, Out: k.out, Open: o.open})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Handle(bridge.ClientMsg{T: "open", Text: "https://a.b", Kind: "url"})
+	s.Handle(bridge.ClientMsg{T: "open", Text: "a.txt", Kind: "path"})
+	s.Handle(bridge.ClientMsg{T: "open", Text: "javascript:x", Kind: "url"})
+	want := []string{"https://a.b", filepath.Join(dir, "a.txt")}
+	if got := o.all(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("%v", got)
+	}
+	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "javascript:x") })
+}
+
+func openAtSession(t *testing.T, printf string) (*Session, *sink, *opens) {
+	t.Helper()
+	k, o := newSink(), &opens{}
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf '" + printf + "'; sleep 30"}, Cols: 40, Rows: 5, Out: k.out, Open: o.open})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "fim") })
+	return s, k, o
+}
+
+func TestOpenAtUsesOSC8(t *testing.T) {
+	s, _, o := openAtSession(t, `\033]8;;https://a.b\007link\033]8;;\007 fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 2, Row: 0}})
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://a.b"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestOpenAtPlainURL(t *testing.T) {
+	s, _, o := openAtSession(t, `ver https://c.d/e fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 6, Row: 0}})
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 1, Row: 0}}) // "ver": nada
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://c.d/e"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestOpenAtRejectsUnsafeLink(t *testing.T) {
+	s, k, o := openAtSession(t, `\033]8;;javascript:alert(1)\007clique\033]8;;\007 fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 1, Row: 0}})
+	if len(o.all()) != 0 {
+		t.Fatal("abriu link perigoso")
+	}
+	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "javascript") })
+}
+
+// A busca roda fora de Handle: teclado e outros painéis não esperam.
+func TestSearchHandleReturnsFast(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sleep", "30"}, Cols: 120, Rows: 5, Scrollback: 300_000, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for i := range 30_000 {
+		fmt.Fprintf(s.scr, "linha %d com texto\r\n", i)
+	}
+	t0 := time.Now()
+	s.Handle(bridge.ClientMsg{T: "search", Text: "nada-casa"})
+	if d := time.Since(t0); d > 50*time.Millisecond {
+		t.Fatalf("Handle levou %v", d)
+	}
+	waitFor(t, "resposta", func() bool { return k.hasControl(`"t":"search"`, `"count":0`) })
+}
+
+// Com Token, só C/D com o mesmo token contam (um cat de arquivo com
+// OSC 133 não gera aviso falso).
+func TestCommandTokenRequired(t *testing.T) {
+	got := make(chan int, 4)
+	script := `printf '\033]133;C\007'; sleep 0.2; printf '\033]133;D;7\007'; ` +
+		`printf '\033]133;C;glz=k1\007'; sleep 0.2; printf '\033]133;D;5;glz=k1\007'; sleep 5`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", script}, Cols: 80, Rows: 5, Out: newSink().out, Token: "k1",
+		OnCommand: func(exit int, d time.Duration) { got <- exit }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	select {
+	case e := <-got:
+		if e != 5 {
+			t.Fatalf("contou o comando sem token (saída %d)", e)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("comando com token não contou")
+	}
+}
+
+// O front manda a linha que está mostrando: vale ela, não a tela atual do
+// servidor (que pode ter rolado com saída nova).
+func TestOpenAtUsesClientRow(t *testing.T) {
+	s, _, o := openAtSession(t, `ver https://c.d/e fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 6, Row: 0}, Text: "abc https://x.y/z"})
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://x.y/z"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+// Idem para o id do link OSC 8 que o front viu na célula.
+func TestOpenAtUsesClientLink(t *testing.T) {
+	s, _, o := openAtSession(t, `\033]8;;https://a.b\007link\033]8;;\007 fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 20, Row: 3}, Link: 1})
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://a.b"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+// Ctrl+clique em "and/or": parece caminho, não existe; nada de aviso.
+func TestOpenAtMissingPathSilent(t *testing.T) {
+	s, k, o := openAtSession(t, `veja and/or fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 6, Row: 0}})
+	time.Sleep(100 * time.Millisecond)
+	if len(o.all()) != 0 || k.hasControl(`"t":"toast"`) {
+		t.Fatal("abriu ou avisou")
+	}
+}
+
+// Na tela alternativa (vim, micro) não há prompts: Ctrl+Shift+↑ vai ao app.
+func TestPromptKeyForwardedInAltScreen(t *testing.T) {
+	k := newSink()
+	script := `stty raw -echo; printf '\033[?1049hpronto'; head -c 6 | od -An -tx1; sleep 30`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", script}, Cols: 60, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "alt", func() bool { return strings.Contains(s.scr.Dump(), "pronto") })
+	s.Handle(bridge.ClientMsg{T: "prompt", Delta: -1, Key: &input.Key{Code: "ArrowUp", Key: "ArrowUp", Mods: 5, Kind: input.Press}})
+	waitFor(t, "tecla no app", func() bool { return strings.Contains(s.scr.Dump(), "1b 5b 31 3b 36 41") })
 }

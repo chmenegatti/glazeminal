@@ -10,6 +10,8 @@ import (
 	"github.com/chmenegatti/glazeminal/assets/icons"
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/config"
+	"github.com/chmenegatti/glazeminal/internal/notify"
+	"github.com/chmenegatti/glazeminal/internal/opener"
 	"github.com/chmenegatti/glazeminal/internal/workspace"
 	"github.com/chmenegatti/glazeminal/ui"
 	"github.com/crgimenes/glaze"
@@ -36,6 +38,7 @@ func Serve(ctx context.Context, cmd []string, onTitle func(string), onQuit func(
 	ws := workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
+		Notify: notify.Send, Open: opener.Open,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()

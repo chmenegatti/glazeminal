@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -18,10 +19,14 @@ type Config struct {
 	Shell      []string // ShellLine dividida por espaços; vazio = $SHELL -l
 	ShellLine  string
 	Scrollback int
-	Font       Font
-	Theme      ThemeRef
-	Cursor     Cursor
-	Keys       map[string]Keys // ação → teclas normalizadas
+	// ShellIntegration injeta OSC 133/7 em bash, zsh e fish
+	ShellIntegration bool
+	// NotifyAfter: segundos de comando para avisar ao terminar fora de vista (0 = nunca)
+	NotifyAfter int
+	Font        Font
+	Theme       ThemeRef
+	Cursor      Cursor
+	Keys        map[string]Keys // ação → teclas normalizadas
 }
 
 type Font struct {
@@ -71,16 +76,17 @@ func (k *Keys) UnmarshalTOML(v any) error {
 // decide quem fica com a tecla num conflito).
 var Actions = []string{
 	"close", "copy", "focus_down", "focus_left", "focus_right", "focus_up",
-	"font_down", "font_reset", "font_up", "new_tab", "paste", "split_down",
-	"split_right", "sync", "tab_next", "tab_prev", "zoom",
+	"font_down", "font_reset", "font_up", "hints", "new_tab", "paste", "prompt_next",
+	"prompt_prev", "search", "split_down", "split_right", "sync", "tab_next",
+	"tab_prev", "zoom",
 }
 
 func Default() Config {
 	return Config{
-		Scrollback: 10_000,
-		Font:       Font{Size: 14, LineHeight: 1.2},
-		Theme:      ThemeRef{Name: "glazeminal"},
-		Cursor:     Cursor{Style: "block", Blink: true},
+		Scrollback: 10_000, ShellIntegration: true, NotifyAfter: 10,
+		Font:   Font{Size: 14, LineHeight: 1.2},
+		Theme:  ThemeRef{Name: "glazeminal"},
+		Cursor: Cursor{Style: "block", Blink: true},
 		Keys: map[string]Keys{
 			"close":       {"ctrl+shift+w"},
 			"copy":        {"ctrl+shift+c"},
@@ -91,8 +97,12 @@ func Default() Config {
 			"font_down":   {"ctrl+minus"},
 			"font_reset":  {"ctrl+0"},
 			"font_up":     {"ctrl+equal", "ctrl+shift+equal", "ctrl+plus"},
+			"hints":       {"ctrl+shift+h"},
 			"new_tab":     {"ctrl+shift+t"},
 			"paste":       {"ctrl+shift+v"},
+			"prompt_next": {"ctrl+shift+down"},
+			"prompt_prev": {"ctrl+shift+up"},
+			"search":      {"ctrl+shift+f"},
 			"split_down":  {"ctrl+alt+d", "ctrl+shift+o"},
 			"split_right": {"ctrl+alt+r", "ctrl+shift+e"},
 			"sync":        {"ctrl+alt+s"},
@@ -120,6 +130,8 @@ func Dir() string {
 type file struct {
 	Shell      *string `toml:"shell"`
 	Scrollback *int    `toml:"scrollback"`
+	ShellInt   *bool   `toml:"shell_integration"`
+	NotifyAft  *int    `toml:"notify_after"`
 	Font       struct {
 		Family     *string  `toml:"family"`
 		Size       *float64 `toml:"size"`
@@ -143,16 +155,7 @@ func Parse(data []byte) (Config, []string, error) {
 	var f file
 	md, err := toml.Decode(string(data), &f)
 	if err != nil {
-		var pe toml.ParseError
-		if errors.As(err, &pe) {
-			// o erro num fim de linha sai com a linha seguinte; conta pelo byte
-			line := pe.Position.Line
-			if s := pe.Position.Start; s > 0 && s <= len(data) {
-				line = strings.Count(string(data[:s]), "\n") + 1
-			}
-			return c, nil, fmt.Errorf("config.toml, linha %d: %s", line, pe.Message)
-		}
-		return c, nil, fmt.Errorf("config.toml: %v", err)
+		return c, nil, fmt.Errorf("config.toml, %s", tomlError(data, err))
 	}
 	var warn []string
 	w := func(format string, a ...any) { warn = append(warn, fmt.Sprintf(format, a...)) }
@@ -170,6 +173,16 @@ func Parse(data []byte) (Config, []string, error) {
 		} else {
 			c.Scrollback = *v
 		}
+	}
+	if v := f.NotifyAft; v != nil {
+		if *v < 0 || *v > 86400 {
+			w("config.toml: notify_after = %d fora de 0–86400; usando %d", *v, c.NotifyAfter)
+		} else {
+			c.NotifyAfter = *v
+		}
+	}
+	if v := f.ShellInt; v != nil {
+		c.ShellIntegration = *v
 	}
 	if v := f.Font.Family; v != nil {
 		c.Font.Family = strings.TrimSpace(*v)
@@ -307,4 +320,35 @@ func validKey(k string) bool {
 		}
 	}
 	return slices.Contains(namedKeys, k)
+}
+
+var typeErrRe = regexp.MustCompile(`^toml: (?:line (\d+) )?\(last key "([^"]*)"\): incompatible types`)
+
+// tomlError resume um erro do toml em pt-BR: "linha N: motivo". Tipo
+// errado vira "campo X com tipo errado" em vez do texto do decodificador.
+func tomlError(data []byte, err error) string {
+	var pe toml.ParseError
+	if !errors.As(err, &pe) {
+		// erro de tipo do decodificador não é ParseError: só texto
+		if m := typeErrRe.FindStringSubmatch(err.Error()); m != nil {
+			if m[1] == "" {
+				return fmt.Sprintf("campo %q com tipo errado", m[2])
+			}
+			return fmt.Sprintf("linha %s: campo %q com tipo errado", m[1], m[2])
+		}
+		return err.Error()
+	}
+	// o erro num fim de linha sai com a linha seguinte; conta pelo byte
+	line := pe.Position.Line
+	if s := pe.Position.Start; s > 0 && s <= len(data) {
+		line = strings.Count(string(data[:s]), "\n") + 1
+	}
+	if strings.Contains(pe.Message, "incompatible types") || strings.Contains(pe.Message, "type mismatch") {
+		key := pe.LastKey
+		if key == "" {
+			key = "?"
+		}
+		return fmt.Sprintf("linha %d: campo %q com tipo errado", line, key)
+	}
+	return fmt.Sprintf("linha %d: %s", line, pe.Message)
 }
