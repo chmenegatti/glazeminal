@@ -127,6 +127,16 @@ func (s *Screen) LinkAt(p Point) (string, bool) {
 	return s.links[id-1], true
 }
 
+// LinkByID devolve o URI do hyperlink id (os ids não são reaproveitados).
+func (s *Screen) LinkByID(id int) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id <= 0 || id > len(s.links) {
+		return "", false
+	}
+	return s.links[id-1], true
+}
+
 func parseColor(spec string) (uint32, bool) {
 	switch {
 	case strings.HasPrefix(spec, "rgb:"):

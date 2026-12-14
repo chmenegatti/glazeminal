@@ -351,9 +351,16 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		s.open(m.Text, m.Kind)
 	case "open-at":
 		if m.Sel != nil {
-			s.openAt(screen.Point{Col: m.Sel.Col, Row: m.Sel.Row})
+			s.openAt(screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}, m.Link, m.Text)
 		}
 	case "prompt":
+		// na tela alternativa não há prompts: a tecla do atalho vai ao app
+		if s.scr.Modes().AltScreen {
+			if m.Key != nil && !exited {
+				s.write(input.EncodeKey(*m.Key, s.scr.Modes()))
+			}
+			return
+		}
 		s.scr.JumpPrompt(m.Delta)
 		s.poke()
 	case "search-clear":
@@ -396,18 +403,31 @@ func (s *Session) open(text, kind string) {
 }
 
 // openAt abre o hyperlink OSC 8 da célula, ou a URL/caminho de texto que
-// passa por ela; sem nada ali, não faz nada.
-func (s *Session) openAt(p screen.Point) {
-	if uri, ok := s.scr.LinkAt(p); ok {
+// passa por ela; sem nada ali, não faz nada. link e row são o id e a linha
+// que o front estava mostrando (a tela do servidor pode ter andado); vazios,
+// vale a tela atual. Caminho que não existe não gera aviso (and/or, 1/2).
+func (s *Session) openAt(p screen.Point, link int, row string) {
+	uri, ok := s.scr.LinkByID(link)
+	if !ok && link == 0 {
+		uri, ok = s.scr.LinkAt(p)
+	}
+	if ok {
 		s.open(uri, "url")
 		return
 	}
-	rows := s.scr.VisibleRunes()
-	if p.Row < 0 || p.Row >= len(rows) {
-		return
+	var line []rune
+	if row != "" {
+		line = []rune(row)
+	} else if rows := s.scr.VisibleRunes(); p.Row >= 0 && p.Row < len(rows) {
+		line = rows[p.Row]
 	}
-	for _, h := range hints.Find(rows[p.Row : p.Row+1]) {
+	for _, h := range hints.Find([][]rune{line}) {
 		if (h.Kind == "url" || h.Kind == "path") && p.Col >= h.Col && p.Col < h.Col+h.Len {
+			if h.Kind == "path" {
+				if _, err := opener.Target(h.Text, h.Kind, s.Cwd()); err != nil {
+					return
+				}
+			}
 			s.open(h.Text, h.Kind)
 			return
 		}

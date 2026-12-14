@@ -97,16 +97,18 @@ Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o pa
 | `font_up` / `font_down` / `font_reset` | Ctrl+= (ou Ctrl+Shift+=, Ctrl++ do numérico) / Ctrl+- / Ctrl+0 |
 | `search` | Ctrl+Shift+F |
 | `prompt_prev` / `prompt_next` | Ctrl+Shift+↑ / Ctrl+Shift+↓ |
-| `hints` | Ctrl+Shift+U |
+| `hints` | Ctrl+Shift+H |
 
 No GNOME/Ubuntu, Ctrl+Alt+D é "mostrar área de trabalho" e não chega ao terminal; use Ctrl+Shift+O. Shift+PageUp e Shift+PageDown rolam o histórico e não são configuráveis.
 
-Ctrl+clique (abrir link) não é configurável. Com um programa que usa o mouse (vim, htop), o Ctrl+clique só abre links OSC 8; nos outros casos o clique vai ao programa.
+Ctrl+clique (abrir link) não é configurável: abre ao soltar, se o mouse não andou (Ctrl+arrastar seleciona normalmente). Com um programa que usa o mouse (vim, htop), o Ctrl+clique só abre links OSC 8; nos outros casos o clique vai ao programa. Na tela alternativa (vim, micro, less) Ctrl+Shift+↑/↓ vão para o programa.
+
+O padrão dos hints é Ctrl+Shift+H porque no GNOME com IBus o Ctrl+Shift+U abre a digitação de caractere Unicode.
 
 ## Shell integration
 
 Com `shell_integration = true` (padrão), o Glazeminal carrega um script pequeno no bash, no zsh e no fish **sem alterar os seus arquivos**:
-- **bash:** roda com `--rcfile` apontando para um script que carrega o `~/.bashrc` (ou `/etc/profile` e `~/.bash_profile`/`~/.profile` no modo login) e depois instala os ganchos. O seu `PROMPT_COMMAND` continua valendo.
+- **bash:** roda com `--rcfile` apontando para um script que carrega o `~/.bashrc` e depois instala os ganchos. Com `-l`, é um login de verdade (`--posix` com `ENV` apontando para o script, que sai do modo POSIX e carrega `/etc/profile` e `~/.bash_profile`/`~/.profile`; `logout` e `~/.bash_logout` funcionam). O seu `PROMPT_COMMAND` continua valendo.
 - **zsh:** um `ZDOTDIR` temporário cujo `.zshenv` devolve o seu `ZDOTDIR`, carrega o seu `.zshenv` e registra os ganchos; o `.zshrc` é lido normalmente. Funciona com temas que redesenham o prompt (oh-my-posh, starship, powerlevel10k).
 - **fish:** um diretório extra em `XDG_DATA_DIRS` com um script em `vendor_conf.d`.
 
@@ -115,10 +117,12 @@ Os scripts emitem OSC 133 (início do prompt, início e fim de cada comando, com
 - um comando longo que termina fora de vista gera aviso (`notify_after`);
 - painel novo abre no diretório certo mesmo com SSH ou subshell.
 
-Não há injeção quando o comando vem de `glazeminal -- comando` nem para outros shells (sh, dash, nu…): eles rodam como estão.
+Não há injeção quando o comando vem de `glazeminal -- comando`, para outros shells (sh, dash, nu…) nem quando `shell` tem argumentos além de `-l`, `--login` e `-i` (por exemplo `bash -c 'tmux new -A'` ou `zsh -f`): eles rodam como estão.
+
+As marcas de comando levam um código aleatório de cada painel, que o script tira do ambiente; uma sequência OSC 133 vinda de outro lugar (um `cat` de arquivo) não conta como comando nem gera aviso.
 
 ## Busca, hints e links
 
 - **Busca (Ctrl+Shift+F):** regex RE2 no histórico inteiro, juntando linhas quebradas. Sem letra maiúscula na busca, ignora maiúsculas/minúsculas. Enter vai para a ocorrência mais antiga, Shift+Enter para a mais nova, Esc fecha.
-- **Hints (Ctrl+Shift+U):** rótulos sobre URLs, caminhos, hashes git e IPs da tela. A letra abre (URL ou caminho que existe), Shift+letra copia, Esc cancela.
+- **Hints (Ctrl+Shift+H):** rótulos sobre URLs, caminhos, hashes git e IPs da tela. A letra abre (URL ou caminho que existe), Shift+letra copia, Esc cancela.
 - **Abrir:** só abre `http`, `https`, `mailto`, `file` e caminhos que existem (relativos ao diretório do painel), com o programa padrão do desktop (`xdg-open`). Um link com outro esquema (por exemplo `javascript:` vindo de um arquivo exibido com `cat`) não abre e mostra um aviso.

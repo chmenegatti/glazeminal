@@ -51,10 +51,10 @@ type Workspace struct {
 	winTit string
 
 	cfg    *config.Loaded // nil = padrões (sem config.toml)
-	notice string
+	notice string                 // aviso de config em vigor ("" = nenhum)
 	shDir  string                 // scripts da shell integration (shellDir)
 	active map[layout.PaneID]bool // painéis com aviso de comando longo pendente
-	nfail  bool                   // já logou falha de notificação         // aviso de config em vigor ("" = nenhum)
+	nfail  bool                   // já logou falha de notificação
 
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn

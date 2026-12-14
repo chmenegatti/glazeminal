@@ -347,6 +347,18 @@ export class Renderer {
     }
   }
 
+  /** texto da linha como está na tela, uma runa por coluna (ver rowString) */
+  rowText(row: number): string {
+    if (row < 0 || row >= this.rows) return '';
+    const o = row * this.cols;
+    const local = new Map<number, string>();
+    for (let x = 0; x < this.cols; x++) {
+      const c = this.clusters.get(o + x);
+      if (c !== undefined) local.set(x, c);
+    }
+    return rowString(this.gch.subarray(o, o + this.cols), this.gattr.subarray(o, o + this.cols), local);
+  }
+
   /** id do hyperlink OSC 8 da célula (0 = nenhum) */
   linkAt(col: number, row: number): number {
     if (col < 0 || row < 0 || col >= this.cols || row >= this.rows) return 0;
@@ -428,4 +440,17 @@ export class Renderer {
       ctx.drawImage(g.canvas, px, py, g.w / this.dpr, ch);
     }
   }
+}
+
+/** Uma runa por coluna, como o Go espera em hints.Find: metade direita de
+ * caractere largo vira \0, cluster vira o primeiro code point, vazio vira
+ * espaço. */
+export function rowString(ch: ArrayLike<number>, attr: ArrayLike<number>, clusters: Map<number, string>): string {
+  let out = '';
+  for (let x = 0; x < ch.length; x++) {
+    if (attr[x] & A.wideTail) { out += '\u0000'; continue; }
+    const c = clusters.get(x);
+    out += c !== undefined ? String.fromCodePoint(c.codePointAt(0)!) : String.fromCodePoint(ch[x] || 32);
+  }
+  return out;
 }

@@ -434,3 +434,46 @@ func TestCommandTokenRequired(t *testing.T) {
 		t.Fatal("comando com token não contou")
 	}
 }
+
+// O front manda a linha que está mostrando: vale ela, não a tela atual do
+// servidor (que pode ter rolado com saída nova).
+func TestOpenAtUsesClientRow(t *testing.T) {
+	s, _, o := openAtSession(t, `ver https://c.d/e fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 6, Row: 0}, Text: "abc https://x.y/z"})
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://x.y/z"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+// Idem para o id do link OSC 8 que o front viu na célula.
+func TestOpenAtUsesClientLink(t *testing.T) {
+	s, _, o := openAtSession(t, `\033]8;;https://a.b\007link\033]8;;\007 fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 20, Row: 3}, Link: 1})
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://a.b"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+// Ctrl+clique em "and/or": parece caminho, não existe; nada de aviso.
+func TestOpenAtMissingPathSilent(t *testing.T) {
+	s, k, o := openAtSession(t, `veja and/or fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 6, Row: 0}})
+	time.Sleep(100 * time.Millisecond)
+	if len(o.all()) != 0 || k.hasControl(`"t":"toast"`) {
+		t.Fatal("abriu ou avisou")
+	}
+}
+
+// Na tela alternativa (vim, micro) não há prompts: Ctrl+Shift+↑ vai ao app.
+func TestPromptKeyForwardedInAltScreen(t *testing.T) {
+	k := newSink()
+	script := `stty raw -echo; printf '\033[?1049hpronto'; head -c 6 | od -An -tx1; sleep 30`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", script}, Cols: 60, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "alt", func() bool { return strings.Contains(s.scr.Dump(), "pronto") })
+	s.Handle(bridge.ClientMsg{T: "prompt", Delta: -1, Key: &input.Key{Code: "ArrowUp", Key: "ArrowUp", Mods: 5, Kind: input.Press}})
+	waitFor(t, "tecla no app", func() bool { return strings.Contains(s.scr.Dump(), "1b 5b 31 3b 36 41") })
+}

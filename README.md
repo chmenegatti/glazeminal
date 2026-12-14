@@ -21,7 +21,7 @@
 | Ctrl+Shift+arrastar | Mover o painel para um lado de outro |
 | Ctrl+Shift+F | Buscar no histórico (regex; Enter/Shift+Enter navegam, Esc fecha) |
 | Ctrl+Shift+↑ / Ctrl+Shift+↓ | Prompt anterior / próximo |
-| Ctrl+Shift+U | Hints: letra abre URL/caminho, Shift+letra copia (também hashes e IPs) |
+| Ctrl+Shift+H | Hints: letra abre URL/caminho, Shift+letra copia (também hashes e IPs) |
 | Ctrl+clique | Abrir link (OSC 8 ou URL no texto) |
 
 Configuração em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).

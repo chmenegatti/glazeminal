@@ -5,6 +5,7 @@ package hints
 import (
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -24,7 +25,7 @@ var kinds = []struct {
 	kind string
 	re   *regexp.Regexp
 }{ // em ordem de prioridade: sobreposição fica com o primeiro
-	{"url", regexp.MustCompile(`(?:https?|ftp|file)://[^\s<>"'` + "`" + `]+|mailto:[^\s<>"'@]+@[^\s<>"']+`)},
+	{"url", regexp.MustCompile(`(?:https?|file)://[^\s<>"'` + "`" + `]+|mailto:[^\s<>"'@]+@[^\s<>"']+`)},
 	{"path", regexp.MustCompile(`(?:~|\.{1,2})?/[\w.\-/~+@%]*[\w\-~+@%]|[\w.\-]+/[\w.\-/+@%]*[\w\-+@%]`)},
 	{"ip", regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b|\[[0-9a-fA-F:]+\](?::\d{1,5})?`)},
 	{"hash", regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)},
@@ -59,7 +60,7 @@ func Find(rows [][]rune) []Hint {
 		for _, k := range kinds {
 			for _, m := range k.re.FindAllStringIndex(line, -1) {
 				a, e := m[0], trimEnd(line, m[0], m[1], k.kind)
-				if e <= a || overlaps(taken, a, e) || !valid(k.kind, line[a:e]) {
+				if e <= a || overlaps(taken, a, e) || !valid(k.kind, line, a, e) {
 					continue
 				}
 				taken = append(taken, [2]int{a, e})
@@ -111,11 +112,30 @@ func overlaps(taken [][2]int, a, e int) bool {
 	return false
 }
 
-func valid(kind, s string) bool {
-	if kind != "hash" {
-		return true
+func valid(kind, line string, a, e int) bool {
+	s := line[a:e]
+	switch kind {
+	case "hash":
+		return strings.ContainsAny(s, "0123456789") && strings.ContainsAny(s, "abcdef")
+	case "ip":
+		if s[0] == '[' {
+			return true
+		}
+		// cara de versão: v1.2.3.4, lib-1.2.3.4, 1.2.3.4.5, 1.2.3.4-rc1
+		if a > 0 && strings.IndexByte(".-_v", line[a-1]) >= 0 {
+			return false
+		}
+		if e < len(line) && strings.IndexByte(".-_", line[e]) >= 0 {
+			return false
+		}
+		host, _, _ := strings.Cut(s, ":")
+		for _, o := range strings.Split(host, ".") {
+			if n, _ := strconv.Atoi(o); n > 255 {
+				return false
+			}
+		}
 	}
-	return strings.ContainsAny(s, "0123456789") && strings.ContainsAny(s, "abcdef")
+	return true
 }
 
 // Labels devolve n rótulos sem um ser prefixo de outro: uma letra até 26,

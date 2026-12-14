@@ -91,3 +91,34 @@ func TestLabelsPrefixFree(t *testing.T) {
 		t.Fatal("teto de rótulos")
 	}
 }
+
+func kindsOf(line string) map[string]string {
+	m := map[string]string{}
+	for _, h := range Find([][]rune{[]rune(line)}) {
+		m[h.Text] = h.Kind
+	}
+	return m
+}
+
+// ftp:// não abre (opener), então não vira hint de URL.
+func TestNoFTPURL(t *testing.T) {
+	for txt, k := range kindsOf("baixe ftp://x.org/a.tgz") {
+		if k == "url" {
+			t.Fatalf("%q virou url", txt)
+		}
+	}
+}
+
+// Versões com 4 números não são IP; octeto > 255 também não.
+func TestIPNotVersion(t *testing.T) {
+	for _, line := range []string{"go v1.2.3.4", "lib-1.2.3.4 ok", "pacote 1.2.3.4.5", "x 999.1.1.1", "build 1.2.3.4-rc1"} {
+		for txt, k := range kindsOf(line) {
+			if k == "ip" {
+				t.Fatalf("%q: %q virou ip", line, txt)
+			}
+		}
+	}
+	if k := kindsOf("ping 10.0.0.1:8080 ok"); k["10.0.0.1:8080"] != "ip" {
+		t.Fatalf("%v", k)
+	}
+}

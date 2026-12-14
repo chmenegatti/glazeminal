@@ -62,11 +62,15 @@ export function keyEventToMsg(e: KeyboardEvent) {
 }
 
 /** botão do DOM (0 esq, 1 meio, 2 dir) → protocolo; outros = nenhum */
-/** Ctrl+clique abre o link da célula. Com o mouse pedido pelo app, só
- * intercepta célula com hyperlink OSC 8 (linkId != 0); o resto vai ao app. */
-export function ctrlClickOpens(e: { button: number; ctrlKey: boolean; shiftKey: boolean }, appMouse: boolean, linkId: number): boolean {
-  if (e.button !== 0 || !e.ctrlKey || e.shiftKey) return false;
-  return !appMouse || linkId !== 0;
+/** Ctrl+clique abre o link da célula. Sem mouse do app, abre ao soltar se
+ * o mouse não andou ('release'; Ctrl+arrastar seleciona, Ctrl+duplo clique
+ * pega a palavra). Com o mouse pedido pelo app, só célula com hyperlink
+ * OSC 8, na hora ('now'); o resto vai ao app. */
+export function ctrlClickOpens(e: { button: number; ctrlKey: boolean; shiftKey: boolean; detail: number },
+  appMouse: boolean, linkId: number): 'now' | 'release' | 'no' {
+  if (e.button !== 0 || !e.ctrlKey || e.shiftKey) return 'no';
+  if (appMouse) return linkId !== 0 ? 'now' : 'no';
+  return e.detail === 1 ? 'release' : 'no';
 }
 
 export function mouseButton(b: number): number {
@@ -194,7 +198,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
     } catch { /* sem permissão */ }
   };
 
-  const runShortcut = (s: Shortcut) => {
+  const runShortcut = (s: Shortcut, e: KeyboardEvent) => {
     const v = ctx.focused();
     const rows = v ? Math.max(1, v.renderer.rows - 1) : 1;
     switch (s) {
@@ -206,8 +210,9 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'fontDown': fontSize = Math.max(6, fontSize - 1); ctx.setFontSize(fontSize); break;
       case 'fontReset': fontSize = fontBase; ctx.setFontSize(fontSize); break;
       case 'search': if (v) ctx.openSearch?.(v); break;
-      case 'promptPrev': toPane({ t: 'prompt', delta: -1 }); break;
-      case 'promptNext': toPane({ t: 'prompt', delta: 1 }); break;
+      // a tecla vai junto: na tela alternativa o Go a entrega ao app
+      case 'promptPrev': toPane({ t: 'prompt', delta: -1, key: keyEventToMsg(e)?.key }); break;
+      case 'promptNext': toPane({ t: 'prompt', delta: 1, key: keyEventToMsg(e)?.key }); break;
       case 'hints': toPane({ t: 'hints' }); break;
     }
   };
@@ -220,7 +225,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
     if (e.type === 'keydown') {
       if (ctx.windowKey?.(e)) { e.preventDefault(); return; }
       const s = localShortcut(e);
-      if (s) { e.preventDefault(); runShortcut(s); return; }
+      if (s) { e.preventDefault(); runShortcut(s, e); return; }
     }
     const m = keyEventToMsg(e);
     if (!m) return; // fica com o textarea (IME, dead key)
@@ -307,6 +312,8 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
   let lastCell = '';
   // um clique simples só vira seleção quando o mouse anda
   let pending: { col: number; row: number } | null = null;
+  // Ctrl+clique sem mouse do app: abre no mouseup se o mouse não andou
+  let toOpen: (() => void) | null = null;
 
   canvas.addEventListener('mousedown', (e) => {
     e.preventDefault();
@@ -314,10 +321,11 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     ctx.clicked?.(v);
     if (e.button === 0 && e.ctrlKey && e.shiftKey && ctx.moveStart) { ctx.moveStart(v, e); return; }
     const c = cell(e);
-    if (ctrlClickOpens(e, modes.mouse, r.linkAt(c.col, c.row))) {
-      send({ t: 'open-at', sel: { op: 'open', col: c.col, row: c.row, mode: 0 } });
-      return;
-    }
+    const link = r.linkAt(c.col, c.row);
+    const openAt = () => send({ t: 'open-at', sel: { op: 'open', col: c.col, row: c.row, mode: 0 }, link, text: r.rowText(c.row) });
+    const how = ctrlClickOpens(e, modes.mouse, link);
+    if (how === 'now') { openAt(); return; }
+    toOpen = how === 'release' ? openAt : null;
     if (report(e)) {
       pressed = mouseButton(e.button);
       send({ t: 'mouse', mouse: { ...c, button: pressed, action: 1, mods: modsOf(e) } });
@@ -356,7 +364,7 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
       send({ t: 'mouse', mouse: { ...c, button: -1, action: 4, mods: modsOf(e) } });
       return;
     }
-    if (pending && e.buttons & 1) { selecting = true; pending = null; }
+    if (pending && e.buttons & 1) { selecting = true; pending = null; toOpen = null; }
     if (selecting && e.buttons & 1) send({ t: 'select', sel: { op: 'extend', col: c.col, row: c.row, mode: 0 } });
   }, opt);
 
@@ -367,7 +375,9 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
       return;
     }
     if (pending) send({ t: 'select', sel: { op: 'clear', col: 0, row: 0, mode: 0 } });
+    if (pending && toOpen) toOpen();
     pending = null;
+    toOpen = null;
     selecting = false;
   }, opt);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
