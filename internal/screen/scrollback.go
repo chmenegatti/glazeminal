@@ -31,6 +31,18 @@ func (r *ring) push(l *Line) *Line {
 // at devolve a linha i, com 0 = a mais antiga.
 func (r *ring) at(i int) *Line { return r.buf[(r.start+i)%len(r.buf)] }
 
+// pop tira e devolve a linha mais nova (nil se vazio).
+func (r *ring) pop() *Line {
+	if r.n == 0 {
+		return nil
+	}
+	i := (r.start + r.n - 1) % len(r.buf)
+	l := r.buf[i]
+	r.buf[i] = nil
+	r.n--
+	return l
+}
+
 func (r *ring) reset() { r.buf, r.start, r.n = nil, 0, 0 }
 
 // ScrollbackLen devolve quantas linhas há no histórico.

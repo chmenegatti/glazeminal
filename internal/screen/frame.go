@@ -48,6 +48,7 @@ func (s *Screen) TakeFrame() *Frame {
 		s.dirty[s.sent.y] = true
 	}
 	s.dirty[s.cur.y] = true
+	var inSel func(col int, abs int64) bool // seleção calculada uma vez por frame
 	for y := 0; y < s.rows; y++ {
 		if !s.allDirty && !s.dirty[y] {
 			continue
@@ -68,9 +69,12 @@ func (s *Screen) TakeFrame() *Frame {
 		if s.sel.active {
 			abs := s.absOfVisible(y)
 			if s.rowTouchesSel(abs) {
+				if inSel == nil {
+					inSel = s.selMatcher()
+				}
 				row.Selected = make([]bool, s.cols)
 				for x := range row.Selected {
-					row.Selected[x] = s.selected(x, abs)
+					row.Selected[x] = inSel(x, abs)
 				}
 			}
 		}

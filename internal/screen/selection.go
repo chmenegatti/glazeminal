@@ -117,18 +117,27 @@ func (s *Screen) selRange() (selPos, selPos) {
 	return a, b
 }
 
-func (s *Screen) selected(col int, abs int64) bool {
+func (s *Screen) selected(col int, abs int64) bool { return s.selMatcher()(col, abs) }
+
+// selMatcher calcula o intervalo da seleção uma vez (na seleção por
+// palavra ou linha isso varre as linhas das pontas) e devolve o teste por
+// célula; o TakeFrame usa um por frame.
+func (s *Screen) selMatcher() func(col int, abs int64) bool {
 	if !s.sel.active {
-		return false
+		return func(int, int64) bool { return false }
 	}
 	if s.sel.mode == SelBlock {
 		a, b := s.sel.anchor, s.sel.head
-		return abs >= min(a.abs, b.abs) && abs <= max(a.abs, b.abs) &&
-			col >= min(a.col, b.col) && col <= max(a.col, b.col)
+		return func(col int, abs int64) bool {
+			return abs >= min(a.abs, b.abs) && abs <= max(a.abs, b.abs) &&
+				col >= min(a.col, b.col) && col <= max(a.col, b.col)
+		}
 	}
 	a, b := s.selRange()
-	p := selPos{col, abs}
-	return !before(p, a) && !before(b, p)
+	return func(col int, abs int64) bool {
+		p := selPos{col, abs}
+		return !before(p, a) && !before(b, p)
+	}
 }
 
 // rowTouchesSel diz se a linha absoluta está dentro da seleção.
