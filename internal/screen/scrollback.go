@@ -14,10 +14,12 @@ func (r *ring) push(l *Line) *Line {
 		return l
 	}
 	if r.n < r.cap {
-		if len(r.buf) < r.cap {
+		// append só quando o buffer está justo; depois de um pop sobra
+		// espaço dentro dele (len > n) e a posição é (start+n) % len
+		if r.n == len(r.buf) {
 			r.buf = append(r.buf, l)
 		} else {
-			r.buf[(r.start+r.n)%r.cap] = l
+			r.buf[(r.start+r.n)%len(r.buf)] = l
 		}
 		r.n++
 		return nil
