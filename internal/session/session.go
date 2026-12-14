@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -324,6 +325,12 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		}
 	case "scroll":
 		s.scroll(m.Delta)
+	case "search":
+		s.search(m)
+		s.poke()
+	case "search-clear":
+		s.scr.SearchClear()
+		s.poke()
 	case "select":
 		if m.Sel != nil {
 			p := screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}
@@ -348,6 +355,32 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 
 // scroll rola o histórico; na tela alternativa (modo 1007, ligado por
 // padrão) vira setas, como no xterm. Delta > 0 = para cima.
+// search: Delta 0 = busca nova com Text; ±1 = próxima mais antiga/nova.
+func (s *Session) search(m bridge.ClientMsg) {
+	reply := map[string]any{"t": "search", "pane": s.o.Pane}
+	if m.Delta == 0 {
+		re, err := compileQuery(m.Text)
+		if err != nil {
+			reply["error"] = "regex inválida: " + err.Error()
+			s.send(bridge.EncodeControl(reply))
+			return
+		}
+		n := s.scr.Search(re)
+		reply["count"], reply["index"] = n, n
+	} else {
+		reply["index"], reply["count"] = s.scr.SearchStep(m.Delta)
+	}
+	s.send(bridge.EncodeControl(reply))
+}
+
+// compileQuery: regex RE2; sem maiúscula na consulta, ignora a caixa.
+func compileQuery(q string) (*regexp.Regexp, error) {
+	if strings.ToLower(q) == q {
+		q = "(?i)" + q
+	}
+	return regexp.Compile(q)
+}
+
 func (s *Session) scroll(delta int) {
 	modes := s.scr.Modes()
 	if !modes.AltScreen {

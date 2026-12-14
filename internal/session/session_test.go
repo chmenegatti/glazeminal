@@ -244,3 +244,46 @@ func TestExitWithBackgroundJobHoldingPTY(t *testing.T) {
 		t.Fatalf("tela:\n%s", s.scr.Dump())
 	}
 }
+
+func TestSearchSmartCase(t *testing.T) {
+	re, _ := compileQuery("erro")
+	if !re.MatchString("ERRO") {
+		t.Fatal("minúscula deveria ignorar caixa")
+	}
+	re, _ = compileQuery("Erro")
+	if re.MatchString("erro") {
+		t.Fatal("com maiúscula diferencia caixa")
+	}
+}
+
+func TestSearchMessages(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf 'um alvo\\ndois alvo\\n'; sleep 30"}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "dois alvo") })
+	s.Handle(bridge.ClientMsg{T: "search", Text: "alvo"})
+	waitFor(t, "resposta", func() bool { return k.hasControl(`"t":"search"`, `"count":2`, `"index":2`) })
+	s.Handle(bridge.ClientMsg{T: "search", Delta: 1})
+	waitFor(t, "passo", func() bool { return k.hasControl(`"t":"search"`, `"count":2`, `"index":1`) })
+	s.Handle(bridge.ClientMsg{T: "search", Text: "("})
+	waitFor(t, "erro", func() bool { return k.hasControl(`"t":"search"`, "regex inválida") })
+}
+
+// hasControl: alguma mensagem de controle contém todos os trechos.
+func (k *sink) hasControl(parts ...string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, c := range k.ctl {
+		ok := true
+		for _, p := range parts {
+			ok = ok && strings.Contains(c, p)
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}

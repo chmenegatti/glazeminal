@@ -117,6 +117,7 @@ type Screen struct {
 	linkID         map[string]uint16
 
 	sel    selection
+	srch   search
 	pushed int64 // total de linhas já mandadas ao histórico (base das linhas absolutas)
 	sent   sentState
 }

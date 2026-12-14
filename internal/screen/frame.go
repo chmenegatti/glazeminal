@@ -56,6 +56,7 @@ func (s *Screen) TakeFrame() *Frame {
 		l := s.visibleLine(y)
 		row := FrameRow{Y: y, Cells: make([]Cell, s.cols)}
 		copy(row.Cells, l.Cells)
+		s.markMatches(row.Cells, s.absOfVisible(y))
 		for x := range row.Cells {
 			if id := row.Cells[x].Cluster; id != 0 {
 				if row.Clusters == nil {
