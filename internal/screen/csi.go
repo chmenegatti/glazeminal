@@ -319,7 +319,11 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 	s.markRange(top, bot)
 }
 
-func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {}
+func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {
+	if priv == 0 && len(inter) == 1 && inter[0] == '$' && final == 'q' && p.Len() == 0 {
+		s.decrqss(string(data))
+	}
+}
 
 // xtwinops responde ao que faz sentido sem mexer na janela: tamanho em
 // células (18, 19) e pilha de títulos (22, 23). O resto é ignorado.

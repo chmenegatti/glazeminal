@@ -94,6 +94,7 @@ type Screen struct {
 	mainLines []*Line // tela principal guardada enquanto a alternativa está ativa
 	altLines  []*Line
 	altCursor cursor // cursor salvo pelo 1049
+	sca, sace int    // DECSCA e DECSACE: só guardados para o DECRQSS
 
 	kitty     [2][]uint8 // pilhas do protocolo de teclado (principal, alternativa)
 	syncStart time.Time

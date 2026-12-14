@@ -372,6 +372,12 @@ func (s *Screen) csiInter(p *vt.Params, priv byte, inter []byte, final byte) {
 		}
 	case inter[0] == '!' && final == 'p' && priv == 0: // DECSTR
 		s.softReset()
+	case inter[0] == '"' && final == 'q' && priv == 0: // DECSCA (só guardado)
+		s.sca = p.Get(0, 0)
+	case inter[0] == '*' && final == 'x' && priv == 0: // DECSACE (só guardado)
+		s.sace = p.Get(0, 0)
+	case inter[0] == '#' && final == '|' && priv == 0: // XTREPORTSGR
+		s.xtreportsgr(p)
 	}
 }
 
