@@ -104,6 +104,11 @@ type Screen struct {
 
 	palette        Palette
 	paletteChanged bool
+	base           Palette     // paleta do tema (destino dos resets OSC 104/110–112 e RIS)
+	appSet         [259]bool   // cor definida pelo app: 0–255, 256 FG, 257 BG, 258 cursor
+	baseCursor     CursorStyle // cursor da config (DECSCUSR 0)
+	baseBlink      bool
+	appCursor      bool // o app escolheu o cursor (DECSCUSR 1–6)
 	title          string
 	titleStack     []string // XTWINOPS 22/23
 	titleChanged   bool
@@ -134,6 +139,8 @@ func New(cols, rows int, o Options) *Screen {
 	}
 	s := &Screen{o: o, clusterID: map[string]uint32{}, linkID: map[string]uint16{}}
 	s.palette = DefaultPalette()
+	s.base = s.palette
+	s.baseBlink = true
 	s.sb.cap = o.Scrollback
 	s.modes = defaultModes()
 	s.p = vt.NewParser((*handler)(s))

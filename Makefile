@@ -34,7 +34,7 @@ install-desktop: build
 			$(HOME)/.local/share/icons/hicolor/$${s}x$${s}/apps/glazeminal.png; done
 	install -Dm644 assets/icons/glazeminal.svg $(HOME)/.local/share/icons/hicolor/scalable/apps/glazeminal.svg
 	install -Dm644 assets/glazeminal.desktop $(HOME)/.local/share/applications/glazeminal.desktop
-	-gtk-update-icon-cache -q $(HOME)/.local/share/icons/hicolor
+	-gtk-update-icon-cache -qt $(HOME)/.local/share/icons/hicolor # -t: ~/.local não tem index.theme
 	-update-desktop-database -q $(HOME)/.local/share/applications
 
 clean:

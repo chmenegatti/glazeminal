@@ -329,9 +329,16 @@ func (s *Screen) csiInter(p *vt.Params, priv byte, inter []byte, final byte) {
 		if n > 6 {
 			return
 		}
-		s.modes.CursorBlink = n == 0 || n%2 == 1
+		if n == 0 { // padrão = o da config
+			s.modes.CursorStyle, s.modes.CursorBlink = s.baseCursor, s.baseBlink
+			s.appCursor = false
+			s.mark(s.cur.y)
+			return
+		}
+		s.appCursor = true
+		s.modes.CursorBlink = n%2 == 1
 		switch n {
-		case 0, 1, 2:
+		case 1, 2:
 			s.modes.CursorStyle = CursorBlock
 		case 3, 4:
 			s.modes.CursorStyle = CursorUnderline

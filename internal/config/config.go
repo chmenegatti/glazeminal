@@ -1,0 +1,310 @@
+// Package config lê ~/.config/glazeminal/config.toml: padrões, validação,
+// temas e hot reload. Erro de valor vira aviso e o campo fica no padrão;
+// só erro de sintaxe impede a carga (aí vale a última config boa).
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/BurntSushi/toml"
+)
+
+type Config struct {
+	Shell      []string // ShellLine dividida por espaços; vazio = $SHELL -l
+	ShellLine  string
+	Scrollback int
+	Font       Font
+	Theme      ThemeRef
+	Cursor     Cursor
+	Keys       map[string]Keys // ação → teclas normalizadas
+}
+
+type Font struct {
+	Family     string  `json:"family"` // vazio = pilha padrão do front
+	Size       float64 `json:"size"`
+	LineHeight float64 `json:"lineHeight"`
+	Padding    int     `json:"padding"`
+}
+
+type ThemeRef struct{ Name string }
+
+type Cursor struct {
+	Style string `json:"style"` // block | underline | bar
+	Blink bool   `json:"blink"`
+}
+
+// Keys aceita no TOML uma string ("" desliga) ou uma lista.
+type Keys []string
+
+func (k *Keys) UnmarshalTOML(v any) error {
+	switch x := v.(type) {
+	case string:
+		if x == "" {
+			*k = Keys{}
+		} else {
+			*k = Keys{x}
+		}
+	case []any:
+		out := Keys{}
+		for _, e := range x {
+			s, ok := e.(string)
+			if !ok {
+				return fmt.Errorf("tecla %v não é texto", e)
+			}
+			if s != "" {
+				out = append(out, s)
+			}
+		}
+		*k = out
+	default:
+		return fmt.Errorf("esperava texto ou lista de textos")
+	}
+	return nil
+}
+
+// Actions são as ações que podem ter atalho, em ordem alfabética (a ordem
+// decide quem fica com a tecla num conflito).
+var Actions = []string{
+	"close", "copy", "focus_down", "focus_left", "focus_right", "focus_up",
+	"font_down", "font_reset", "font_up", "new_tab", "paste", "split_down",
+	"split_right", "sync", "tab_next", "tab_prev", "zoom",
+}
+
+func Default() Config {
+	return Config{
+		Scrollback: 10_000,
+		Font:       Font{Size: 14, LineHeight: 1.2},
+		Theme:      ThemeRef{Name: "glazeminal"},
+		Cursor:     Cursor{Style: "block", Blink: true},
+		Keys: map[string]Keys{
+			"close":       {"ctrl+shift+w"},
+			"copy":        {"ctrl+shift+c"},
+			"focus_down":  {"alt+down"},
+			"focus_left":  {"alt+left"},
+			"focus_right": {"alt+right"},
+			"focus_up":    {"alt+up"},
+			"font_down":   {"ctrl+minus"},
+			"font_reset":  {"ctrl+0"},
+			"font_up":     {"ctrl+equal", "ctrl+shift+equal", "ctrl+plus"},
+			"new_tab":     {"ctrl+shift+t"},
+			"paste":       {"ctrl+shift+v"},
+			"split_down":  {"ctrl+alt+d", "ctrl+shift+o"},
+			"split_right": {"ctrl+alt+r", "ctrl+shift+e"},
+			"sync":        {"ctrl+alt+s"},
+			"tab_next":    {"ctrl+pagedown"},
+			"tab_prev":    {"ctrl+pageup"},
+			"zoom":        {"ctrl+shift+x"},
+		},
+	}
+}
+
+// Path é o config.toml do usuário ($XDG_CONFIG_HOME ou ~/.config).
+func Path() string { return filepath.Join(Dir(), "config.toml") }
+
+// Dir é o diretório da config (temas em Dir()/themes).
+func Dir() string {
+	base := os.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		home, _ := os.UserHomeDir()
+		base = filepath.Join(home, ".config")
+	}
+	return filepath.Join(base, "glazeminal")
+}
+
+// file espelha o TOML com ponteiros: nil = não está no arquivo.
+type file struct {
+	Shell      *string `toml:"shell"`
+	Scrollback *int    `toml:"scrollback"`
+	Font       struct {
+		Family     *string  `toml:"family"`
+		Size       *float64 `toml:"size"`
+		LineHeight *float64 `toml:"line_height"`
+		Padding    *int     `toml:"padding"`
+	} `toml:"font"`
+	Theme struct {
+		Name *string `toml:"name"`
+	} `toml:"theme"`
+	Cursor struct {
+		Style *string `toml:"style"`
+		Blink *bool   `toml:"blink"`
+	} `toml:"cursor"`
+	Keys map[string]Keys `toml:"keys"`
+}
+
+// Parse lê o TOML sobre os padrões. Devolve avisos para valores ruins
+// (o campo fica no padrão) e erro só para sintaxe.
+func Parse(data []byte) (Config, []string, error) {
+	c := Default()
+	var f file
+	md, err := toml.Decode(string(data), &f)
+	if err != nil {
+		var pe toml.ParseError
+		if errors.As(err, &pe) {
+			// o erro num fim de linha sai com a linha seguinte; conta pelo byte
+			line := pe.Position.Line
+			if s := pe.Position.Start; s > 0 && s <= len(data) {
+				line = strings.Count(string(data[:s]), "\n") + 1
+			}
+			return c, nil, fmt.Errorf("config.toml, linha %d: %s", line, pe.Message)
+		}
+		return c, nil, fmt.Errorf("config.toml: %v", err)
+	}
+	var warn []string
+	w := func(format string, a ...any) { warn = append(warn, fmt.Sprintf(format, a...)) }
+	for _, k := range md.Undecoded() {
+		w("config.toml: chave desconhecida %q", k.String())
+	}
+
+	if f.Shell != nil {
+		c.ShellLine = strings.TrimSpace(*f.Shell)
+		c.Shell = strings.Fields(c.ShellLine)
+	}
+	if v := f.Scrollback; v != nil {
+		if *v < 100 || *v > 1_000_000 {
+			w("config.toml: scrollback = %d fora de 100–1000000; usando %d", *v, c.Scrollback)
+		} else {
+			c.Scrollback = *v
+		}
+	}
+	if v := f.Font.Family; v != nil {
+		c.Font.Family = strings.TrimSpace(*v)
+	}
+	if v := f.Font.Size; v != nil {
+		if *v < 6 || *v > 72 {
+			w("config.toml: font.size = %v fora de 6–72; usando %v", *v, c.Font.Size)
+		} else {
+			c.Font.Size = *v
+		}
+	}
+	if v := f.Font.LineHeight; v != nil {
+		if *v < 0.8 || *v > 3 {
+			w("config.toml: font.line_height = %v fora de 0,8–3; usando %v", *v, c.Font.LineHeight)
+		} else {
+			c.Font.LineHeight = *v
+		}
+	}
+	if v := f.Font.Padding; v != nil {
+		if *v < 0 || *v > 100 {
+			w("config.toml: font.padding = %d fora de 0–100; usando %d", *v, c.Font.Padding)
+		} else {
+			c.Font.Padding = *v
+		}
+	}
+	if v := f.Theme.Name; v != nil && strings.TrimSpace(*v) != "" {
+		c.Theme.Name = strings.ToLower(strings.TrimSpace(*v))
+	}
+	if v := f.Cursor.Style; v != nil {
+		switch s := strings.ToLower(*v); s {
+		case "block", "underline", "bar":
+			c.Cursor.Style = s
+		default:
+			w("config.toml: cursor.style = %q inválido (block, underline ou bar); usando %q", *v, c.Cursor.Style)
+		}
+	}
+	if v := f.Cursor.Blink; v != nil {
+		c.Cursor.Blink = *v
+	}
+
+	explicit := map[string]bool{}
+	for action, keys := range f.Keys {
+		if !slices.Contains(Actions, action) {
+			w("config.toml: [keys] ação desconhecida %q", action)
+			continue
+		}
+		norm := Keys{}
+		ok := true
+		for _, k := range keys {
+			n, err := NormalizeKey(k)
+			if err != nil {
+				w("config.toml: [keys] %s: %v; mantendo o padrão", action, err)
+				ok = false
+				break
+			}
+			norm = append(norm, n)
+		}
+		if ok {
+			c.Keys[action] = norm
+			explicit[action] = true
+		}
+	}
+	// conflitos: atalho escrito pelo usuário vence o padrão; entre dois do
+	// mesmo tipo, fica a primeira ação em ordem alfabética
+	order := make([]string, 0, len(Actions))
+	for _, a := range Actions {
+		if explicit[a] {
+			order = append(order, a)
+		}
+	}
+	for _, a := range Actions {
+		if !explicit[a] {
+			order = append(order, a)
+		}
+	}
+	owner := map[string]string{}
+	for _, a := range order {
+		kept := Keys{}
+		for _, k := range c.Keys[a] {
+			if o, dup := owner[k]; dup {
+				w("config.toml: [keys] %q está em %s e %s; fica com %s", k, o, a, o)
+				continue
+			}
+			owner[k] = a
+			kept = append(kept, k)
+		}
+		c.Keys[a] = kept
+	}
+	return c, warn, nil
+}
+
+var modOrder = []string{"ctrl", "alt", "shift", "meta"}
+
+var namedKeys = []string{
+	"left", "right", "up", "down", "pageup", "pagedown", "home", "end", "tab", "enter",
+	"space", "insert", "delete", "equal", "minus", "plus", "escape", "backspace",
+}
+
+// NormalizeKey valida "Ctrl+Shift+T" e devolve "ctrl+shift+t", com os
+// modificadores sempre na ordem ctrl, alt, shift, meta.
+func NormalizeKey(s string) (string, error) {
+	parts := strings.Split(strings.ToLower(strings.ReplaceAll(s, " ", "")), "+")
+	key := parts[len(parts)-1]
+	mods := map[string]bool{}
+	for _, m := range parts[:len(parts)-1] {
+		if !slices.Contains(modOrder, m) {
+			return "", fmt.Errorf("tecla %q: modificador %q desconhecido", s, m)
+		}
+		if mods[m] {
+			return "", fmt.Errorf("tecla %q: %s repetido", s, m)
+		}
+		mods[m] = true
+	}
+	if !validKey(key) {
+		return "", fmt.Errorf("tecla %q: %q não é uma tecla conhecida", s, key)
+	}
+	var b strings.Builder
+	for _, m := range modOrder {
+		if mods[m] {
+			b.WriteString(m + "+")
+		}
+	}
+	b.WriteString(key)
+	return b.String(), nil
+}
+
+func validKey(k string) bool {
+	if len(k) == 1 && (k[0] >= 'a' && k[0] <= 'z' || k[0] >= '0' && k[0] <= '9') {
+		return true
+	}
+	if len(k) >= 2 && k[0] == 'f' {
+		var n int
+		if _, err := fmt.Sscanf(k[1:], "%d", &n); err == nil && n >= 1 && n <= 12 && fmt.Sprint(n) == k[1:] {
+			return true
+		}
+	}
+	return slices.Contains(namedKeys, k)
+}

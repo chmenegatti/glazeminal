@@ -1,0 +1,164 @@
+package config
+
+import (
+	"os"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func mustParse(t *testing.T, src string) (Config, []string) {
+	t.Helper()
+	c, w, err := Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c, w
+}
+
+func TestDefaultsWhenEmpty(t *testing.T) {
+	c, w := mustParse(t, "")
+	if len(w) != 0 {
+		t.Fatalf("avisos: %v", w)
+	}
+	if !reflect.DeepEqual(c, Default()) {
+		t.Fatalf("config vazia ≠ padrão:\n%+v\n%+v", c, Default())
+	}
+}
+
+func TestPartialFillsDefaults(t *testing.T) {
+	c, _ := mustParse(t, "[font]\nsize = 16\n")
+	d := Default()
+	if c.Font.Size != 16 || c.Font.Family != d.Font.Family || c.Font.LineHeight != 1.2 {
+		t.Fatalf("font = %+v", c.Font)
+	}
+}
+
+func TestUnknownKeyWarns(t *testing.T) {
+	c, w := mustParse(t, "fonte = 1\n")
+	if len(w) != 1 || !strings.Contains(w[0], "fonte") {
+		t.Fatalf("avisos: %v", w)
+	}
+	if !reflect.DeepEqual(c, Default()) {
+		t.Fatal("chave desconhecida mudou a config")
+	}
+}
+
+func TestBadValuesWarnAndFallBack(t *testing.T) {
+	c, w := mustParse(t, "scrollback = -5\n[cursor]\nstyle = \"x\"\n[font]\nsize = 0\n")
+	if len(w) != 3 {
+		t.Fatalf("avisos: %v", w)
+	}
+	d := Default()
+	if c.Scrollback != d.Scrollback || c.Cursor.Style != d.Cursor.Style || c.Font.Size != d.Font.Size {
+		t.Fatalf("não voltou ao padrão: %+v", c)
+	}
+}
+
+func TestSyntaxErrorIsFatal(t *testing.T) {
+	_, _, err := Parse([]byte("a = 1\n[font\n"))
+	if err == nil || !strings.Contains(err.Error(), "linha 2") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestKeysStringOrList(t *testing.T) {
+	c, w := mustParse(t, `[keys]
+sync = ""
+zoom = "Ctrl+Shift+Z"
+split_down = ["ctrl+alt+d", "shift+ctrl+o"]
+`)
+	if len(w) != 0 {
+		t.Fatalf("avisos: %v", w)
+	}
+	if len(c.Keys["sync"]) != 0 {
+		t.Fatalf("sync = %v", c.Keys["sync"])
+	}
+	if !reflect.DeepEqual(c.Keys["zoom"], Keys{"ctrl+shift+z"}) {
+		t.Fatalf("zoom = %v", c.Keys["zoom"])
+	}
+	if !reflect.DeepEqual(c.Keys["split_down"], Keys{"ctrl+alt+d", "ctrl+shift+o"}) {
+		t.Fatalf("split_down = %v", c.Keys["split_down"])
+	}
+	if !reflect.DeepEqual(c.Keys["new_tab"], Default().Keys["new_tab"]) {
+		t.Fatal("ação não citada perdeu o padrão")
+	}
+}
+
+func TestBadKeyAndConflict(t *testing.T) {
+	c, w := mustParse(t, "[keys]\nzoom = \"ctrl+banana\"\nnew_tab = \"ctrl+alt+r\"\nvoar = \"f1\"\n")
+	if len(w) != 3 {
+		t.Fatalf("avisos: %v", w)
+	}
+	joined := strings.Join(w, "\n")
+	for _, want := range []string{"ctrl+banana", "ctrl+alt+r", "voar"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("faltou aviso sobre %s: %v", want, w)
+		}
+	}
+	if !reflect.DeepEqual(c.Keys["zoom"], Default().Keys["zoom"]) {
+		t.Fatal("zoom inválido deveria manter o padrão")
+	}
+	// new_tab < split_right na ordem alfabética: a tecla fica com new_tab
+	if !reflect.DeepEqual(c.Keys["new_tab"], Keys{"ctrl+alt+r"}) {
+		t.Fatalf("new_tab = %v", c.Keys["new_tab"])
+	}
+	if !reflect.DeepEqual(c.Keys["split_right"], Keys{"ctrl+shift+e"}) {
+		t.Fatalf("split_right = %v", c.Keys["split_right"])
+	}
+}
+
+func TestShellSplit(t *testing.T) {
+	c, _ := mustParse(t, `shell = "/bin/zsh -l"`)
+	if !reflect.DeepEqual(c.Shell, []string{"/bin/zsh", "-l"}) {
+		t.Fatalf("shell = %q", c.Shell)
+	}
+}
+
+func TestDefaultSplitAlternatives(t *testing.T) {
+	d := Default()
+	if !reflect.DeepEqual(d.Keys["split_right"], Keys{"ctrl+alt+r", "ctrl+shift+e"}) ||
+		!reflect.DeepEqual(d.Keys["split_down"], Keys{"ctrl+alt+d", "ctrl+shift+o"}) {
+		t.Fatalf("splits padrão: %v %v", d.Keys["split_right"], d.Keys["split_down"])
+	}
+}
+
+// Os atalhos padrão do front (ui/src/keys.ts, usados até a config chegar)
+// têm que ser os mesmos do Go.
+func TestDefaultKeysMatchUI(t *testing.T) {
+	src, err := os.ReadFile("../../ui/src/keys.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?s)export const DEFAULT_KEYS[^{]*\{(.*?)\n\};`).FindSubmatch(src)
+	if block == nil {
+		t.Fatal("DEFAULT_KEYS não encontrado em keys.ts")
+	}
+	ui := map[string]Keys{}
+	for _, m := range regexp.MustCompile(`(\w+): \[([^\]]*)\]`).FindAllSubmatch(block[1], -1) {
+		ks := Keys{}
+		for _, q := range regexp.MustCompile(`'([^']*)'`).FindAllSubmatch(m[2], -1) {
+			ks = append(ks, string(q[1]))
+		}
+		ui[string(m[1])] = ks
+	}
+	if !reflect.DeepEqual(ui, Default().Keys) {
+		t.Fatalf("keys.ts ≠ Default():\n%v\n%v", ui, Default().Keys)
+	}
+}
+
+// Atalho escrito pelo usuário vence um padrão na mesma tecla, mesmo que a
+// ação padrão venha antes na ordem alfabética.
+func TestExplicitKeyBeatsDefault(t *testing.T) {
+	c, w := mustParse(t, "[keys]\nzoom = \"ctrl+shift+w\"\n")
+	if !reflect.DeepEqual(c.Keys["zoom"], Keys{"ctrl+shift+w"}) {
+		t.Fatalf("zoom = %v", c.Keys["zoom"])
+	}
+	if len(c.Keys["close"]) != 0 {
+		t.Fatalf("close ainda tem %v", c.Keys["close"])
+	}
+	if len(w) != 1 || !strings.Contains(w[0], "close") {
+		t.Fatalf("avisos: %v", w)
+	}
+}

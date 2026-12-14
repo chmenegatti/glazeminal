@@ -2,10 +2,10 @@ package session
 
 import (
 	"os"
-	"time"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func startQuiet(t *testing.T, script string) *Session {

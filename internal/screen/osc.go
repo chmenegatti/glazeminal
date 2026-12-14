@@ -61,6 +61,29 @@ func DefaultPalette() Palette {
 	return p
 }
 
+// SetBase troca o tema e o cursor da config. Cores e cursor que o app
+// definiu continuam; o resto passa a ser o do tema, e os resets (OSC
+// 104/110–112, DECSCUSR 0, RIS) voltam para esta base.
+func (s *Screen) SetBase(p Palette, style CursorStyle, blink bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.base, s.baseCursor, s.baseBlink = p, style, blink
+	for i := range 256 {
+		if !s.appSet[i] {
+			s.palette.Colors[i] = p.Colors[i]
+		}
+	}
+	for k := 10; k <= 12; k++ {
+		if !s.appSet[256+k-10] {
+			*s.dynColor(k) = *p.dynColorOf(k)
+		}
+	}
+	if !s.appCursor {
+		s.modes.CursorStyle, s.modes.CursorBlink = style, blink
+	}
+	s.colorsChanged()
+}
+
 // Palette devolve a paleta atual.
 func (s *Screen) Palette() Palette {
 	s.mu.Lock()
@@ -153,6 +176,7 @@ func (s *Screen) osc(data []byte) {
 				s.reply(fmt.Appendf(nil, "\x1b]4;%d;%s\x1b\\", idx, colorReply(s.palette.Colors[idx])))
 			} else if c, ok := parseColor(parts[i+1]); ok {
 				s.palette.Colors[idx] = c
+				s.appSet[idx] = true
 				changed = true
 			}
 		}
@@ -171,6 +195,7 @@ func (s *Screen) osc(data []byte) {
 				s.reply(fmt.Appendf(nil, "\x1b]%d;%s\x1b\\", k, colorReply(*dst)))
 			} else if c, ok := parseColor(spec); ok {
 				*dst = c
+				s.appSet[256+k-10] = true
 				changed = true
 			}
 		}
@@ -178,20 +203,21 @@ func (s *Screen) osc(data []byte) {
 			s.colorsChanged()
 		}
 	case 104:
-		def := DefaultPalette()
 		if arg == "" {
-			s.palette.Colors = def.Colors
+			s.palette.Colors = s.base.Colors
+			clear(s.appSet[:256])
 		} else {
 			for _, p := range strings.Split(arg, ";") {
 				if i, err := strconv.Atoi(p); err == nil && i >= 0 && i < 256 {
-					s.palette.Colors[i] = def.Colors[i]
+					s.palette.Colors[i] = s.base.Colors[i]
+					s.appSet[i] = false
 				}
 			}
 		}
 		s.colorsChanged()
 	case 110, 111, 112:
-		def := DefaultPalette()
-		*s.dynColor(n - 100) = *def.dynColorOf(n - 100)
+		*s.dynColor(n - 100) = *s.base.dynColorOf(n - 100)
+		s.appSet[256+n-110] = false
 		s.colorsChanged()
 	case 7:
 		u, err := url.Parse(arg)

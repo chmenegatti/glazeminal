@@ -13,7 +13,9 @@ import (
 	"sync/atomic"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/layout"
+	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/chmenegatti/glazeminal/internal/session"
 )
 
@@ -37,6 +39,9 @@ type Workspace struct {
 	next   layout.PaneID
 	quit   bool
 	winTit string
+
+	cfg    *config.Loaded // nil = padrões (sem config.toml)
+	notice string         // aviso de config em vigor ("" = nenhum)
 
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn
@@ -79,11 +84,20 @@ func (w *Workspace) paneIDs() []layout.PaneID {
 func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error) {
 	w.next++
 	id := w.next
-	s, err := session.Start(session.Options{
+	so := session.Options{
 		Cmd: w.o.Cmd, Dir: dir, Cols: cols, Rows: rows, Pane: uint32(id), Out: w.send,
 		OnTitle: func(t string) { w.setTitle(id, t) },
 		OnClose: func() { w.closePane(id) },
-	})
+	}
+	if c := w.cfg; c != nil {
+		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade
+			so.Cmd = c.Config.Shell
+		}
+		so.Scrollback = c.Config.Scrollback
+		p := c.Theme.Palette()
+		so.Palette, so.Cursor, so.Blink = &p, cursorStyle(c.Config.Cursor.Style), c.Config.Cursor.Blink
+	}
+	s, err := session.Start(so)
 	if err != nil {
 		return 0, err
 	}
@@ -128,7 +142,9 @@ func (w *Workspace) closePane(id layout.PaneID) {
 
 // publish manda o layout, atualiza o título da janela e avisa a troca de
 // painel em foco (FocusOut/FocusIn para apps com DECSET 1004).
-func (w *Workspace) publish() {
+func (w *Workspace) publish() { w.publishTo(w.send) }
+
+func (w *Workspace) publishTo(send func([]byte)) {
 	w.mu.Lock()
 	var lost, gained *session.Session
 	if f := w.lay.Focused(); f != w.paneFocus {
@@ -155,7 +171,7 @@ func (w *Workspace) publish() {
 	if gained != nil {
 		gained.Handle(bridge.ClientMsg{T: "focus", In: true})
 	}
-	w.send(bridge.EncodeControl(msg))
+	send(bridge.EncodeControl(msg))
 	if changed && w.o.OnTitle != nil {
 		w.o.OnTitle(title)
 	}
@@ -309,13 +325,84 @@ func (w *Workspace) action(m bridge.ClientMsg) {
 	w.publish()
 }
 
+func cursorStyle(s string) screen.CursorStyle {
+	switch s {
+	case "underline":
+		return screen.CursorUnderline
+	case "bar":
+		return screen.CursorBar
+	}
+	return screen.CursorBlock
+}
+
+// configMsg é o controle {t:"config"}: o que o front aplica sozinho.
+type configMsg struct {
+	T         string                 `json:"t"`
+	Font      config.Font            `json:"font"`
+	Cursor    config.Cursor          `json:"cursor"`
+	Keys      map[string]config.Keys `json:"keys"`
+	Selection uint32                 `json:"selection"`
+	BG        uint32                 `json:"background"`
+}
+
+func (w *Workspace) sendConfig() { w.sendConfigTo(w.send) }
+
+func (w *Workspace) sendConfigTo(send func([]byte)) {
+	w.mu.Lock()
+	c := w.cfg
+	w.mu.Unlock()
+	if c == nil {
+		return
+	}
+	send(bridge.EncodeControl(configMsg{T: "config", Font: c.Config.Font, Cursor: c.Config.Cursor,
+		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG}))
+}
+
+// Apply troca a config: tema e cursor em todos os painéis (cores que um
+// app definiu ficam), shell e scrollback para os painéis novos, e manda ao
+// front fonte, cursor e atalhos.
+func (w *Workspace) Apply(l config.Loaded) {
+	w.mu.Lock()
+	w.cfg = &l
+	ss := make([]*session.Session, 0, len(w.sess))
+	for _, s := range w.sess {
+		ss = append(ss, s)
+	}
+	w.mu.Unlock()
+	p := l.Theme.Palette()
+	for _, s := range ss {
+		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
+	}
+	w.sendConfig()
+}
+
+// Notice mostra (ou, com "", esconde) o aviso de config na janela.
+func (w *Workspace) Notice(text string) {
+	w.mu.Lock()
+	w.notice = text
+	w.mu.Unlock()
+	w.send(bridge.EncodeControl(map[string]string{"t": "notice", "text": text}))
+}
+
 // Reattach liga um front novo (recarga da página) às mesmas sessões. O
 // layout vai antes: o front descarta frames de painéis que ainda não
 // conhece, e só depois as sessões reenviam a tela inteira. Um frame antigo
 // que escape antes do layout é descartado e coberto pelo reenvio.
 func (w *Workspace) Reattach(out func([]byte)) {
+	// Enquanto config, aviso e layout vão direto ao front novo, o que os
+	// painéis emitirem é descartado: cada um reenvia o frame completo no
+	// s.Reattach abaixo. Assim nenhum frame chega antes do layout.
+	discard := func([]byte) {}
+	w.out.Store(&discard)
+	w.sendConfigTo(out)
+	w.mu.Lock()
+	n := w.notice
+	w.mu.Unlock()
+	if n != "" {
+		out(bridge.EncodeControl(map[string]string{"t": "notice", "text": n}))
+	}
+	w.publishTo(out)
 	w.out.Store(&out)
-	w.publish()
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))
 	for _, s := range w.sess {

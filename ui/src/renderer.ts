@@ -15,7 +15,6 @@ const A = {
   bold: 1, dim: 2, italic: 4, blink: 8, inverse: 16, invisible: 32, strike: 64, overline: 128,
   wideHead: 256, wideTail: 512, ulShift: 10, ulMask: 7 << 10,
 };
-const SELECTION_BG = 0x264f78;
 
 const hexCache = new Map<number, string>();
 function css(rgb: number): string {
@@ -56,6 +55,8 @@ export class Renderer {
   private blinkOn = true;
   private blinkTimer = 0;
   focused = true;
+  /** fundo da seleção (do tema) */
+  selectionBG = 0x264f78;
   private dirty = new Set<number>();
   private pending = 0;
   private rafQueued = false;
@@ -148,6 +149,12 @@ export class Renderer {
     this.ctx.fillRect(0, 0, w, h);
   }
 
+  setSelectionBG(c: number): void {
+    if (c === this.selectionBG) return;
+    this.selectionBG = c;
+    this.markAll();
+  }
+
   /** o canvas mudou de tamanho na página (layout novo, aba que voltou) */
   refit(): void {
     this.resizeCanvas();
@@ -172,8 +179,10 @@ export class Renderer {
       for (let y = 0; y < f.rows; y++) this.dirty.add(y);
     }
     if (f.palette) {
+      const bgChanged = f.palette[257] !== this.palette[257];
       this.palette = f.palette;
       this.glyphs.clear();
+      if (bgChanged) this.resizeCanvas(); // repinta a sobra abaixo/à direita do grid
       for (let y = 0; y < this.rows; y++) this.dirty.add(y);
     }
     if (f.reverse !== this.reverse) {
@@ -244,7 +253,7 @@ export class Renderer {
     let fg = this.color(this.gfg[i], true);
     let bg = this.color(this.gbg[i], false);
     if (this.gattr[i] & A.inverse) [fg, bg] = [bg, fg];
-    if (this.gsel[i]) bg = SELECTION_BG;
+    if (this.gsel[i]) bg = this.selectionBG;
     return { fg, bg };
   }
 

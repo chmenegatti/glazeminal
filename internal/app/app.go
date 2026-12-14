@@ -2,11 +2,14 @@
 package app
 
 import (
+	"context"
 	"io/fs"
 	"log"
+	"strings"
 
 	"github.com/chmenegatti/glazeminal/assets/icons"
 	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/workspace"
 	"github.com/chmenegatti/glazeminal/ui"
 	"github.com/crgimenes/glaze"
@@ -29,11 +32,35 @@ func Assets() fs.FS {
 
 // Serve sobe a ponte com o workspace de painéis, sem janela (a janela, ou
 // tools/webrun para testar num navegador).
-func Serve(cmd []string, onTitle func(string), onQuit func()) (*bridge.Server, *workspace.Workspace, error) {
+func Serve(ctx context.Context, cmd []string, onTitle func(string), onQuit func()) (*bridge.Server, *workspace.Workspace, error) {
 	ws := workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
 	})
+	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
+	dir := config.Dir()
+	hadGood := false
+	apply := func(l config.Loaded, err error) {
+		if err != nil {
+			log.Printf("glazeminal: %v", err)
+			ws.Notice(configErrorNotice(err, hadGood))
+			return
+		}
+		hadGood = true
+		ws.Apply(l)
+		ws.Notice(strings.Join(l.Warnings, "\n"))
+	}
+	if l, err := config.Load(dir); err != nil {
+		ws.Apply(config.Fallback())
+		apply(l, err)
+	} else {
+		apply(l, nil)
+	}
+	go func() {
+		if err := config.Watch(ctx, dir, apply, nil); err != nil {
+			log.Printf("glazeminal: vigiar %s: %v", dir, err)
+		}
+	}()
 	srv, err := bridge.NewServer(Assets(), func(c *bridge.Conn) {
 		// a primeira conexão e as de página recarregada ligam o front às
 		// mesmas sessões; o primeiro resize cria a primeira aba
@@ -65,7 +92,9 @@ func Run(opts Options) error {
 	}
 	defer w.Destroy()
 
-	srv, ws, err := Serve(opts.Cmd,
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srv, ws, err := Serve(ctx, opts.Cmd,
 		func(t string) { w.Dispatch(func() { w.SetTitle(t) }) },
 		func() { w.Dispatch(w.Terminate) })
 	if err != nil {
@@ -86,4 +115,13 @@ func Run(opts Options) error {
 	w.Navigate(u)
 	w.Run()
 	return nil
+}
+
+// configErrorNotice é o aviso de uma config que não carregou: depois de
+// uma config boa ela continua valendo; na partida, valem os padrões.
+func configErrorNotice(err error, hadGood bool) string {
+	if hadGood {
+		return err.Error() + "\n(mantida a configuração anterior)"
+	}
+	return err.Error() + "\n(usando os padrões)"
 }
