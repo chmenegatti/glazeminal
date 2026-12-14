@@ -1,3 +1,4 @@
+import { DEFAULT_FONT_FAMILY } from './font';
 import { attachInput, type TermModes } from './input';
 import { Renderer, type FontSpec } from './renderer';
 import { Transport, type Control } from './transport';
@@ -8,7 +9,7 @@ canvas.className = 'grid';
 root.appendChild(canvas);
 
 const params = new URLSearchParams(location.search);
-const font: FontSpec = { family: '"JetBrains Mono", "DejaVu Sans Mono", monospace', sizePx: 14, lineHeight: 1.2 };
+const font: FontSpec = { family: DEFAULT_FONT_FAMILY, sizePx: 14, lineHeight: 1.2 };
 const renderer = new Renderer(canvas, font, params.get('desync') === '1');
 const transport = new Transport(location.href);
 const modes: TermModes = { mouse: false };
