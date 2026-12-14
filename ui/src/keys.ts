@@ -19,6 +19,7 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   new_tab: ['ctrl+shift+t'],
   paste: ['ctrl+shift+v'],
   preferences: ['ctrl+comma'],
+  profile_switch: ['ctrl+shift+comma'],
   prompt_next: ['ctrl+shift+down'],
   prompt_prev: ['ctrl+shift+up'],
   search: ['ctrl+shift+f'],
@@ -73,6 +74,7 @@ const ACTIONS: Record<string, WindowAction | Shortcut> = {
   hints: 'hints',
   help: 'help',
   preferences: 'preferences',
+  profile_switch: 'profileSwitch',
   prompt_prev: 'promptPrev',
   prompt_next: 'promptNext',
 };

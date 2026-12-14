@@ -11,7 +11,7 @@ describe('menuItems', () => {
     expect(ids(all)).toEqual([
       'copy', 'paste', 'select_all', '|', 'open_link', 'copy_link', '|',
       'split_right', 'split_down', 'new_tab', 'close', '|',
-      'search', 'hints', 'preferences', 'open_config', 'help',
+      'search', 'hints', 'profile_switch', 'preferences', 'open_config', 'help',
     ]);
     expect(ids(all)).not.toContain('cut');
   });
@@ -33,6 +33,7 @@ describe('menuItems', () => {
     expect(item(items, 'split_right').chord).toBe('Ctrl+Alt+R');
     expect(item(items, 'help').chord).toBe('F1');
     expect(item(items, 'preferences').chord).toBe('Ctrl+,');
+    expect(item(items, 'profile_switch').chord).toBe('Ctrl+Shift+,');
     expect(item(items, 'search').chord).toBeUndefined();
     expect(item(items, 'select_all').chord).toBeUndefined();
   });
