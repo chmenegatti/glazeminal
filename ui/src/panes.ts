@@ -2,7 +2,8 @@
 // layout que vem do Go, mais barra de abas e divisores arrastáveis.
 import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
-import { actionFor, attachMouse, dropSide, type InputCtx, type Keyboard, type PaneView } from './input';
+import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type PaneView } from './input';
+import { Keymap } from './keys';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
@@ -146,6 +147,7 @@ export class Panes {
   /** config nova do Go: fonte, padding, seleção (atalhos: Task 6) */
   applyConfig(c: UIConfig): void {
     this.config = c;
+    setKeymap(new Keymap(c.keys));
     this.selection = c.selection;
     const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
     this.area.style.background = hex(c.background); // o padding fica na cor do tema

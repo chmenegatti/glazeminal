@@ -1,7 +1,9 @@
 package config
 
 import (
+	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -119,5 +121,29 @@ func TestDefaultSplitAlternatives(t *testing.T) {
 	if !reflect.DeepEqual(d.Keys["split_right"], Keys{"ctrl+alt+r", "ctrl+shift+e"}) ||
 		!reflect.DeepEqual(d.Keys["split_down"], Keys{"ctrl+alt+d", "ctrl+shift+o"}) {
 		t.Fatalf("splits padrão: %v %v", d.Keys["split_right"], d.Keys["split_down"])
+	}
+}
+
+// Os atalhos padrão do front (ui/src/keys.ts, usados até a config chegar)
+// têm que ser os mesmos do Go.
+func TestDefaultKeysMatchUI(t *testing.T) {
+	src, err := os.ReadFile("../../ui/src/keys.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?s)export const DEFAULT_KEYS[^{]*\{(.*?)\n\};`).FindSubmatch(src)
+	if block == nil {
+		t.Fatal("DEFAULT_KEYS não encontrado em keys.ts")
+	}
+	ui := map[string]Keys{}
+	for _, m := range regexp.MustCompile(`(\w+): \[([^\]]*)\]`).FindAllSubmatch(block[1], -1) {
+		ks := Keys{}
+		for _, q := range regexp.MustCompile(`'([^']*)'`).FindAllSubmatch(m[2], -1) {
+			ks = append(ks, string(q[1]))
+		}
+		ui[string(m[1])] = ks
+	}
+	if !reflect.DeepEqual(ui, Default().Keys) {
+		t.Fatalf("keys.ts ≠ Default():\n%v\n%v", ui, Default().Keys)
 	}
 }

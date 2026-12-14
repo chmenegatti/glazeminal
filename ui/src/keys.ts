@@ -1,0 +1,82 @@
+// Atalhos: a tecla vira um "chord" no formato do config.toml
+// (ctrl+alt+shift+meta+<tecla>) e o Keymap diz que ação ele dispara.
+import type { Shortcut, WindowAction } from './input';
+
+/** Padrão até a config chegar; tem que bater com config.Default() no Go
+ * (TestDefaultKeysMatchUI confere). */
+export const DEFAULT_KEYS: Record<string, string[]> = {
+  close: ['ctrl+shift+w'],
+  copy: ['ctrl+shift+c'],
+  focus_down: ['alt+down'],
+  focus_left: ['alt+left'],
+  focus_right: ['alt+right'],
+  focus_up: ['alt+up'],
+  font_down: ['ctrl+minus'],
+  font_reset: ['ctrl+0'],
+  font_up: ['ctrl+equal', 'ctrl+shift+equal', 'ctrl+plus'],
+  new_tab: ['ctrl+shift+t'],
+  paste: ['ctrl+shift+v'],
+  split_down: ['ctrl+alt+d', 'ctrl+shift+o'],
+  split_right: ['ctrl+alt+r', 'ctrl+shift+e'],
+  sync: ['ctrl+alt+s'],
+  tab_next: ['ctrl+pagedown'],
+  tab_prev: ['ctrl+pageup'],
+  zoom: ['ctrl+shift+x'],
+};
+
+const NAMED: Record<string, string> = {
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+  PageUp: 'pageup', PageDown: 'pagedown', Home: 'home', End: 'end', Tab: 'tab',
+  Enter: 'enter', NumpadEnter: 'enter', Space: 'space', Insert: 'insert', Delete: 'delete',
+  Equal: 'equal', Minus: 'minus', NumpadAdd: 'plus', NumpadSubtract: 'minus',
+  Escape: 'escape', Backspace: 'backspace',
+};
+
+function keyName(code: string): string {
+  if (code.startsWith('Key') && code.length === 4) return code.slice(3).toLowerCase();
+  if (code.startsWith('Digit') && code.length === 6) return code.slice(5);
+  if (code.startsWith('Numpad') && code.length === 7 && code[6] >= '0' && code[6] <= '9') return code.slice(6);
+  if (/^F([1-9]|1[0-2])$/.test(code)) return code.toLowerCase();
+  return NAMED[code] ?? code.toLowerCase();
+}
+
+export function chordOf(e: KeyboardEvent): string {
+  return (e.ctrlKey ? 'ctrl+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '') +
+    (e.metaKey ? 'meta+' : '') + keyName(e.code);
+}
+
+const ACTIONS: Record<string, WindowAction | Shortcut> = {
+  new_tab: { action: 'new-tab' },
+  close: { action: 'close' },
+  split_right: { action: 'split', dir: 0 },
+  split_down: { action: 'split', dir: 1 },
+  zoom: { action: 'zoom' },
+  sync: { action: 'sync' },
+  tab_next: { action: 'tab-next' },
+  tab_prev: { action: 'tab-prev' },
+  focus_left: { action: 'neighbor', side: 0 },
+  focus_right: { action: 'neighbor', side: 1 },
+  focus_up: { action: 'neighbor', side: 2 },
+  focus_down: { action: 'neighbor', side: 3 },
+  copy: 'copy',
+  paste: 'paste',
+  font_up: 'fontUp',
+  font_down: 'fontDown',
+  font_reset: 'fontReset',
+};
+
+export class Keymap {
+  private byChord = new Map<string, WindowAction | Shortcut>();
+
+  constructor(keys: Record<string, string[]>) {
+    for (const [name, chords] of Object.entries(keys)) {
+      const a = ACTIONS[name];
+      if (!a) continue;
+      for (const c of chords) if (!this.byChord.has(c)) this.byChord.set(c, a);
+    }
+  }
+
+  action(e: KeyboardEvent): WindowAction | Shortcut | null {
+    return this.byChord.get(chordOf(e)) ?? null;
+  }
+}

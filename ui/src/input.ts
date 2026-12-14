@@ -1,5 +1,6 @@
 // Entrada do front: teclado (com IME e dead keys via textarea), atalhos
 // locais, mouse (relato ou seleção), roda, foco e resize.
+import { DEFAULT_KEYS, Keymap } from './keys';
 import type { Renderer } from './renderer';
 
 export const KIND = { press: 1, repeat: 2, release: 3 } as const;
@@ -13,47 +14,27 @@ export function modsOf(e: ModKeys, caps = false, num = false): number {
 
 export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset';
 
+let keymap = new Keymap(DEFAULT_KEYS);
+
+/** troca os atalhos (config nova do Go) */
+export function setKeymap(k: Keymap): void { keymap = k; }
+
 export function localShortcut(e: KeyboardEvent): Shortcut | null {
-  const cs = e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey;
-  if (cs && e.code === 'KeyC') return 'copy';
-  if (cs && e.code === 'KeyV') return 'paste';
+  // rolagem do histórico: fixa, não configurável
   if (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
     if (e.code === 'PageUp') return 'pageUp';
     if (e.code === 'PageDown') return 'pageDown';
   }
-  if (e.ctrlKey && !e.altKey && !e.metaKey) {
-    if (e.code === 'Equal' || e.code === 'NumpadAdd') return 'fontUp';
-    if (e.code === 'Minus' || e.code === 'NumpadSubtract') return 'fontDown';
-    if (e.code === 'Digit0' || e.code === 'Numpad0') return 'fontReset';
-  }
-  return null;
+  const a = keymap.action(e);
+  return typeof a === 'string' ? a : null;
 }
 
 export interface WindowAction { action: string; dir?: 0 | 1; side?: 0 | 1 | 2 | 3 }
 
-/** Atalhos de janela (padrão do Tilix; configuráveis na Fase 2b). */
+/** Atalhos de janela (config [keys]; padrão: Tilix + Terminator). */
 export function actionFor(e: KeyboardEvent): WindowAction | null {
-  const c = e.ctrlKey, s = e.shiftKey, a = e.altKey;
-  if (e.metaKey) return null;
-  if (c && s && !a) {
-    if (e.code === 'KeyT') return { action: 'new-tab' };
-    if (e.code === 'KeyW') return { action: 'close' };
-    if (e.code === 'KeyX') return { action: 'zoom' };
-  }
-  if (c && a && !s) {
-    if (e.code === 'KeyR') return { action: 'split', dir: 0 };
-    if (e.code === 'KeyD') return { action: 'split', dir: 1 };
-    if (e.code === 'KeyS') return { action: 'sync' };
-  }
-  if (a && !c && !s) {
-    const side = ({ ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3 } as const)[e.code as 'ArrowLeft'];
-    if (side !== undefined) return { action: 'neighbor', side };
-  }
-  if (c && !a && !s) {
-    if (e.code === 'PageUp') return { action: 'tab-prev' };
-    if (e.code === 'PageDown') return { action: 'tab-next' };
-  }
-  return null;
+  const a = keymap.action(e);
+  return a && typeof a !== 'string' ? a : null;
 }
 
 /** lado (0 esq, 1 dir, 2 cima, 3 baixo) do retângulo mais perto do ponto;

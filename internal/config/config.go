@@ -90,7 +90,7 @@ func Default() Config {
 			"focus_up":    {"alt+up"},
 			"font_down":   {"ctrl+minus"},
 			"font_reset":  {"ctrl+0"},
-			"font_up":     {"ctrl+equal"},
+			"font_up":     {"ctrl+equal", "ctrl+shift+equal", "ctrl+plus"},
 			"new_tab":     {"ctrl+shift+t"},
 			"paste":       {"ctrl+shift+v"},
 			"split_down":  {"ctrl+alt+d", "ctrl+shift+o"},
