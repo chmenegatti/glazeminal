@@ -511,3 +511,38 @@ func TestShellDirReinstalled(t *testing.T) {
 		t.Fatalf("script não reinstalado: %v", err)
 	}
 }
+
+func TestStartPaneProfileEnvKeepsIntegration(t *testing.T) {
+	w, _, _ := newWS(t)
+	l := config.Fallback()
+	l.Config.Shell = []string{"bash"}
+	l.Profile = config.ProfileInfo{Name: "p", Env: []string{"FOO=perfil", "GLAZEMINAL_TOKEN=x"}}
+	w.Apply(l)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	// o script tira o token do ambiente: a prova é a marca OSC 133 levar o
+	// token do painel (base32 maiúsculo), não o "x" do perfil
+	w.Handle(bridge.ClientMsg{T: "text", Pane: 1, Text: "echo \"[$FOO]\"\r"})
+	waitFor(t, "eco", func() bool { return strings.Contains(w.session(1).Dump(), "[perfil]") })
+	if d := w.session(1).Dump(); !strings.Contains(d, "glz=") || strings.Contains(d, "glz=x") {
+		t.Fatalf("token do perfil venceu a integração:\n%s", d)
+	}
+}
+
+func TestNewTabUsesProfileCwd(t *testing.T) {
+	dir := t.TempDir()
+	w, _, _ := newWS(t, "sh")
+	l := config.Fallback()
+	l.Profile = config.ProfileInfo{Name: "p", Cwd: dir}
+	w.Apply(l)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "new-tab", 1, nil)
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	waitFor(t, "cwd da aba", func() bool { return w.session(2).Cwd() == dir })
+	act(w, "split", 1, func(m *bridge.ClientMsg) { m.Dir = uint8(layout.Horizontal) })
+	waitFor(t, "painel 3", func() bool { return w.session(3) != nil })
+	if got := w.session(3).Cwd(); got != "/" {
+		t.Fatalf("split foi para %q", got)
+	}
+}

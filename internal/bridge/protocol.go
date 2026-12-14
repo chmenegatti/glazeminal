@@ -151,9 +151,13 @@ type ClientMsg struct {
 	Side   uint8   `json:"side,omitempty"`
 	Tab    int     `json:"tab,omitempty"`
 
-	// t:"prefs-set": chave TOML e valor JSON (null = voltar ao padrão)
-	Name  string          `json:"name,omitempty"`
-	Value json.RawMessage `json:"value,omitempty"`
+	// t:"prefs-set": chave TOML e valor JSON (null = voltar ao padrão);
+	// com Profile, grava no arquivo do perfil
+	Name    string          `json:"name,omitempty"`
+	Value   json.RawMessage `json:"value,omitempty"`
+	Profile string          `json:"profile,omitempty"`
+	// t:"profile-op": new|dup|rename|delete sobre Profile (Text = nome novo)
+	Op string `json:"op,omitempty"`
 }
 
 // SelMsg: Op start|extend|clear; Mode = screen.SelMode.

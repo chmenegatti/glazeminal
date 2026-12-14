@@ -141,3 +141,67 @@ func TestPrefsSetsInOrderNoLostEdit(t *testing.T) {
 		t.Fatalf("edição perdida ou fora de ordem:\n%s", b)
 	}
 }
+
+type opReply struct {
+	T        string                      `json:"t"`
+	Selected string                      `json:"selected"`
+	Warning  *struct{ Key, Text string } `json:"warning"`
+}
+
+func TestProfileOpMessages(t *testing.T) {
+	dir := t.TempDir()
+	var mu sync.Mutex
+	var got []opReply
+	w := New(Options{Cmd: []string{"sh"}, Dir: "/", OnQuit: func() {}, ConfigDir: dir, Out: func(b []byte) {
+		var m opReply
+		if b[0] == 'C' && json.Unmarshal(b[1:], &m) == nil && m.T == "prefs" {
+			mu.Lock()
+			got = append(got, m)
+			mu.Unlock()
+		}
+	}})
+	t.Cleanup(w.Close)
+	lastOp := func(n int) opReply {
+		t.Helper()
+		waitFor(t, "resposta", func() bool { mu.Lock(); defer mu.Unlock(); return len(got) >= n })
+		mu.Lock()
+		defer mu.Unlock()
+		return got[n-1]
+	}
+	w.Handle(bridge.ClientMsg{T: "profile-op", Op: "new", Text: "a"})
+	if r := lastOp(1); r.Selected != "a" || r.Warning != nil {
+		t.Fatalf("new: %+v", r)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "profiles", "a.toml")); err != nil {
+		t.Fatal(err)
+	}
+	w.Handle(bridge.ClientMsg{T: "profile-op", Op: "dup", Profile: "a"})
+	if r := lastOp(2); r.Selected != "a (cópia)" {
+		t.Fatalf("dup: %+v", r)
+	}
+	w.Handle(bridge.ClientMsg{T: "profile-op", Op: "rename", Profile: "a", Text: "x/y"})
+	if r := lastOp(3); r.Warning == nil || r.Warning.Key != "profile" {
+		t.Fatalf("rename: %+v", r)
+	}
+}
+
+func TestPrefsSetProfile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "profiles", "a.toml"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w, k := newWSPrefs(t, dir)
+	m := setMsg("font.size", "16")
+	m.Profile = "a"
+	w.Handle(m)
+	if r := k.next(t, 1); r.Warning != nil {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "profiles", "a.toml"))
+	if !strings.Contains(string(b), "size = 16.0") {
+		t.Fatalf("perfil: %q", b)
+	}
+}

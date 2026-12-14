@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -20,6 +21,16 @@ type PrefField struct {
 	Effective any    `json:"effective"`
 	Default   any    `json:"default"`
 	Warning   string `json:"warning,omitempty"`
+	// Profile é o perfil ativo que define a chave (só nos campos da base)
+	Profile string `json:"profile,omitempty"`
+}
+
+// ProfileState é um perfil na tela: InFile/File = no arquivo do perfil,
+// Effective = base + perfil, Default = valor da base (o que "Herdar" dá).
+type ProfileState struct {
+	Name   string      `json:"name"`
+	Fields []PrefField `json:"fields"`
+	Error  string      `json:"error,omitempty"`
 }
 
 // ThemeInfo é o que a tela precisa para a amostra de um tema.
@@ -37,6 +48,9 @@ type PrefsState struct {
 	Themes []ThemeInfo `json:"themes"`
 	Error  string      `json:"error,omitempty"`
 	Path   string      `json:"path"`
+	// Profile é o perfil ativo (nome como no disco; "" = nenhum ou sumido)
+	Profile  string         `json:"profile"`
+	Profiles []ProfileState `json:"profiles"`
 }
 
 // prefValues são os valores das chaves da tela numa Config.
@@ -53,7 +67,7 @@ func prefValues(c Config) map[string]any {
 // Prefs lê dir/config.toml e dir/themes e monta o estado da tela.
 func Prefs(dir string) PrefsState {
 	p := filepath.Join(dir, "config.toml")
-	st := PrefsState{Path: p, Fields: []PrefField{}}
+	st := PrefsState{Path: p, Fields: []PrefField{}, Profiles: []ProfileState{}}
 	themes, _ := Themes(filepath.Join(dir, "themes"))
 	for name, th := range themes {
 		ti := ThemeInfo{Name: name, FG: th.FG, BG: th.BG}
@@ -83,12 +97,80 @@ func Prefs(dir string) PrefsState {
 		wmap["theme.name"] = fmt.Sprintf("tema %q não existe; usando glazeminal", c.Theme.Name)
 		eff["theme.name"] = "glazeminal"
 	}
+	base := prefValues(c)
+	base["cwd"], base["env"] = "", []string{}
+	// perfil ativo: os campos que ele define mostram o valor dele
+	from := map[string]bool{}
+	if path, ok := ProfilePath(dir, c.Profile); ok && c.Profile != "" {
+		if data, err := os.ReadFile(path); err == nil {
+			if pf, _, err := ParseProfile(data); err == nil {
+				st.Profile = strings.TrimSuffix(filepath.Base(path), ".toml")
+				merged := c
+				pf.Apply(&merged)
+				mv := prefValues(merged)
+				if _, ok := themes[merged.Theme.Name]; !ok {
+					mv["theme.name"] = eff["theme.name"]
+				}
+				for _, k := range pf.Keys() {
+					if _, ok := eff[k]; ok {
+						eff[k], from[k] = mv[k], true
+					}
+				}
+			}
+		}
+	}
 	for _, k := range PrefKeys {
 		f := PrefField{Key: k.Key, Effective: eff[k.Key], Default: def[k.Key], Warning: wmap[k.Key]}
 		f.File, f.InFile = lookup(raw, k.Key)
+		if from[k.Key] {
+			f.Profile = st.Profile
+		}
 		st.Fields = append(st.Fields, f)
 	}
+	for _, name := range ListProfiles(dir) {
+		st.Profiles = append(st.Profiles, profileState(dir, name, c, base))
+	}
 	return st
+}
+
+// profileState lê um perfil para a tela, sobre a config base c.
+func profileState(dir, name string, c Config, base map[string]any) ProfileState {
+	ps := ProfileState{Name: name, Fields: []PrefField{}}
+	data, err := os.ReadFile(filepath.Join(ProfilesDir(dir), name+".toml"))
+	if err != nil {
+		ps.Error = err.Error()
+		return ps
+	}
+	pf, ws, err := ParseProfile(data)
+	if err != nil {
+		ps.Error = err.Error()
+		return ps
+	}
+	merged := c
+	cwd, env, aw := pf.Apply(&merged)
+	mv := prefValues(merged)
+	if env == nil {
+		env = []string{}
+	}
+	mv["cwd"], mv["env"] = cwd, env
+	wmap := map[string]string{}
+	for _, w := range append(ws, aw...) {
+		wmap[w.Key] = w.Text
+	}
+	raw := map[string]any{}
+	_, _ = toml.Decode(string(data), &raw)
+	in := map[string]bool{}
+	for _, k := range pf.Keys() {
+		in[k] = true
+	}
+	for _, k := range ProfileKeys {
+		f := PrefField{Key: k.Key, Effective: mv[k.Key], Default: base[k.Key], Warning: wmap[k.Key], InFile: in[k.Key]}
+		if f.InFile {
+			f.File, _ = lookup(raw, k.Key)
+		}
+		ps.Fields = append(ps.Fields, f)
+	}
+	return ps
 }
 
 // lookup acha "tabela.chave" no TOML decodificado em mapas.

@@ -94,3 +94,45 @@ func TestPrefKeysMatchUI(t *testing.T) {
 		t.Fatalf("prefs.ts %v ≠ PrefKeys %v", ui, goKeys)
 	}
 }
+
+func TestPrefsProfiles(t *testing.T) {
+	dir := t.TempDir()
+	writeConf(t, dir, "config.toml", "profile = \"noite\"\n[font]\nsize = 12.0\n")
+	writeConf(t, dir, "profiles/noite.toml", "[font]\nsize = 18.0\n")
+	writeConf(t, dir, "profiles/dia.toml", "")
+	st := Prefs(dir)
+	if st.Profile != "noite" || len(st.Profiles) != 2 || st.Profiles[1].Name != "noite" {
+		t.Fatalf("perfil %q perfis %+v", st.Profile, st.Profiles)
+	}
+	var base PrefField
+	for _, f := range st.Fields {
+		if f.Key == "font.size" {
+			base = f
+		}
+	}
+	if base.Profile != "noite" || base.Effective != 18.0 {
+		t.Fatalf("campo base: %+v", base)
+	}
+	var pf PrefField
+	for _, f := range st.Profiles[1].Fields {
+		if f.Key == "font.size" {
+			pf = f
+		}
+	}
+	if !pf.InFile || pf.Default != 12.0 || pf.Effective != 18.0 {
+		t.Fatalf("campo do perfil: %+v", pf)
+	}
+	if len(st.Profiles[1].Fields) != len(ProfileKeys) {
+		t.Fatalf("campos: %d", len(st.Profiles[1].Fields))
+	}
+}
+
+func TestPrefsProfileSyntaxError(t *testing.T) {
+	dir := t.TempDir()
+	writeConf(t, dir, "profiles/a.toml", "x = \n")
+	writeConf(t, dir, "profiles/b.toml", "")
+	st := Prefs(dir)
+	if len(st.Profiles) != 2 || st.Profiles[0].Error == "" || st.Profiles[1].Error != "" {
+		t.Fatalf("%+v", st.Profiles)
+	}
+}
