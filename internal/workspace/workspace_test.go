@@ -1,0 +1,188 @@
+package workspace
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/input"
+	"github.com/chmenegatti/glazeminal/internal/layout"
+)
+
+type sink struct {
+	mu      sync.Mutex
+	layouts []layoutMsg
+	panes   map[uint32]int
+}
+
+func (k *sink) out(b []byte) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	switch b[0] {
+	case 'F':
+		k.panes[binary.LittleEndian.Uint32(b[2:])]++
+	case 'C':
+		var m layoutMsg
+		if json.Unmarshal(b[1:], &m) == nil && m.T == "layout" {
+			k.layouts = append(k.layouts, m)
+		}
+	}
+}
+
+func (k *sink) last() layoutMsg {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if len(k.layouts) == 0 {
+		return layoutMsg{}
+	}
+	return k.layouts[len(k.layouts)-1]
+}
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout esperando %s", what)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func newWS(t *testing.T, cmd ...string) (*Workspace, *sink, *int) {
+	t.Helper()
+	k := &sink{panes: map[uint32]int{}}
+	quits := new(int)
+	var mu sync.Mutex
+	w := New(Options{Cmd: cmd, Dir: "/", Out: k.out, OnQuit: func() { mu.Lock(); *quits++; mu.Unlock() }})
+	t.Cleanup(w.Close)
+	// acks contínuos para os frames não travarem
+	stop := make(chan struct{})
+	t.Cleanup(func() { close(stop) })
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(20 * time.Millisecond):
+				for _, p := range w.paneIDs() {
+					w.Handle(bridge.ClientMsg{T: "ack", Pane: uint32(p), N: 2})
+				}
+			}
+		}
+	}()
+	return w, k, quits
+}
+
+func act(w *Workspace, a string, pane uint32, f func(*bridge.ClientMsg)) {
+	m := bridge.ClientMsg{T: "action", Action: a, Pane: pane}
+	if f != nil {
+		f(&m)
+	}
+	w.Handle(m)
+}
+
+func TestFirstResizeCreatesTab(t *testing.T) {
+	w, k, _ := newWS(t, "sh")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "layout", func() bool { return len(k.last().Layout.Tabs) == 1 })
+	if got := k.last().Layout.Tabs[0].Root.Pane; got != 1 {
+		t.Fatalf("primeiro painel = %d", got)
+	}
+}
+
+func TestSplitInheritsCwd(t *testing.T) {
+	w, k, _ := newWS(t, "sh")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	w.Handle(bridge.ClientMsg{T: "text", Pane: 1, Text: "cd /usr\r"})
+	waitFor(t, "cd", func() bool { return w.session(1).Cwd() == "/usr" })
+	act(w, "split", 1, func(m *bridge.ClientMsg) { m.Dir = uint8(layout.Horizontal) })
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	if got := w.session(2).Cwd(); got != "/usr" {
+		t.Fatalf("cwd do novo painel = %q", got)
+	}
+	if l := k.last().Layout; l.Tabs[0].Focus != 2 || l.Tabs[0].Root.A == nil {
+		t.Fatalf("layout = %+v", l)
+	}
+}
+
+func TestExitInBackgroundPane(t *testing.T) {
+	w, k, quits := newWS(t, "sh")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil)
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	act(w, "focus", 1, nil)
+	w.Handle(bridge.ClientMsg{T: "text", Pane: 2, Text: "exit 3\r"})
+	waitFor(t, "fim do 2", func() bool { return strings.Contains(w.session(2).Dump(), "código 3") })
+	if strings.Contains(w.session(1).Dump(), "código") {
+		t.Fatal("o painel 1 não terminou")
+	}
+	w.Handle(bridge.ClientMsg{T: "text", Pane: 1, Text: "x"}) // tecla no 1 não fecha nada
+	w.Handle(bridge.ClientMsg{T: "key", Pane: 2, Key: &input.Key{Code: "KeyA", Key: "a", Text: "a", Kind: input.Press}})
+	waitFor(t, "layout só com o 1", func() bool {
+		l := k.last().Layout
+		return len(l.Tabs) == 1 && l.Tabs[0].Root.Pane == 1
+	})
+	if *quits != 0 {
+		t.Fatal("não deveria sair")
+	}
+}
+
+func TestSyncInputGoesToTabOnly(t *testing.T) {
+	w, _, _ := newWS(t, "cat")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil) // painel 2, mesma aba
+	act(w, "new-tab", 0, nil)
+	waitFor(t, "painel 3", func() bool { return w.session(3) != nil })
+	act(w, "tab", 0, func(m *bridge.ClientMsg) { m.Tab = 0 })
+	act(w, "sync", 0, nil)
+	w.Handle(bridge.ClientMsg{T: "paste", Pane: 1, Text: "echo x"})
+	for _, p := range []uint32{1, 2} {
+		waitFor(t, "paste no painel", func() bool { return strings.Contains(w.session(layout.PaneID(p)).Dump(), "echo x") })
+	}
+	w.Handle(bridge.ClientMsg{T: "key", Pane: 1, Key: &input.Key{Code: "KeyC", Key: "c", Mods: input.Ctrl, Kind: input.Press}})
+	for _, p := range []uint32{1, 2} {
+		waitFor(t, "Ctrl+C no painel", func() bool { return strings.Contains(w.session(layout.PaneID(p)).Dump(), "código") })
+	}
+	if d := w.session(3).Dump(); strings.Contains(d, "echo x") || strings.Contains(d, "código") {
+		t.Fatalf("a outra aba recebeu input:\n%s", d)
+	}
+	// painéis mortos: o sync pula; só a tecla no próprio painel o fecha
+	w.Handle(bridge.ClientMsg{T: "paste", Pane: 1, Text: "de novo"})
+	waitFor(t, "painel 1 fechado", func() bool { return w.session(1) == nil })
+	if w.session(2) == nil {
+		t.Fatal("o sync não deveria fechar o painel 2")
+	}
+}
+
+func TestCloseLastQuits(t *testing.T) {
+	w, _, quits := newWS(t, "sh")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "close", 1, nil)
+	waitFor(t, "OnQuit", func() bool { return *quits == 1 })
+	act(w, "close", 1, nil)
+	time.Sleep(50 * time.Millisecond)
+	if *quits != 1 {
+		t.Fatalf("OnQuit chamado %d vezes", *quits)
+	}
+}
+
+func TestFramesCarryPane(t *testing.T) {
+	w, k, _ := newWS(t, "sh")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil)
+	waitFor(t, "frames dos dois", func() bool {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		return k.panes[1] > 0 && k.panes[2] > 0
+	})
+}

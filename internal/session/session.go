@@ -347,3 +347,13 @@ func (s *Session) Close() {
 	}
 	s.ptmx.Close()
 }
+
+// Dump devolve o texto da tela (testes e, depois, ferramentas MCP).
+func (s *Session) Dump() string { return s.scr.Dump() }
+
+// Exited diz se o processo já terminou.
+func (s *Session) Exited() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.exited
+}
