@@ -354,9 +354,9 @@ func (s *Screen) wrapLine() {
 }
 
 func (s *Screen) printASCII(b []byte) {
-	if s.graphicsActive() {
+	if set := s.glSet(); set != 0 {
 		for _, c := range b {
-			s.printCell(mapGraphics(rune(c)), 0, 1)
+			s.printCell(mapCharset(set, c), 0, 1)
 		}
 		return
 	}
