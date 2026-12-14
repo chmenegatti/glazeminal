@@ -1,0 +1,7 @@
+-- size --
+10x2
+-- input --
+ab\x1b[3b
+-- want --
+abbbb
+cursor=5,0

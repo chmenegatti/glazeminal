@@ -1,0 +1,9 @@
+-- size --
+10x3
+-- input --
+abcdef\x1b[1;3H\x1b[2@XY\x1b[2P\r\n123\r\n456
+\x1b[2;1H\x1b[L\x1b[M\x1b[1;2H\x1b[2X
+-- want --
+a  Yef
+123
+cursor=1,0

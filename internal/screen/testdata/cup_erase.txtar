@@ -1,0 +1,10 @@
+-- size --
+10x3
+-- input --
+aaaaaaaaaa\r\nbbbbbbbbbb\r\ncccccccccc
+\x1b[2;5H\x1b[K\x1b[1;3H\x1b[1K
+-- want --
+   aaaaaaa
+bbbb
+cccccccccc
+cursor=2,0

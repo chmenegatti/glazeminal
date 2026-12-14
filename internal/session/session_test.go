@@ -1,0 +1,247 @@
+package session
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/input"
+)
+
+type sink struct {
+	mu     sync.Mutex
+	frames int
+	ctl    []string
+	notify chan struct{}
+}
+
+func newSink() *sink { return &sink{notify: make(chan struct{}, 1000)} }
+
+func (k *sink) out(b []byte) {
+	k.mu.Lock()
+	switch b[0] {
+	case 'F':
+		k.frames++
+	case 'C':
+		k.ctl = append(k.ctl, string(b[1:]))
+	}
+	k.mu.Unlock()
+	k.notify <- struct{}{}
+}
+
+func (k *sink) count() int { k.mu.Lock(); defer k.mu.Unlock(); return k.frames }
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout esperando %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func keyMsg(text string) bridge.ClientMsg {
+	return bridge.ClientMsg{T: "key", Key: &input.Key{Code: "Key" + strings.ToUpper(text), Key: text, Text: text, Kind: input.Press}}
+}
+
+func TestEchoRoundTrip(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"cat"}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Handle(keyMsg("a"))
+	waitFor(t, "eco do a", func() bool {
+		s.Handle(bridge.ClientMsg{T: "ack", N: 2})
+		return strings.HasPrefix(s.scr.Dump(), "a")
+	})
+	if k.count() == 0 {
+		t.Fatal("nenhum frame emitido")
+	}
+}
+
+func TestExitMessage(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "exit 3"}, Cols: 80, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	select {
+	case code := <-s.Done():
+		if code != 3 {
+			t.Fatalf("código = %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("processo não terminou")
+	}
+	if d := s.scr.Dump(); !strings.Contains(d, "[processo terminou com código 3 — pressione uma tecla para fechar]") {
+		t.Fatalf("tela:\n%s", d)
+	}
+}
+
+func TestCloseAfterExit(t *testing.T) {
+	closed := make(chan struct{})
+	s, err := Start(Options{Cmd: []string{"true"}, Cols: 80, Rows: 5, Out: func([]byte) {},
+		OnClose: func() { close(closed) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	<-s.Done()
+	s.Handle(keyMsg("x"))
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("tecla após o fim deveria fechar")
+	}
+}
+
+func TestBackpressure(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "big.txt")
+	os.WriteFile(f, []byte(strings.Repeat("linha de teste com algum texto\n", 5<<20/31)), 0o644)
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"cat", f}, Cols: 80, Rows: 24, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	time.Sleep(300 * time.Millisecond)
+	if n := k.count(); n > 2 {
+		t.Fatalf("sem ack saíram %d frames (máximo 2)", n)
+	}
+	done := false
+	for i := 0; i < 2000 && !done; i++ {
+		s.Handle(bridge.ClientMsg{T: "ack", N: 2})
+		select {
+		case <-s.Done():
+			done = true
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if !done {
+		t.Fatal("com acks o cat deveria terminar")
+	}
+}
+
+func TestClipboardAndTitleEvents(t *testing.T) {
+	k := newSink()
+	var title string
+	var mu sync.Mutex
+	s, err := Start(Options{
+		Cmd:  []string{"printf", `\033]0;meu título\007\033]52;c;b2zDoQ==\007`},
+		Cols: 40, Rows: 5, Out: k.out,
+		OnTitle: func(t string) { mu.Lock(); title = t; mu.Unlock() },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	<-s.Done()
+	waitFor(t, "eventos", func() bool {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		mu.Lock()
+		defer mu.Unlock()
+		return title == "meu título" && len(k.ctl) > 0
+	})
+	if !strings.Contains(k.ctl[0], `"t":"clipboard"`) || !strings.Contains(k.ctl[0], `b2zDoQ==`) {
+		t.Fatalf("controle = %v", k.ctl)
+	}
+}
+
+func TestModesControl(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033[?1000h'; sleep 2`}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "controle modes", func() bool {
+		s.Handle(bridge.ClientMsg{T: "ack", N: 2})
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		for _, c := range k.ctl {
+			if strings.Contains(c, `"t":"modes"`) && strings.Contains(c, `"mouse":true`) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func TestWheelOnAltScreenSendsArrows(t *testing.T) {
+	k := newSink()
+	// a tela alternativa entra, depois o cat devolve o que receber, legível via od
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033[?1049h'; stty raw -echo; head -c 6 | od -An -c; sleep 2`},
+		Cols: 80, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "tela alternativa", func() bool { return s.scr.Modes().AltScreen })
+	time.Sleep(100 * time.Millisecond)
+	s.Handle(bridge.ClientMsg{T: "scroll", Delta: 2})
+	waitFor(t, "setas para cima", func() bool {
+		return strings.Count(s.scr.Dump(), "033   [   A") >= 2
+	})
+}
+
+func TestRepliesNeverBlockScreen(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "da.txt")
+	os.WriteFile(f, []byte(strings.Repeat("\x1b[c", 30000)+"FIM"), 0o644)
+	k := newSink()
+	// o filho não lê a entrada: as respostas DA enchem a fila do TTY
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "stty -echo -icanon; cat " + f + "; sleep 5"},
+		Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	done := make(chan string, 1)
+	go func() {
+		deadline := time.Now().Add(4 * time.Second)
+		for time.Now().Before(deadline) {
+			if d := s.scr.Dump(); strings.Contains(d, "FIM") {
+				done <- d
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		done <- ""
+	}()
+	select {
+	case d := <-done:
+		if d == "" {
+			t.Fatal("a saída não chegou ao fim (respostas travaram a leitura)")
+		}
+	case <-time.After(6 * time.Second):
+		t.Fatal("tela travada: Dump bloqueou na trava")
+	}
+}
+
+func TestExitWithBackgroundJobHoldingPTY(t *testing.T) {
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "setsid sleep 30 & exit 4"}, Cols: 80, Rows: 5, Out: func([]byte) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	select {
+	case code := <-s.Done():
+		if code != 4 {
+			t.Fatalf("código = %d", code)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("o shell saiu mas a sessão não percebeu (job em segundo plano segura o PTY)")
+	}
+	if !strings.Contains(s.scr.Dump(), "código 4") {
+		t.Fatalf("tela:\n%s", s.scr.Dump())
+	}
+}

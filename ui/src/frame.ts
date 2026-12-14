@@ -1,0 +1,102 @@
+// Decodificador do frame binário v1 (ver internal/bridge/protocol.go).
+
+export interface FrameLine {
+  y: number;
+  ch: Uint32Array;
+  fg: Uint32Array;
+  bg: Uint32Array;
+  ul: Uint32Array;
+  attr: Uint16Array;
+  link: Uint16Array;
+  selected: Uint8Array;
+  clusters: Map<number, string>;
+}
+
+export interface DecodedFrame {
+  seq: number;
+  cols: number;
+  rows: number;
+  cx: number;
+  cy: number;
+  cursor: { visible: boolean; blink: boolean; style: 0 | 1 | 2 };
+  reverse: boolean;
+  viewport: number;
+  sblen: number;
+  palette?: Uint32Array;
+  title?: string;
+  lines: FrameLine[];
+}
+
+export const PROTOCOL_VERSION = 1;
+const HEADER = 26;
+const CELL = 20;
+const PALETTE = 259;
+const utf8 = new TextDecoder();
+
+export function decodeFrame(buf: ArrayBuffer): DecodedFrame {
+  const dv = new DataView(buf);
+  if (dv.getUint8(0) !== 0x46) throw new Error('não é um frame');
+  const ver = dv.getUint8(1);
+  if (ver !== PROTOCOL_VERSION) throw new Error(`versão de protocolo ${ver} não suportada`);
+  const cols = dv.getUint16(6, true);
+  const curByte = dv.getUint8(14);
+  const flags = dv.getUint8(15);
+  const f: DecodedFrame = {
+    seq: dv.getUint32(2, true),
+    cols,
+    rows: dv.getUint16(8, true),
+    cx: dv.getUint16(10, true),
+    cy: dv.getUint16(12, true),
+    cursor: { visible: (curByte & 1) !== 0, blink: (curByte & 2) !== 0, style: ((curByte >> 2) & 3) as 0 | 1 | 2 },
+    reverse: (flags & 4) !== 0,
+    viewport: dv.getUint32(16, true),
+    sblen: dv.getUint32(20, true),
+    lines: [],
+  };
+  const nrows = dv.getUint16(24, true);
+  let o = HEADER;
+  if (flags & 1) {
+    f.palette = new Uint32Array(PALETTE);
+    for (let i = 0; i < PALETTE; i++, o += 4) f.palette[i] = dv.getUint32(o, true);
+  }
+  if (flags & 2) {
+    const n = dv.getUint16(o, true);
+    f.title = utf8.decode(new Uint8Array(buf, o + 2, n));
+    o += 2 + n;
+  }
+  for (let r = 0; r < nrows; r++) {
+    const y = dv.getUint16(o, true);
+    const ncl = dv.getUint16(o + 2, true);
+    o += 4;
+    const clusters = new Map<number, string>();
+    for (let k = 0; k < ncl; k++) {
+      const x = dv.getUint16(o, true);
+      const n = dv.getUint16(o + 2, true);
+      clusters.set(x, utf8.decode(new Uint8Array(buf, o + 4, n)));
+      o += 4 + n;
+    }
+    const line: FrameLine = {
+      y,
+      ch: new Uint32Array(cols),
+      fg: new Uint32Array(cols),
+      bg: new Uint32Array(cols),
+      ul: new Uint32Array(cols),
+      attr: new Uint16Array(cols),
+      link: new Uint16Array(cols),
+      selected: new Uint8Array(cols),
+      clusters,
+    };
+    for (let x = 0; x < cols; x++, o += CELL) {
+      const ch = dv.getUint32(o, true);
+      line.ch[x] = ch & 0x7fffffff;
+      line.selected[x] = ch >>> 31;
+      line.fg[x] = dv.getUint32(o + 4, true);
+      line.bg[x] = dv.getUint32(o + 8, true);
+      line.ul[x] = dv.getUint32(o + 12, true);
+      line.attr[x] = dv.getUint16(o + 16, true);
+      line.link[x] = dv.getUint16(o + 18, true);
+    }
+    f.lines.push(line);
+  }
+  return f;
+}

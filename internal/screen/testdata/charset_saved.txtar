@@ -1,0 +1,7 @@
+-- size --
+10x2
+-- input --
+\x1b(0\x1b7\x1b(Bq\x1b8\x1b[2Gq
+-- want --
+q─
+cursor=2,0

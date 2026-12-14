@@ -1,0 +1,8 @@
+-- size --
+3x2
+-- input --
+x\x1b#8
+-- want --
+EEE
+EEE
+cursor=0,0

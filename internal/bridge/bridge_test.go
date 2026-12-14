@@ -1,0 +1,221 @@
+package bridge
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"flag"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/chmenegatti/glazeminal/internal/screen"
+	"github.com/coder/websocket"
+)
+
+var update = flag.Bool("update", false, "regrava testdata/frame_v1.bin")
+
+func sampleFrame() *screen.Frame {
+	pal := screen.DefaultPalette()
+	title := "título"
+	cells := []screen.Cell{
+		{Ch: 'a'},
+		{Ch: 'e', Cluster: 1},
+		{Ch: 'c', FG: screen.Indexed(1), BG: screen.RGB(1, 2, 3), UL: screen.Indexed(200),
+			Attr: screen.Bold | screen.ULCurly, Link: 2},
+	}
+	return &screen.Frame{
+		Cols: 3, Rows: 2, CursorX: 1, CursorY: 0,
+		Cursor: screen.CursorBar, CursorVisible: true, CursorBlink: true,
+		Viewport: 5, ScrollbackLen: 70000,
+		Lines: []screen.FrameRow{{
+			Y: 1, Cells: cells, Clusters: map[int]string{1: "é"},
+			Selected: []bool{false, true, false},
+		}},
+		Palette: &pal, Title: &title,
+	}
+}
+
+func TestEncodeFrameLayout(t *testing.T) {
+	b := EncodeFrame(7, sampleFrame())
+	le := binary.LittleEndian
+	if b[0] != 'F' || b[1] != ProtocolVersion {
+		t.Fatalf("cabeçalho: %q %d", b[0], b[1])
+	}
+	if le.Uint32(b[2:]) != 7 || le.Uint16(b[6:]) != 3 || le.Uint16(b[8:]) != 2 ||
+		le.Uint16(b[10:]) != 1 || le.Uint16(b[12:]) != 0 {
+		t.Fatal("seq/cols/rows/cursor")
+	}
+	if b[14] != 0b1011 { // visível, pisca, estilo 2 (barra)
+		t.Fatalf("cursor byte = %08b", b[14])
+	}
+	if b[15] != 0b011 { // paleta + título
+		t.Fatalf("flags = %08b", b[15])
+	}
+	if le.Uint32(b[16:]) != 5 || le.Uint32(b[20:]) != 70000 || le.Uint16(b[24:]) != 1 {
+		t.Fatal("viewport/sblen/nrows")
+	}
+	o := 26
+	if le.Uint32(b[o+4*1:]) != 0xcd3131 || le.Uint32(b[o+256*4:]) != 0xd4d4d4 {
+		t.Fatal("paleta")
+	}
+	o += 259 * 4
+	tl := int(le.Uint16(b[o:]))
+	if string(b[o+2:o+2+tl]) != "título" {
+		t.Fatal("título")
+	}
+	o += 2 + tl
+	if le.Uint16(b[o:]) != 1 || le.Uint16(b[o+2:]) != 1 {
+		t.Fatal("y / nclusters")
+	}
+	o += 4
+	if le.Uint16(b[o:]) != 1 || string(b[o+4:o+4+int(le.Uint16(b[o+2:]))]) != "é" {
+		t.Fatal("cluster")
+	}
+	o += 4 + len("é")
+	cell1 := b[o+CellBytes:]
+	if le.Uint32(cell1)&(1<<31) == 0 {
+		t.Fatal("bit de seleção da célula 1")
+	}
+	cell2 := b[o+2*CellBytes:]
+	if le.Uint32(cell2) != 'c' || le.Uint32(cell2[4:]) != uint32(screen.Indexed(1)) ||
+		le.Uint32(cell2[8:]) != uint32(screen.RGB(1, 2, 3)) || le.Uint32(cell2[12:]) != uint32(screen.Indexed(200)) ||
+		le.Uint16(cell2[16:]) != uint16(screen.Bold|screen.ULCurly) || le.Uint16(cell2[18:]) != 2 {
+		t.Fatal("célula 2")
+	}
+	if len(b) != o+3*CellBytes {
+		t.Fatalf("tamanho %d, esperado %d", len(b), o+3*CellBytes)
+	}
+}
+
+func TestEncodeFrameGolden(t *testing.T) {
+	b := EncodeFrame(7, sampleFrame())
+	if *update {
+		os.WriteFile("testdata/frame_v1.bin", b, 0o644)
+	}
+	want, err := os.ReadFile("testdata/frame_v1.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(b, want) {
+		t.Fatal("frame v1 mudou: o formato é contrato com o front (rode -update só se for intencional)")
+	}
+}
+
+func TestEncodeControl(t *testing.T) {
+	if got := string(EncodeControl(map[string]string{"t": "bell"})); got != `C{"t":"bell"}` {
+		t.Fatalf("got %q", got)
+	}
+}
+
+var assets = fstest.MapFS{"index.html": {Data: []byte("<html>ok</html>")}}
+
+func TestServerRejectsBadToken(t *testing.T) {
+	srv, err := NewServer(assets, func(*Conn) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	base := strings.TrimSuffix(srv.URL(), "/")
+	host := base[:strings.LastIndex(base, "/")]
+	for _, u := range []string{host + "/", host + "/errado/", host + "/errado/ws"} {
+		res, err := http.Get(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusForbidden {
+			t.Fatalf("%s: status %d", u, res.StatusCode)
+		}
+	}
+	res, err := http.Get(srv.URL())
+	if err != nil || res.StatusCode != 200 {
+		t.Fatalf("com token: %v %v", err, res)
+	}
+}
+
+func dial(t *testing.T, srv *Server) (*websocket.Conn, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	ws := "ws" + strings.TrimPrefix(srv.URL(), "http") + "ws"
+	c, res, err := websocket.Dial(ctx, ws, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Origin": {srv.URL()}},
+	})
+	if res != nil && res.StatusCode == http.StatusConflict {
+		return nil, errConflict
+	}
+	return c, err
+}
+
+var errConflict = os.ErrExist
+
+func TestServerSingleConn(t *testing.T) {
+	block := make(chan struct{})
+	srv, _ := NewServer(assets, func(c *Conn) { <-block })
+	defer srv.Close()
+	defer close(block)
+	c1, err := dial(t, srv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c1.CloseNow()
+	if _, err := dial(t, srv); err != errConflict {
+		t.Fatalf("segunda conexão deveria levar 409, veio %v", err)
+	}
+}
+
+func TestRoundTrip(t *testing.T) {
+	got := make(chan ClientMsg, 1)
+	srv, _ := NewServer(assets, func(c *Conn) {
+		m, err := c.Recv()
+		if err != nil {
+			return
+		}
+		got <- m
+		c.Send(EncodeFrame(1, sampleFrame()))
+		c.Recv() // espera o cliente fechar
+	})
+	defer srv.Close()
+	c, err := dial(t, srv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	ctx := context.Background()
+	c.Write(ctx, websocket.MessageText, []byte(`{"t":"resize","cols":90,"rows":30}`))
+	m := <-got
+	if m.T != "resize" || m.Cols != 90 || m.Rows != 30 {
+		t.Fatalf("mensagem = %+v", m)
+	}
+	typ, b, err := c.Read(ctx)
+	if err != nil || typ != websocket.MessageBinary || b[0] != 'F' {
+		t.Fatalf("frame: %v %v", typ, err)
+	}
+}
+
+func TestClientMsgKey(t *testing.T) {
+	m, err := ParseClientMsg([]byte(`{"t":"key","key":{"code":"KeyA","key":"a","text":"a","mods":4,"kind":1}}`))
+	if err != nil || m.Key == nil || m.Key.Code != "KeyA" || m.Key.Mods != 4 {
+		t.Fatalf("%+v %v", m, err)
+	}
+}
+
+func TestEncodeFrameClampsLongStrings(t *testing.T) {
+	f := sampleFrame()
+	long := strings.Repeat("x", 70000)
+	f.Title = &long
+	b := EncodeFrame(1, f)
+	o := HeaderBytes + 259*4
+	n := int(binary.LittleEndian.Uint16(b[o:]))
+	if n != 65535 || string(b[o+2:o+2+n]) != long[:n] {
+		t.Fatalf("comprimento declarado %d não bate com os bytes", n)
+	}
+	if b[o+2+n] != 0 || b[o+2+n+1] != 0 { // y da linha 0 é 1 → u16 LE 01 00; checa alinhamento
+		if binary.LittleEndian.Uint16(b[o+2+n:]) != 1 {
+			t.Fatal("linha seguinte desalinhada")
+		}
+	}
+}

@@ -1,0 +1,111 @@
+package screen
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
+
+func newWithEvents(cols, rows int) (*Screen, *[]Event, *replies) {
+	var evs []Event
+	r := &replies{}
+	s := New(cols, rows, Options{
+		Event: func(e Event) { evs = append(evs, e) },
+		Reply: func(b []byte) { r.b.Write(b) },
+	})
+	return s, &evs, r
+}
+
+func TestOSCTitle(t *testing.T) {
+	s, evs, _ := newWithEvents(10, 2)
+	s.Write([]byte("\x1b]0;um título\x07\x1b]2;outro\x1b\\\x1b]1;ícone\x07"))
+	want := []Event{EvTitle{Title: "um título"}, EvTitle{Title: "outro"}}
+	if !reflect.DeepEqual(*evs, want) {
+		t.Fatalf("eventos = %#v", *evs)
+	}
+}
+
+func TestOSC7Decode(t *testing.T) {
+	s, evs, _ := newWithEvents(10, 2)
+	s.Write([]byte("\x1b]7;file://host/home/c%C3%A9sar\x07"))
+	want := []Event{EvCwd{Host: "host", Path: "/home/césar"}}
+	if !reflect.DeepEqual(*evs, want) {
+		t.Fatalf("eventos = %#v", *evs)
+	}
+}
+
+func TestOSC8LinkCells(t *testing.T) {
+	s := New(20, 2, Options{})
+	s.Write([]byte("a\x1b]8;id=x;https://ex.com\x1b\\bc\x1b[0md\x1b]8;;\x1b\\e"))
+	cells := s.lines[0].Cells
+	if cells[0].Link != 0 || cells[4].Link != 0 {
+		t.Fatalf("fora do link: %d %d", cells[0].Link, cells[4].Link)
+	}
+	id := cells[1].Link
+	if id == 0 || cells[2].Link != id || cells[3].Link != id {
+		t.Fatalf("células do link: %d %d %d (SGR 0 não fecha link)", cells[1].Link, cells[2].Link, cells[3].Link)
+	}
+	if uri, ok := s.Link(id); !ok || uri != "https://ex.com" {
+		t.Fatalf("Link(%d) = %q %v", id, uri, ok)
+	}
+	s.Write([]byte("\x1b]8;id=x;https://ex.com\x1b\\f"))
+	if s.lines[0].Cells[5].Link != id {
+		t.Fatal("mesmo id + URI deveria reaproveitar o link")
+	}
+}
+
+func TestOSC52WriteOnly(t *testing.T) {
+	s, evs, r := newWithEvents(10, 2)
+	s.Write([]byte("\x1b]52;c;b2zDoQ==\x07\x1b]52;c;?\x07\x1b]52;c;!!inválido\x07"))
+	want := []Event{EvClipboard{Target: "c", Data: []byte("olá")}}
+	if !reflect.DeepEqual(*evs, want) {
+		t.Fatalf("eventos = %#v", *evs)
+	}
+	if got := r.take(); got != "" {
+		t.Fatalf("consulta ao clipboard não pode responder: %q", got)
+	}
+}
+
+func TestOSC4Query(t *testing.T) {
+	s, _, r := newWithEvents(10, 2)
+	s.Write([]byte("\x1b]4;1;?\x07"))
+	if got := r.take(); got != "\x1b]4;1;rgb:cdcd/3131/3131\x1b\\" {
+		t.Fatalf("resposta = %q", got)
+	}
+	s.Write([]byte("\x1b]4;1;#102030\x07\x1b]4;1;?\x07"))
+	if got := r.take(); got != "\x1b]4;1;rgb:1010/2020/3030\x1b\\" {
+		t.Fatalf("após definir = %q", got)
+	}
+	s.Write([]byte("\x1b]104\x07\x1b]4;1;?\x07"))
+	if got := r.take(); got != "\x1b]4;1;rgb:cdcd/3131/3131\x1b\\" {
+		t.Fatalf("após reset = %q", got)
+	}
+}
+
+func TestOSC11Set(t *testing.T) {
+	s, evs, r := newWithEvents(10, 2)
+	s.Write([]byte("\x1b]11;rgb:ff/80/0\x07\x1b]11;?\x07"))
+	if got := r.take(); got != "\x1b]11;rgb:ffff/8080/0000\x1b\\" {
+		t.Fatalf("resposta = %q", got)
+	}
+	if s.Palette().BG != 0xff8000 {
+		t.Fatalf("BG = %06x", s.Palette().BG)
+	}
+	if len(*evs) == 0 || !reflect.DeepEqual((*evs)[0], EvColorsChanged{}) {
+		t.Fatalf("eventos = %#v", *evs)
+	}
+	s.Write([]byte("\x1b]10;red\x07"))
+	if s.Palette().FG != 0xcd3131 {
+		t.Fatalf("FG por nome = %06x", s.Palette().FG)
+	}
+}
+
+func TestLongTitleIsCapped(t *testing.T) {
+	s := New(10, 2, Options{})
+	s.Write([]byte("\x1b]2;" + strings.Repeat("ã", 5000) + "\x07"))
+	f := s.TakeFrame()
+	if f.Title == nil || len(*f.Title) > MaxTitleBytes || !utf8.ValidString(*f.Title) {
+		t.Fatalf("título com %d bytes", len(*f.Title))
+	}
+}

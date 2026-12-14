@@ -1,0 +1,7 @@
+-- size --
+5x2
+-- input --
+éx
+-- want --
+éx
+cursor=2,0

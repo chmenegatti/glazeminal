@@ -1,0 +1,341 @@
+// Package session liga um processo no PTY à tela e à ponte com o front.
+package session
+
+import (
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/input"
+	"github.com/chmenegatti/glazeminal/internal/screen"
+	"github.com/creack/pty"
+)
+
+const maxInflight = 2
+
+type Options struct {
+	Cmd        []string // vazio = $SHELL -l
+	Dir        string   // vazio = $HOME
+	Cols, Rows int
+	Out        func([]byte) // frames e controles prontos para o front
+	OnTitle    func(string)
+	OnClose    func() // tecla depois que o processo terminou
+}
+
+type Session struct {
+	o    Options
+	scr  *screen.Screen
+	ptmx *os.File
+	cmd  *exec.Cmd
+
+	mu       sync.Mutex
+	inflight int
+	seq      uint32
+	exited   bool
+	sentMods *modesMsg
+
+	out atomic.Pointer[func([]byte)] // troca no Reattach; lido sem trava
+
+	kick    chan struct{}
+	replies chan []byte
+	done    chan int
+	stop    chan struct{}
+}
+
+// send entrega ao front atual. Não pega s.mu: é chamado com a tela travada.
+func (s *Session) send(b []byte) { (*s.out.Load())(b) }
+
+func defaultCmd() []string {
+	sh := os.Getenv("SHELL")
+	if sh == "" {
+		sh = "/bin/sh"
+	}
+	return []string{sh, "-l"}
+}
+
+func childEnv() []string {
+	var env []string
+	for _, e := range os.Environ() {
+		k, _, _ := strings.Cut(e, "=")
+		switch k {
+		case "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION":
+			continue
+		}
+		env = append(env, e)
+	}
+	return append(env, "TERM=xterm-256color", "COLORTERM=truecolor",
+		"TERM_PROGRAM=glazeminal", "TERM_PROGRAM_VERSION="+screen.Version)
+}
+
+func Start(o Options) (*Session, error) {
+	if len(o.Cmd) == 0 {
+		o.Cmd = defaultCmd()
+	}
+	if o.Dir == "" {
+		o.Dir, _ = os.UserHomeDir()
+	}
+	s := &Session{o: o, kick: make(chan struct{}, 1), replies: make(chan []byte, 256),
+		done: make(chan int, 1), stop: make(chan struct{})}
+	s.out.Store(&o.Out)
+	s.scr = screen.New(o.Cols, o.Rows, screen.Options{
+		// chamado com a tela travada: só enfileira (cópia) e descarta se a
+		// fila encher; quem escreve no PTY é replyLoop
+		Reply: func(b []byte) {
+			select {
+			case s.replies <- append([]byte(nil), b...):
+			default:
+			}
+		},
+		Event: s.onEvent,
+	})
+	s.cmd = exec.Command(o.Cmd[0], o.Cmd[1:]...)
+	s.cmd.Dir = o.Dir
+	s.cmd.Env = childEnv()
+	ptmx, err := pty.StartWithSize(s.cmd, &pty.Winsize{Cols: uint16(o.Cols), Rows: uint16(o.Rows)})
+	if err != nil {
+		return nil, fmt.Errorf("iniciando %s: %w", o.Cmd[0], err)
+	}
+	s.ptmx = ptmx
+	go s.flushLoop()
+	go s.replyLoop()
+	go func() {
+		s.readLoop()
+		code := 0
+		if err := s.cmd.Wait(); err != nil {
+			var ee *exec.ExitError
+			if errors.As(err, &ee) {
+				code = ee.ExitCode()
+			} else {
+				code = -1
+			}
+		}
+		s.scr.Write(fmt.Appendf(nil, "\r\n\x1b[0m[processo terminou com código %d — pressione uma tecla para fechar]", code))
+		s.mu.Lock()
+		s.exited = true
+		s.mu.Unlock()
+		s.poke()
+		s.done <- code
+	}()
+	return s, nil
+}
+
+// onEvent é chamado com a tela travada: só despacha, não toca na tela.
+func (s *Session) onEvent(e screen.Event) {
+	switch ev := e.(type) {
+	case screen.EvTitle:
+		if s.o.OnTitle != nil {
+			s.o.OnTitle(ev.Title)
+		}
+	case screen.EvBell:
+		s.send(bridge.EncodeControl(map[string]string{"t": "bell"}))
+	case screen.EvClipboard:
+		s.send(bridge.EncodeControl(map[string]string{
+			"t": "clipboard", "data": base64.StdEncoding.EncodeToString(ev.Data)}))
+	}
+}
+
+// replyLoop escreve no PTY as respostas do terminal (DA, DSR...) fora da
+// trava da tela: se o filho não lê a entrada, só esta goroutine bloqueia.
+func (s *Session) replyLoop() {
+	for {
+		select {
+		case <-s.stop:
+			return
+		case b := <-s.replies:
+			s.ptmx.Write(b)
+		}
+	}
+}
+
+func (s *Session) readLoop() {
+	buf := make([]byte, 64*1024)
+	for {
+		n, err := s.ptmx.Read(buf)
+		if n > 0 {
+			s.scr.Write(buf[:n])
+			s.poke()
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func (s *Session) poke() {
+	select {
+	case s.kick <- struct{}{}:
+	default:
+	}
+}
+
+// flushLoop manda um frame a cada mudança, com no máximo 2 em voo: o eco
+// de tecla sai na hora e a enxurrada se limita ao ritmo do desenho.
+func (s *Session) flushLoop() {
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-s.kick:
+		}
+		s.mu.Lock()
+		if s.inflight >= maxInflight {
+			s.mu.Unlock()
+			continue
+		}
+		f := s.scr.TakeFrame()
+		if f == nil {
+			s.mu.Unlock()
+			continue
+		}
+		s.inflight++
+		s.seq++
+		seq := s.seq
+		var ctl []byte
+		if m := s.modesNow(); s.sentMods == nil || *s.sentMods != m {
+			s.sentMods = &m
+			ctl = bridge.EncodeControl(m)
+		}
+		s.mu.Unlock()
+		if ctl != nil {
+			s.send(ctl)
+		}
+		s.send(bridge.EncodeFrame(seq, f))
+	}
+}
+
+// modesMsg é o que o front precisa saber dos modos para decidir entre
+// relatar o mouse ou selecionar.
+type modesMsg struct {
+	T     string `json:"t"`
+	Mouse bool   `json:"mouse"`
+}
+
+func (s *Session) modesNow() modesMsg {
+	return modesMsg{T: "modes", Mouse: s.scr.Modes().Mouse != screen.MouseOff}
+}
+
+// Done entrega o código de saída quando o processo termina.
+func (s *Session) Done() <-chan int { return s.done }
+
+// Reattach prepara a sessão para um front novo (recarga da página).
+func (s *Session) Reattach(out func([]byte)) {
+	s.out.Store(&out)
+	s.mu.Lock()
+	s.inflight = 0
+	s.sentMods = nil
+	s.mu.Unlock()
+	s.scr.Invalidate()
+	s.poke()
+}
+
+func (s *Session) write(b []byte) {
+	if len(b) > 0 {
+		s.ptmx.Write(b)
+	}
+}
+
+// Handle trata uma mensagem do front.
+func (s *Session) Handle(m bridge.ClientMsg) {
+	s.mu.Lock()
+	exited := s.exited
+	s.mu.Unlock()
+	switch m.T {
+	case "key", "text", "paste":
+		if exited {
+			if s.o.OnClose != nil && (m.Key == nil || m.Key.Kind != input.Release) {
+				s.o.OnClose()
+			}
+			return
+		}
+		if v := s.scr.Viewport(); v > 0 {
+			s.scr.ScrollViewport(-v)
+		}
+		modes := s.scr.Modes()
+		switch m.T {
+		case "key":
+			if m.Key != nil {
+				s.write(input.EncodeKey(*m.Key, modes))
+			}
+		case "text":
+			s.write([]byte(m.Text))
+		case "paste":
+			s.write(input.EncodePaste(m.Text, modes))
+		}
+	case "mouse":
+		if m.Mouse != nil && !exited {
+			s.write(input.EncodeMouse(*m.Mouse, s.scr.Modes()))
+		}
+	case "focus":
+		if !exited {
+			s.write(input.EncodeFocus(m.In, s.scr.Modes()))
+		}
+	case "resize":
+		if m.Cols > 0 && m.Rows > 0 {
+			s.scr.Resize(m.Cols, m.Rows)
+			pty.Setsize(s.ptmx, &pty.Winsize{Cols: uint16(m.Cols), Rows: uint16(m.Rows)})
+		}
+	case "scroll":
+		s.scroll(m.Delta)
+	case "select":
+		if m.Sel != nil {
+			p := screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}
+			switch m.Sel.Op {
+			case "start":
+				s.scr.SelectStart(p, screen.SelMode(m.Sel.Mode))
+			case "extend":
+				s.scr.SelectExtend(p)
+			case "clear":
+				s.scr.SelectClear()
+			}
+		}
+	case "copy":
+		s.send(bridge.EncodeControl(map[string]string{"t": "copy", "text": s.scr.SelectionText()}))
+	case "ack":
+		s.mu.Lock()
+		s.inflight = max(s.inflight-m.N, 0)
+		s.mu.Unlock()
+	}
+	s.poke()
+}
+
+// scroll rola o histórico; na tela alternativa (modo 1007, ligado por
+// padrão) vira setas, como no xterm. Delta > 0 = para cima.
+func (s *Session) scroll(delta int) {
+	modes := s.scr.Modes()
+	if !modes.AltScreen {
+		s.scr.ScrollViewport(delta)
+		return
+	}
+	if !modes.AltScroll || delta == 0 {
+		return
+	}
+	code := "ArrowUp"
+	if delta < 0 {
+		code, delta = "ArrowDown", -delta
+	}
+	var b []byte
+	for range min(delta, 100) {
+		b = append(b, input.EncodeKey(input.Key{Code: code, Key: code, Kind: input.Press}, modes)...)
+	}
+	s.write(b)
+}
+
+// Close encerra o processo e libera o PTY.
+func (s *Session) Close() {
+	select {
+	case <-s.stop:
+		return
+	default:
+		close(s.stop)
+	}
+	if s.cmd.Process != nil {
+		s.cmd.Process.Kill()
+	}
+	s.ptmx.Close()
+}
