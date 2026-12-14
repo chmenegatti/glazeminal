@@ -73,7 +73,7 @@ func runShell(t *testing.T, cmd []string, home, input string) (*screen.Screen, [
 	if err := Install(dir); err != nil {
 		t.Fatal(err)
 	}
-	env := []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "TERM=xterm-256color", "HOSTNAME=maquina"}
+	env := []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "TERM=xterm-256color", "HOSTNAME=maquina", "LANG=C.UTF-8"}
 	c, env := Inject(cmd, env, dir)
 	var mu sync.Mutex
 	var ev []screen.Event
@@ -182,4 +182,52 @@ func TestFishEmitsMarks(t *testing.T) {
 	home := t.TempDir()
 	scr, ev := runShell(t, []string{"fish"}, home, "true\nfalse\nexit\n")
 	checkMarks(t, scr, ev)
+}
+
+// bash com argumentos próprios (-c, --norc, -il…) roda como veio.
+func TestInjectBashWithArgsUnchanged(t *testing.T) {
+	for _, c := range [][]string{{"bash", "-c", "tmux new -A"}, {"bash", "--norc"}, {"bash", "-il"}} {
+		got, _ := Inject(c, nil, "/x")
+		if !reflect.DeepEqual(got, c) {
+			t.Fatalf("%v → %v", c, got)
+		}
+	}
+}
+
+// PROMPT_COMMAND do usuário terminando em comentário ou & não quebra.
+func TestBashPromptCommandOddEndings(t *testing.T) {
+	for _, pc := range []string{"echo MEU-PROMPT # comentário", "echo MEU-PROMPT; true &"} {
+		home := t.TempDir()
+		os.WriteFile(filepath.Join(home, ".bashrc"), []byte("PROMPT_COMMAND='"+pc+"'\n"), 0o644)
+		scr, ev := runShell(t, []string{"bash"}, home, "true\nfalse\nexit\n")
+		checkMarks(t, scr, ev)
+		if d := scr.Dump(); !strings.Contains(d, "MEU-PROMPT") || strings.Contains(d, "syntax error") || strings.Contains(d, "erro de sintaxe") {
+			t.Fatalf("%q:\n%s", pc, d)
+		}
+	}
+}
+
+// OSC 7 com caracteres especiais no caminho chega intacto.
+func TestOSC7SpecialPath(t *testing.T) {
+	for _, sh := range []string{"bash", "zsh"} {
+		home := t.TempDir()
+		odd := filepath.Join(home, "a#b%41 c ç")
+		os.Mkdir(odd, 0o755)
+		scr, ev := runShell(t, []string{sh}, home, "cd '"+odd+"'\ntrue\nfalse\nexit\n")
+		found := false
+		for _, e := range ev {
+			if c, ok := e.(screen.EvCwd); ok && c.Path == odd {
+				found = true
+			}
+		}
+		if !found {
+			var got []string
+			for _, e := range ev {
+				if c, ok := e.(screen.EvCwd); ok {
+					got = append(got, c.Path)
+				}
+			}
+			t.Fatalf("%s: cwd %q não chegou; veio %q\n%s", sh, odd, got, scr.Dump())
+		}
+	}
 }

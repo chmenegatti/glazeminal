@@ -15,10 +15,25 @@ __glz_status() {
 }
 
 __glz_prompt() {
-	builtin printf '\e]7;file://%s%s\a' "${HOST:-localhost}" "$PWD"
+	builtin printf '\e]7;file://%s%s\a' "${HOST:-localhost}" "$(__glz_urlenc "$PWD")"
 	builtin printf '\e]133;A\a'
 	# mantém a ordem mesmo se o .zshrc registrou hooks depois de nós
 	precmd_functions=(__glz_status ${precmd_functions:#(__glz_status|__glz_prompt)} __glz_prompt)
+}
+
+# caminho em percent-encoding para o file:// do OSC 7
+__glz_urlenc() {
+	emulate -L zsh
+	local LC_ALL=C s="$1" out= c i
+	for ((i = 1; i <= ${#s}; i++)); do
+		c="${s[i]}"
+		if [[ "$c" == [a-zA-Z0-9/._~-] ]]; then
+			out+="$c"
+		else
+			out+=$(builtin printf '%%%02X' "'$c")
+		fi
+	done
+	builtin print -rn -- "$out"
 }
 
 __glz_preexec() {

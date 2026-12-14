@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -492,4 +493,21 @@ func TestNotifyErrorIgnored(t *testing.T) {
 	w.Handle(bridge.ClientMsg{T: "focus", In: false})
 	waitFor(t, "notificação", func() bool { return n.count() == 1 })
 	w.Handle(bridge.ClientMsg{T: "text", Pane: 1, Text: "x"}) // não trava
+}
+
+// limpeza do /tmp apagou os scripts: painel novo reinstala.
+func TestShellDirReinstalled(t *testing.T) {
+	w, _, _ := newWS(t)
+	l := config.Fallback()
+	l.Config.Shell = []string{"bash"}
+	w.Apply(l)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	script := w.session(1).Cmd()[2]
+	os.RemoveAll(filepath.Dir(filepath.Dir(script)))
+	act(w, "split", 1, nil)
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	if _, err := os.Stat(w.session(2).Cmd()[2]); err != nil {
+		t.Fatalf("script não reinstalado: %v", err)
+	}
 }

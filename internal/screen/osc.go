@@ -243,10 +243,19 @@ func (s *Screen) osc(data []byte) {
 		s.colorsChanged()
 	case 7:
 		u, err := url.Parse(arg)
-		if err != nil || u.Scheme != "file" {
+		switch {
+		case err == nil && u.Scheme == "file":
+			s.cwd = EvCwd{Host: u.Host, Path: u.Path}
+		case strings.HasPrefix(arg, "file://"):
+			// caminho sem percent-encoding que não é URL válida (ex.: "50%")
+			host, path, ok := strings.Cut(arg[len("file://"):], "/")
+			if !ok {
+				return
+			}
+			s.cwd = EvCwd{Host: host, Path: "/" + path}
+		default:
 			return
 		}
-		s.cwd = EvCwd{Host: u.Host, Path: u.Path}
 		s.emit(s.cwd)
 	case 133:
 		kind, param, _ := strings.Cut(arg, ";")

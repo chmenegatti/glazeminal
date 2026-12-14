@@ -41,8 +41,14 @@ func Inject(cmd, env []string, dir string) ([]string, []string) {
 	}
 	switch filepath.Base(cmd[0]) {
 	case "bash":
+		// argumentos próprios (-c, --norc, -il…): roda como veio
+		for _, a := range cmd[1:] {
+			if a != "-l" && a != "--login" {
+				return cmd, env
+			}
+		}
 		out := slices.Clone(env)
-		if slices.Contains(cmd[1:], "-l") || slices.Contains(cmd[1:], "--login") {
+		if len(cmd) > 1 {
 			out = setEnv(out, "GLAZEMINAL_BASH_LOGIN", "1")
 		}
 		return []string{cmd[0], "--rcfile", filepath.Join(dir, "bash", "glazeminal.bash"), "-i"}, out

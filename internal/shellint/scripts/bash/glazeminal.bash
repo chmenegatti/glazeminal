@@ -27,20 +27,32 @@ if [[ $- == *i* && -z "$__glz_loaded" ]]; then
 		__glz_first=
 		return $ret
 	}
+	# caminho em percent-encoding para o file:// do OSC 7
+	__glz_urlenc() {
+		local LC_ALL=C s="$1" out= c i
+		for ((i = 0; i < ${#s}; i++)); do
+			c="${s:i:1}"
+			case "$c" in
+			[a-zA-Z0-9/._~-]) out+="$c" ;;
+			*) builtin printf -v c '%%%02X' "'$c"; out+="${c: -3}" ;;
+			esac
+		done
+		REPLY="$out"
+	}
 	# roda depois: cwd e início do prompt, na linha onde ele vai aparecer
 	__glz_end() {
-		local ret=$?
-		builtin printf '\e]7;file://%s%s\a' "${HOSTNAME:-localhost}" "$PWD"
+		local ret=$? REPLY
+		__glz_urlenc "$PWD"
+		builtin printf '\e]7;file://%s%s\a' "${HOSTNAME:-localhost}" "$REPLY"
 		builtin printf '\e]133;A\a'
 		return $ret
 	}
 	if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
 		PROMPT_COMMAND=(__glz_start "${PROMPT_COMMAND[@]}" __glz_end)
 	else
-		__glz_pc="$PROMPT_COMMAND"
-		while [[ "$__glz_pc" =~ [[:space:]\;]$ ]]; do __glz_pc="${__glz_pc%?}"; done
-		PROMPT_COMMAND="__glz_start;${__glz_pc:+$__glz_pc;}__glz_end"
-		unset __glz_pc
+		# quebras de linha, não ';': o valor do usuário pode terminar em
+		# '# comentário' ou '&'
+		PROMPT_COMMAND=$'__glz_start\n'"$PROMPT_COMMAND"$'\n__glz_end'
 	fi
 	# PS0 sai depois de ler a linha e antes de executar
 	PS0="${PS0}\[\e]133;C\a\]"

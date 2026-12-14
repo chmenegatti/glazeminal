@@ -4,7 +4,7 @@ set -q __glz_loaded; and exit
 set -g __glz_loaded 1
 
 function __glz_prompt --on-event fish_prompt
-    printf '\e]7;file://%s%s\a' (prompt_hostname) "$PWD"
+    printf '\e]7;file://%s%s\a' (prompt_hostname) (string escape --style=url -- "$PWD")
     printf '\e]133;A\a'
 end
 

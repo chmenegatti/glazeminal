@@ -35,7 +35,9 @@ func Target(text, kind, cwd string) (string, error) {
 			p = filepath.Join(cwd, p)
 		}
 		if _, err := os.Stat(p); err == nil {
-			return "file://" + p, nil
+			// o caminho como está (absoluto, começa com /, não vira opção do
+			// xdg-open); file:// cortaria no # e decodificaria o %
+			return p, nil
 		}
 		return "", fmt.Errorf("%q não existe", text)
 	}

@@ -493,7 +493,11 @@ func (w *Workspace) commandDone(id layout.PaneID, exit int, d time.Duration) {
 // (chamado com w.mu preso).
 func (w *Workspace) shellDir() (string, error) {
 	if w.shDir != "" {
-		return w.shDir, nil
+		// a limpeza do /tmp pode ter apagado os scripts numa sessão longa
+		if _, err := os.Stat(w.shDir); err == nil {
+			return w.shDir, nil
+		}
+		w.shDir = ""
 	}
 	d, err := os.MkdirTemp("", "glazeminal-shell-*")
 	if err != nil {

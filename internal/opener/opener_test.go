@@ -26,7 +26,7 @@ func TestTargetRelativePathUsesCwd(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0o644)
 	got, err := Target("a.txt", "path", dir)
-	if err != nil || got != "file://"+filepath.Join(dir, "a.txt") {
+	if err != nil || got != filepath.Join(dir, "a.txt") {
 		t.Fatalf("%q %v", got, err)
 	}
 }
@@ -35,7 +35,7 @@ func TestTargetHomePath(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	os.Mkdir(filepath.Join(home, "x"), 0o755)
-	if got, err := Target("~/x", "path", "/"); err != nil || got != "file://"+filepath.Join(home, "x") {
+	if got, err := Target("~/x", "path", "/"); err != nil || got != filepath.Join(home, "x") {
 		t.Fatalf("%q %v", got, err)
 	}
 }
@@ -51,5 +51,15 @@ func TestTargetHashAndIP(t *testing.T) {
 		if _, err := Target("a1b2c3d", k, "/"); err == nil {
 			t.Fatal(k)
 		}
+	}
+}
+
+// # e % no nome: o alvo é o caminho como está (file:// cortaria no #).
+func TestTargetPathWithSpecialChars(t *testing.T) {
+	dir := t.TempDir()
+	name := filepath.Join(dir, "h#x pct%41.txt")
+	os.WriteFile(name, nil, 0o644)
+	if got, err := Target(name, "path", "/"); err != nil || got != name {
+		t.Fatalf("%q %v", got, err)
 	}
 }

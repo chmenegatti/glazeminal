@@ -123,3 +123,18 @@ func TestLinkAt(t *testing.T) {
 		t.Fatal("fora da tela")
 	}
 }
+
+// OSC 7 sem percent-encoding (outros programas): usa o caminho cru em vez
+// de descartar.
+func TestOSC7RawPathFallback(t *testing.T) {
+	var got []EvCwd
+	s := New(20, 3, Options{Event: func(e Event) {
+		if c, ok := e.(EvCwd); ok {
+			got = append(got, c)
+		}
+	}})
+	s.Write([]byte("\x1b]7;file://h/tmp/50%\x07\x1b]7;file://h/tmp/a%20b\x07"))
+	if len(got) != 2 || got[0].Path != "/tmp/50%" || got[1].Path != "/tmp/a b" {
+		t.Fatalf("%+v", got)
+	}
+}
