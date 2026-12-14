@@ -14,6 +14,7 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   font_down: ['ctrl+minus'],
   font_reset: ['ctrl+0'],
   font_up: ['ctrl+equal', 'ctrl+shift+equal', 'ctrl+plus'],
+  hints: ['ctrl+shift+u'],
   new_tab: ['ctrl+shift+t'],
   paste: ['ctrl+shift+v'],
   prompt_next: ['ctrl+shift+down'],
@@ -67,6 +68,7 @@ const ACTIONS: Record<string, WindowAction | Shortcut> = {
   font_down: 'fontDown',
   font_reset: 'fontReset',
   search: 'search',
+  hints: 'hints',
   prompt_prev: 'promptPrev',
   prompt_next: 'promptNext',
 };

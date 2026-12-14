@@ -13,7 +13,7 @@ export function modsOf(e: ModKeys, caps = false, num = false): number {
 }
 
 export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset' |
-  'search' | 'promptPrev' | 'promptNext';
+  'search' | 'promptPrev' | 'promptNext' | 'hints';
 
 let keymap = new Keymap(DEFAULT_KEYS);
 
@@ -132,6 +132,8 @@ export interface InputCtx {
   clicked?(v: PaneView): void;
   /** a janela ganhou/perdeu o foco do teclado */
   windowFocus?(on: boolean): void;
+  /** tecla tomada por um modo (hints); true = consumida */
+  captureKey?(e: KeyboardEvent): boolean;
   /** abre a barra de busca do painel */
   openSearch?(v: PaneView): void;
   /** Ctrl+Shift+arrastar: mover o painel */
@@ -199,12 +201,14 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'search': if (v) ctx.openSearch?.(v); break;
       case 'promptPrev': toPane({ t: 'prompt', delta: -1 }); break;
       case 'promptNext': toPane({ t: 'prompt', delta: 1 }); break;
+      case 'hints': toPane({ t: 'hints' }); break;
     }
   };
 
   const filter = new TextFilter();
   const guard = new PasteGuard();
   const onKey = (e: KeyboardEvent) => {
+    if (ctx.captureKey?.(e)) { e.preventDefault(); return; }
     if (e.type === 'keydown' && !e.isComposing) filter.keydown();
     if (e.type === 'keydown') {
       if (ctx.windowKey?.(e)) { e.preventDefault(); return; }

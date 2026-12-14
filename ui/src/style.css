@@ -53,3 +53,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .searchbar input:focus { border-color: #3b8eea; }
 .searchbar span { min-width: 90px; }
 .searchbar span.error { color: #f48771; }
+
+/* hints: alvo sublinhado e rótulo por cima */
+.hints { position: absolute; pointer-events: none; z-index: 4; }
+.hint-target { position: absolute; border-bottom: 2px solid #e5c07b; box-sizing: border-box; }
+.hint-target span {
+  position: absolute; left: 0; top: -2px; padding: 0 3px; border-radius: 3px;
+  background: #e5c07b; color: #1e1e1e; font: bold 12px ui-monospace, monospace; line-height: 1.3;
+}

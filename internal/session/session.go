@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/hints"
 	"github.com/chmenegatti/glazeminal/internal/input"
+	"github.com/chmenegatti/glazeminal/internal/opener"
 	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/creack/pty"
 )
@@ -27,7 +29,9 @@ type Options struct {
 	Env []string // ambiente base do filho; nil = o do processo
 	// OnCommand: comando terminou (OSC 133;D) depois de um 133;C, com a
 	// duração entre os dois. Chamado fora da trava da tela.
-	OnCommand  func(exit int, d time.Duration)
+	OnCommand func(exit int, d time.Duration)
+	// Open abre um alvo já validado pelo opener (nil = não abre)
+	Open       func(target string) error
 	Cols, Rows int
 	Pane       uint32          // id do painel nos frames (frame v2)
 	Scrollback int             // 0 = padrão do screen
@@ -328,6 +332,10 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 	case "search":
 		s.search(m)
 		s.poke()
+	case "hints":
+		s.send(bridge.EncodeControl(map[string]any{"t": "hints", "pane": s.o.Pane, "hints": hints.Find(s.scr.VisibleRunes())}))
+	case "open":
+		s.open(m.Text, m.Kind)
 	case "prompt":
 		s.scr.JumpPrompt(m.Delta)
 		s.poke()
@@ -358,6 +366,18 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 
 // scroll rola o histórico; na tela alternativa (modo 1007, ligado por
 // padrão) vira setas, como no xterm. Delta > 0 = para cima.
+// open valida text com o opener (caminho relativo ao cwd do painel) e
+// abre; o que não pode ser aberto vira aviso na janela.
+func (s *Session) open(text, kind string) {
+	target, err := opener.Target(text, kind, s.Cwd())
+	if err == nil && s.o.Open != nil {
+		err = s.o.Open(target)
+	}
+	if err != nil {
+		s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": err.Error()}))
+	}
+}
+
 // search: Delta 0 = busca nova com Text; ±1 = próxima mais antiga/nova.
 func (s *Session) search(m bridge.ClientMsg) {
 	reply := map[string]any{"t": "search", "pane": s.o.Pane}

@@ -149,3 +149,27 @@ func (s *Screen) PromptCount() int {
 	}
 	return n
 }
+
+// VisibleRunes devolve a visão atual com uma runa por coluna; a metade
+// direita de um caractere largo é 0 (para os hints).
+func (s *Screen) VisibleRunes() [][]rune {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([][]rune, s.rows)
+	for y := range s.rows {
+		l := s.visibleLine(y)
+		r := make([]rune, len(l.Cells))
+		for x, c := range l.Cells {
+			switch {
+			case c.Attr&WideTail != 0:
+				r[x] = 0
+			case c.Ch == 0:
+				r[x] = ' '
+			default:
+				r[x] = c.Ch
+			}
+		}
+		out[y] = r
+	}
+	return out
+}

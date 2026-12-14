@@ -8,6 +8,8 @@ import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leave
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
 import { SearchBar, type SearchResult } from './search';
+import { HintOverlay, type Hint } from './hints';
+import { showNotice } from './notice';
 
 interface Entry {
   view: PaneView;
@@ -130,6 +132,35 @@ export class Panes {
     else this.ctx.send({ t: 'ack', pane: f.pane, n: 1 }); // painel que o front ainda não conhece
   }
 
+  private hints?: HintOverlay;
+  private swallow = new Set<string>(); // keyup das teclas usadas nos hints
+
+  /** teclado enquanto os hints estão na tela */
+  captureKey(e: KeyboardEvent): boolean {
+    if (e.type === 'keyup') {
+      if (this.swallow.delete(e.code)) return true;
+      return this.hints !== undefined;
+    }
+    if (!this.hints || e.type !== 'keydown') return false;
+    this.swallow.add(e.code);
+    if (this.hints.key(e) === 'done') {
+      this.hints.destroy();
+      this.hints = undefined;
+    }
+    return true;
+  }
+
+  private showHints(e: Entry, list: Hint[]): void {
+    this.hints?.destroy();
+    this.hints = undefined;
+    if (list.length === 0) { showNotice('Nenhum link, caminho, hash ou IP na tela'); return; }
+    const pane = e.view.pane;
+    this.hints = new HintOverlay(e.div, e.view.canvas, e.view.renderer.cellSize(), list, (h, copy) => {
+      if (copy) navigator.clipboard?.writeText(h.text).catch(() => {});
+      else this.ctx.send({ t: 'open', pane, text: h.text, kind: h.kind });
+    });
+  }
+
   /** abre (ou foca) a barra de busca do painel */
   openSearch(v: PaneView): void {
     const e = this.entries.get(v.pane);
@@ -143,6 +174,9 @@ export class Panes {
     switch (c.t) {
       case 'search':
         e?.search?.result(c as unknown as SearchResult);
+        break;
+      case 'hints':
+        if (e) this.showHints(e, (c.hints as Hint[] | undefined) ?? []);
         break;
       case 'modes':
         if (!e) return;

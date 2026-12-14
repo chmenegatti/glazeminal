@@ -32,6 +32,8 @@ type Options struct {
 	OnQuit  func()       // o último painel fechou
 	// Notify mostra uma notificação do desktop (nil = não notifica)
 	Notify func(title, body string) error
+	// Open abre um link ou arquivo já validado (nil = não abre)
+	Open func(target string) error
 }
 
 type Workspace struct {
@@ -100,6 +102,7 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 		OnTitle:   func(t string) { w.setTitle(id, t) },
 		OnClose:   func() { w.closePane(id) },
 		OnCommand: func(exit int, d time.Duration) { w.commandDone(id, exit, d) },
+		Open:      w.o.Open,
 	}
 	if c := w.cfg; c != nil {
 		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade

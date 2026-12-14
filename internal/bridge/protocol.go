@@ -139,6 +139,7 @@ type ClientMsg struct {
 	N     int          `json:"n,omitempty"`
 	Sel   *SelMsg      `json:"sel,omitempty"`
 	In    bool         `json:"in,omitempty"`
+	Kind  string       `json:"kind,omitempty"` // t:"open": url ou path
 
 	// t:"action"
 	Action string  `json:"action,omitempty"`

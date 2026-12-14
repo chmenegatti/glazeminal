@@ -3,6 +3,7 @@ package session
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -301,4 +302,55 @@ func TestPromptJumpMessage(t *testing.T) {
 	if s.scr.Viewport() == 0 {
 		t.Fatal("não rolou até o prompt")
 	}
+}
+
+type opens struct {
+	mu   sync.Mutex
+	list []string
+}
+
+func (o *opens) open(t string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.list = append(o.list, t)
+	return nil
+}
+func (o *opens) all() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return append([]string(nil), o.list...)
+}
+
+func TestHintsMessage(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf 'ver https://a.b/c\\n'; sleep 30"}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "https://a.b/c") })
+	s.Handle(bridge.ClientMsg{T: "hints"})
+	waitFor(t, "hints", func() bool {
+		return k.hasControl(`"t":"hints"`, `"text":"https://a.b/c"`, `"label":"a"`, `"col":4`)
+	})
+}
+
+func TestOpenMessage(t *testing.T) {
+	k := newSink()
+	o := &opens{}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0o644)
+	s, err := Start(Options{Cmd: []string{"sleep", "30"}, Dir: dir, Cols: 40, Rows: 5, Out: k.out, Open: o.open})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Handle(bridge.ClientMsg{T: "open", Text: "https://a.b", Kind: "url"})
+	s.Handle(bridge.ClientMsg{T: "open", Text: "a.txt", Kind: "path"})
+	s.Handle(bridge.ClientMsg{T: "open", Text: "javascript:x", Kind: "url"})
+	want := []string{"https://a.b", "file://" + filepath.Join(dir, "a.txt")}
+	if got := o.all(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("%v", got)
+	}
+	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "javascript:x") })
 }
