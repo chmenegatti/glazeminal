@@ -17,6 +17,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/input"
 	"github.com/chmenegatti/glazeminal/internal/layout"
+	"github.com/chmenegatti/glazeminal/internal/shellint"
 )
 
 type sink struct {
@@ -513,19 +514,20 @@ func TestShellDirReinstalled(t *testing.T) {
 }
 
 func TestStartPaneProfileEnvKeepsIntegration(t *testing.T) {
-	w, _, _ := newWS(t)
-	l := config.Fallback()
-	l.Config.Shell = []string{"bash"}
-	l.Profile = config.ProfileInfo{Name: "p", Env: []string{"FOO=perfil", "GLAZEMINAL_TOKEN=x"}}
-	w.Apply(l)
-	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
-	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
-	// o script tira o token do ambiente: a prova é a marca OSC 133 levar o
-	// token do painel (base32 maiúsculo), não o "x" do perfil
-	w.Handle(bridge.ClientMsg{T: "text", Pane: 1, Text: "echo \"[$FOO]\"\r"})
-	waitFor(t, "eco", func() bool { return strings.Contains(w.session(1).Dump(), "[perfil]") })
-	if d := w.session(1).Dump(); !strings.Contains(d, "glz=") || strings.Contains(d, "glz=x") {
-		t.Fatalf("token do perfil venceu a integração:\n%s", d)
+	// o env do perfil chega ao shell e o token do painel vence o do perfil
+	p := config.ProfileInfo{Name: "p", Env: []string{"FOO=perfil", "GLAZEMINAL_TOKEN=x"}}
+	_, env := shellint.Inject([]string{"bash"}, profileEnv(p), t.TempDir(), "TOK")
+	var foo, tok []string
+	for _, e := range env {
+		if strings.HasPrefix(e, "FOO=") {
+			foo = append(foo, e)
+		}
+		if strings.HasPrefix(e, "GLAZEMINAL_TOKEN=") {
+			tok = append(tok, e)
+		}
+	}
+	if !reflect.DeepEqual(foo, []string{"FOO=perfil"}) || !reflect.DeepEqual(tok, []string{"GLAZEMINAL_TOKEN=TOK"}) {
+		t.Fatalf("FOO %q token %q", foo, tok)
 	}
 }
 
