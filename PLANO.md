@@ -165,7 +165,7 @@ Descartável. Responde: o WebView aguenta?
 - [x] Parser completo (§3.1), tela, scrollback, reflow e tela alternativa.
 - [x] Renderer: atlas de glifos, cores, estilos, cursor, seleção e caracteres largos/emoji.
 - [x] Teclado (incluindo o protocolo do kitty), mouse, clipboard, bracketed paste.
-- [x] Suite: golden + fuzz + `vttest` (menus 1, 2, 3, 6, 8, 11.6) + `esctest2` (526/640) — [docs/conformidade.md](docs/conformidade.md).
+- [x] Suite: golden + fuzz + `vttest` (menus 1, 2, 3, 6, 8, 11.6) + `esctest2` (526/640 na Fase 1; 613/640 na 2d) — [docs/conformidade.md](docs/conformidade.md).
 
 **Seguir se:** vim, neovim, tmux, htop, less, fzf, mc e lazygit funcionam sem artefatos.
 
