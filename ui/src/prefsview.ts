@@ -9,7 +9,7 @@ interface PrefField { key: string; inFile: boolean; file?: unknown; effective: u
 export interface ProfileState { name: string; fields: PrefField[]; error?: string }
 interface ThemeInfo { name: string; fg: number; bg: number; ansi: number[] }
 export interface PrefsMsg {
-  state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string; profile?: string; profiles?: ProfileState[] };
+  state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string; profile?: string; configured?: string; profiles?: ProfileState[] };
   fonts: { mono: string[] | null; all: string[] | null; ok: boolean };
   warning?: { key: string; text: string; profile?: string };
   selected?: string;
@@ -213,7 +213,7 @@ export class PrefsView {
           const n = inp.value.trim();
           if (!validProfileName(n)) { inp.classList.add('invalid'); return; }
           if (mode === 'new') this.send({ t: 'profile-op', op: 'new', text: n });
-          else if (cur && n !== cur.name) { this.send({ t: 'profile-op', op: 'rename', profile: cur.name, text: n }); this.profileSel = n; }
+          else if (cur && n !== cur.name) this.send({ t: 'profile-op', op: 'rename', profile: cur.name, text: n }); // a resposta (selected) abre o nome novo
           this.editing = null;
           this.render();
         } else if (e.key === 'Escape') {

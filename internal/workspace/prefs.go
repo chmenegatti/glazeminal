@@ -88,7 +88,9 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 		case "dup":
 			selected, err = config.DuplicateProfile(dir, m.Profile)
 		case "rename":
-			err = config.RenameProfile(dir, m.Profile, m.Text)
+			if err = config.RenameProfile(dir, m.Profile, m.Text); err == nil {
+				selected = m.Text
+			}
 		case "delete":
 			err = config.DeleteProfile(dir, m.Profile)
 		default:

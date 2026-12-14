@@ -19,3 +19,9 @@ export function moveSel(i: number, delta: number, n: number): number {
   if (n <= 0) return 0;
   return (((i + delta) % n) + n) % n;
 }
+
+/** perfil ativo para a lista: o nome no disco, senão o escrito no
+ * config.toml (sumido ou quebrado), para "Sem perfil" poder limpá-lo */
+export function activeOf(profile: string, configured: string): string {
+  return profile || configured || '';
+}

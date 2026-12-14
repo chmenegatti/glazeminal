@@ -183,6 +183,10 @@ func TestProfileOpMessages(t *testing.T) {
 	if r := lastOp(3); r.Warning == nil || r.Warning.Key != "profile" {
 		t.Fatalf("rename: %+v", r)
 	}
+	w.Handle(bridge.ClientMsg{T: "profile-op", Op: "rename", Profile: "a", Text: "b"})
+	if r := lastOp(4); r.Selected != "b" || r.Warning != nil {
+		t.Fatalf("rename ok: %+v", r)
+	}
 }
 
 func TestPrefsSetProfile(t *testing.T) {

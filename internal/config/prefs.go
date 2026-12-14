@@ -49,8 +49,10 @@ type PrefsState struct {
 	Error  string      `json:"error,omitempty"`
 	Path   string      `json:"path"`
 	// Profile é o perfil ativo (nome como no disco; "" = nenhum ou sumido)
-	Profile  string         `json:"profile"`
-	Profiles []ProfileState `json:"profiles"`
+	Profile string `json:"profile"`
+	// Configured é o profile escrito no config.toml, mesmo sumido ou quebrado
+	Configured string         `json:"configured"`
+	Profiles   []ProfileState `json:"profiles"`
 }
 
 // prefValues são os valores das chaves da tela numa Config.
@@ -97,6 +99,7 @@ func Prefs(dir string) PrefsState {
 		wmap["theme.name"] = fmt.Sprintf("tema %q não existe; usando glazeminal", c.Theme.Name)
 		eff["theme.name"] = "glazeminal"
 	}
+	st.Configured = c.Profile
 	base := prefValues(c)
 	base["cwd"], base["env"] = "", []string{}
 	// perfil ativo: os campos que ele define mostram o valor dele

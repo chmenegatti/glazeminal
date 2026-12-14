@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveSel, switchItems } from './profileswitch';
+import { activeOf, moveSel, switchItems } from './profileswitch';
 
 describe('switchItems', () => {
   it('lista sem perfil e perfis, com o ativo marcado', () => {
@@ -31,5 +31,14 @@ describe('moveSel', () => {
     expect(moveSel(2, 1, 3)).toBe(0);
     expect(moveSel(1, 1, 3)).toBe(2);
     expect(moveSel(0, 1, 0)).toBe(0);
+  });
+});
+
+describe('activeOf', () => {
+  it('perfil sumido continua "ativo", para Sem perfil limpar', () => {
+    expect(activeOf('', 'sumiu')).toBe('sumiu');
+    expect(switchItems(['a'], activeOf('', 'sumiu'), '')[0].active).toBe(false);
+    expect(activeOf('Noite', 'noite')).toBe('Noite');
+    expect(activeOf('', '')).toBe('');
   });
 });

@@ -158,3 +158,12 @@ func TestProfileKeysMatchUI(t *testing.T) {
 		t.Fatalf("PROFILE_KEYS %v ≠ ProfileKeys %v", ui, goKeys)
 	}
 }
+
+func TestPrefsStaleProfileConfigured(t *testing.T) {
+	dir := t.TempDir()
+	writeConf(t, dir, "config.toml", "profile = \"sumiu\"\n")
+	st := Prefs(dir)
+	if st.Profile != "" || st.Configured != "sumiu" {
+		t.Fatalf("profile %q configured %q", st.Profile, st.Configured)
+	}
+}

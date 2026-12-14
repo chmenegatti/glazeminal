@@ -546,3 +546,20 @@ func TestNewTabUsesProfileCwd(t *testing.T) {
 		t.Fatalf("split foi para %q", got)
 	}
 }
+
+func TestProfileEnvReplacesProcessVar(t *testing.T) {
+	t.Setenv("XDG_DATA_DIRS", "/sessao")
+	env := profileEnv(config.ProfileInfo{Env: []string{"XDG_DATA_DIRS=/opt/x"}})
+	n := 0
+	for _, e := range env {
+		if strings.HasPrefix(e, "XDG_DATA_DIRS=") {
+			n++
+			if e != "XDG_DATA_DIRS=/opt/x" {
+				t.Fatalf("ficou %q", e)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d cópias", n)
+	}
+}

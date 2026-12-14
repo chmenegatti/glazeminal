@@ -2,7 +2,7 @@
 // movem, Enter troca o perfil da janela (prefs-set profile) e fecha, Esc
 // fecha. O estado vem do mesmo controle {t:"prefs"} da tela de preferências.
 import { chordOf } from './keys';
-import { moveSel, switchItems, type SwitchItem } from './profileswitch';
+import { activeOf, moveSel, switchItems, type SwitchItem } from './profileswitch';
 import type { PrefsMsg } from './prefsview';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -76,7 +76,7 @@ export class ProfileSwitchView {
   update(m: PrefsMsg): void {
     if (!this.el) return;
     this.profiles = (m.state.profiles ?? []).map((p) => p.name);
-    this.active = m.state.profile ?? '';
+    this.active = activeOf(m.state.profile ?? '', m.state.configured ?? '');
     this.loaded = true;
     this.render();
   }

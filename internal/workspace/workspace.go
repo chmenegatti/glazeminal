@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -169,7 +170,17 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 
 // profileEnv é o ambiente do processo com o env do perfil por cima.
 func profileEnv(p config.ProfileInfo) []string {
-	return append(os.Environ(), p.Env...)
+	def := map[string]bool{}
+	for _, e := range p.Env {
+		def[e[:strings.IndexByte(e, '=')]] = true
+	}
+	var out []string
+	for _, e := range os.Environ() {
+		if i := strings.IndexByte(e, '='); i < 0 || !def[e[:i]] {
+			out = append(out, e)
+		}
+	}
+	return append(out, p.Env...)
 }
 
 // profileCwd é o cwd do perfil ativo se ele for um diretório ("" senão).
