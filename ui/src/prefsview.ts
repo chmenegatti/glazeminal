@@ -3,14 +3,16 @@
 // mudança vai ao Go (prefs-set), que grava o config.toml; o hot reload
 // aplica e a tela relê o estado (prefs-get).
 import { chordOf } from './keys';
-import { coerce, FIELDS, filterFields, SECTIONS, type FieldSpec, type SectionId } from './prefs';
+import { coerce, FIELDS, filterFields, formatEnv, parseEnv, PROFILE_FIELDS, SECTIONS, validProfileName, type FieldSpec, type SectionId } from './prefs';
 
-interface PrefField { key: string; inFile: boolean; file?: unknown; effective: unknown; default: unknown; warning?: string }
+interface PrefField { key: string; inFile: boolean; file?: unknown; effective: unknown; default: unknown; warning?: string; profile?: string }
+export interface ProfileState { name: string; fields: PrefField[]; error?: string }
 interface ThemeInfo { name: string; fg: number; bg: number; ansi: number[] }
 export interface PrefsMsg {
-  state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string };
+  state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string; profile?: string; configured?: string; profiles?: ProfileState[] };
   fonts: { mono: string[] | null; all: string[] | null; ok: boolean };
-  warning?: { key: string; text: string };
+  warning?: { key: string; text: string; profile?: string };
+  selected?: string;
 }
 
 const hex = (n: number) => `#${(n >>> 0).toString(16).padStart(6, '0').slice(-6)}`;
@@ -35,6 +37,10 @@ export class PrefsView {
   private warnings = new Map<string, string>(); // aviso do último prefs-set de cada chave
   private timers = new Map<string, number>();
   private shape = ''; // o que exige redesenhar a lista (seção, busca, erro, fontes)
+  private profileSel = ''; // perfil aberto na seção Perfis
+  private editing: 'new' | 'rename' | null = null; // campo de nome aberto
+  private confirmDel = false;
+  private opError = ''; // erro da última operação de perfil
 
   constructor(
     private send: (m: object) => void,
@@ -51,8 +57,9 @@ export class PrefsView {
   }
   private lastFocus?: HTMLElement;
 
-  open(): void {
-    if (this.el) { this.search?.focus(); return; }
+  open(section?: SectionId): void {
+    if (section) this.section = section;
+    if (this.el) { if (section) { if (this.search) this.search.value = ''; this.render(); } this.search?.focus(); return; }
     const el = h('div', 'prefs');
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'Preferências');
@@ -100,6 +107,9 @@ export class PrefsView {
     this.el = this.body = this.search = undefined;
     this.rows.clear();
     this.warnings.clear();
+    this.editing = null;
+    this.confirmDel = false;
+    this.opError = '';
     this.onClose();
   }
 
@@ -111,7 +121,12 @@ export class PrefsView {
   update(m: PrefsMsg): void {
     if (!this.el) return;
     this.msg = m;
-    if (m.warning) this.warnings.set(m.warning.key, m.warning.text);
+    if (m.warning) {
+      const w = m.warning;
+      if (w.key === 'profile' && !w.profile) this.opError = w.text;
+      else this.warnings.set(w.profile ? `${w.profile}\u0000${w.key}` : w.key, w.text);
+    }
+    if (m.selected) this.profileSel = m.selected;
     this.render();
   }
 
@@ -139,13 +154,117 @@ export class PrefsView {
     for (const b of this.el.querySelectorAll<HTMLElement>('.prefs-sec')) {
       b.classList.toggle('active', !q.trim() && b.dataset.sec === this.section);
     }
-    const shape = [this.section, q, m ? (m.state.error ?? '') : 'loading', m?.fonts.ok, this.allFonts].join('\u0000');
+    const prof = this.section === 'perfis' && !q.trim() && m ? this.profShape(m) : '';
+    const shape = [this.section, q, m ? (m.state.error ?? '') : 'loading', m?.fonts.ok, this.allFonts, prof].join('\u0000');
     if (shape !== this.shape) {
       this.shape = shape;
       this.build(q);
     }
     if (!m || m.state.error) return;
     for (const f of m.state.fields) this.rows.get(f.key)?.sync(f);
+    const ps = this.curProfile();
+    if (ps) for (const f of ps.fields) this.rows.get(`${ps.name}\u0000${f.key}`)?.sync(f);
+  }
+
+  /** perfil aberto na seção: o escolhido, senão o ativo, senão o primeiro */
+  private curProfile(): ProfileState | undefined {
+    const ps = this.msg?.state.profiles ?? [];
+    const cur = ps.find((p) => p.name === this.profileSel)
+      ?? ps.find((p) => p.name === this.msg?.state.profile) ?? ps[0];
+    this.profileSel = cur?.name ?? '';
+    return cur;
+  }
+
+  private profShape(m: PrefsMsg): string {
+    const cur = this.curProfile();
+    const names = (m.state.profiles ?? []).map((p) => p.name).join('/');
+    return [names, m.state.profile ?? '', cur?.name ?? '', cur?.error ?? '', this.editing ?? '', this.confirmDel, this.opError].join('|');
+  }
+
+  /** seção Perfis: lista, botões e o editor do perfil aberto */
+  private buildProfiles(body: HTMLElement): void {
+    const m = this.msg as PrefsMsg;
+    const ps = m.state.profiles ?? [];
+    const cur = this.curProfile();
+    const active = m.state.profile ?? '';
+    const pick = (name: string) => { this.profileSel = name; this.editing = null; this.confirmDel = false; this.opError = ''; this.render(); };
+
+    const list = h('div', 'prefs-prof-list');
+    for (const p of ps) {
+      const b = h('button', 'prefs-prof-item' + (p.name === cur?.name ? ' active' : ''));
+      b.append(h('span', 'prefs-prof-mark', p.name === active ? '●' : ''), document.createTextNode(p.name));
+      if (p.name === active) b.title = 'Perfil em uso';
+      b.addEventListener('click', () => pick(p.name));
+      list.append(b);
+    }
+    if (ps.length === 0) list.append(h('p', 'prefs-empty', 'Nenhum perfil ainda. Um perfil troca tema, fonte e shell de uma vez (Ctrl+Shift+,).'));
+
+    if (this.editing) {
+      const inp = h('input', 'prefs-input');
+      inp.type = 'text';
+      inp.spellcheck = false;
+      inp.placeholder = 'Nome do perfil';
+      const mode = this.editing;
+      inp.value = mode === 'rename' ? (cur?.name ?? '') : '';
+      inp.addEventListener('input', () => inp.classList.remove('invalid'));
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const n = inp.value.trim();
+          if (!validProfileName(n)) { inp.classList.add('invalid'); return; }
+          if (mode === 'new') this.send({ t: 'profile-op', op: 'new', text: n });
+          else if (cur && n !== cur.name) this.send({ t: 'profile-op', op: 'rename', profile: cur.name, text: n }); // a resposta (selected) abre o nome novo
+          this.editing = null;
+          this.render();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.editing = null;
+          this.render();
+        }
+      });
+      list.append(inp);
+      queueMicrotask(() => { inp.focus(); inp.select(); });
+    }
+
+    const bar = h('div', 'prefs-prof-bar');
+    const btn = (label: string, on: () => void, disabled = false) => {
+      const b = h('button', 'prefs-btn', label);
+      b.disabled = disabled;
+      b.addEventListener('click', on);
+      bar.append(b);
+    };
+    btn('Novo', () => { this.editing = 'new'; this.confirmDel = false; this.opError = ''; this.render(); });
+    btn('Duplicar', () => { this.opError = ''; this.send({ t: 'profile-op', op: 'dup', profile: cur?.name }); }, !cur);
+    btn('Renomear', () => { this.editing = 'rename'; this.confirmDel = false; this.opError = ''; this.render(); }, !cur);
+    btn('Apagar', () => { this.confirmDel = true; this.editing = null; this.render(); }, !cur);
+    btn(cur && cur.name === active ? 'Em uso' : 'Usar este', () => this.send({ t: 'prefs-set', name: 'profile', value: cur?.name }), !cur || cur.name === active);
+    if (this.confirmDel && cur) {
+      const ask = h('div', 'prefs-prof-ask');
+      ask.append(document.createTextNode(`Apagar o perfil ${cur.name}? `));
+      const yes = h('button', 'prefs-btn danger', 'Sim');
+      yes.addEventListener('click', () => { this.confirmDel = false; this.send({ t: 'profile-op', op: 'delete', profile: cur.name }); this.profileSel = ''; this.render(); });
+      const no = h('button', 'prefs-btn', 'Não');
+      no.addEventListener('click', () => { this.confirmDel = false; this.render(); });
+      ask.append(yes, no);
+      bar.append(ask);
+    }
+    body.append(list, bar);
+    if (this.opError) body.append(h('div', 'prefs-warn', this.opError));
+    if (!cur) return;
+    if (cur.error) {
+      const box = h('div', 'prefs-error');
+      box.append(h('p', '', 'Este perfil tem um erro e não pode ser editado aqui até ser corrigido:'));
+      box.append(h('pre', '', `${m.state.path.replace(/config\.toml$/, `profiles/${cur.name}.toml`)}\n${cur.error}`));
+      body.append(box);
+      return;
+    }
+    body.append(h('h3', 'prefs-prof-title', cur.name));
+    for (const spec of PROFILE_FIELDS) {
+      const row = this.row(spec, false, cur.name);
+      this.rows.set(`${cur.name}\u0000${spec.key}`, row);
+      body.append(row.el);
+    }
   }
 
   private build(q: string): void {
@@ -165,6 +284,7 @@ export class PrefsView {
       return;
     }
     const searching = q.trim() !== '';
+    if (!searching && this.section === 'perfis') { this.buildProfiles(body); return; }
     const list = searching ? filterFields(FIELDS, q) : FIELDS.filter((f) => f.section === this.section);
     if (list.length === 0) { body.append(h('p', 'prefs-empty', 'Nada encontrado.')); return; }
     for (const spec of list) {
@@ -174,9 +294,9 @@ export class PrefsView {
     }
   }
 
-  private set(key: string, value: unknown): void {
-    this.warnings.delete(key);
-    this.send({ t: 'prefs-set', name: key, value });
+  private set(key: string, value: unknown, profile?: string): void {
+    this.warnings.delete(profile ? `${profile}\u0000${key}` : key);
+    this.send(profile ? { t: 'prefs-set', name: key, value, profile } : { t: 'prefs-set', name: key, value });
   }
 
   private later(key: string, ms: number, fn: () => void): void {
@@ -191,37 +311,42 @@ export class PrefsView {
     fn?.();
   }
 
-  private row(spec: FieldSpec, showSection: boolean): Row {
+  private row(spec: FieldSpec, showSection: boolean, profile?: string): Row {
+    const rk = profile ? `${profile}\u0000${spec.key}` : spec.key; // timers, avisos, linhas
+    const set = (k: string, v: unknown) => this.set(k, v, profile);
     const el = h('div', 'prefs-field');
     const top = h('div', 'prefs-top');
     const label = h('label', 'prefs-label', spec.label);
     if (showSection) top.append(h('span', 'prefs-where', SECTIONS.find(([id]) => id === spec.section)?.[1] ?? ''));
     top.append(label);
     const mark = h('span', 'prefs-mark', '●');
-    mark.title = 'Alterado no config.toml';
-    const reset = h('button', 'prefs-reset', 'Padrão');
-    reset.title = 'Voltar ao padrão (remove a linha do config.toml)';
-    reset.addEventListener('click', () => this.set(spec.key, null));
+    mark.title = profile ? 'Definido neste perfil' : 'Alterado no config.toml';
+    const reset = h('button', 'prefs-reset', profile ? 'Herdar' : 'Padrão');
+    reset.title = profile ? 'Volta ao valor do config.toml (remove a linha do perfil)' : 'Voltar ao padrão (remove a linha do config.toml)';
+    reset.addEventListener('click', () => set(spec.key, null));
     top.append(mark, reset);
     const ctl = h('div', 'prefs-ctl');
     const desc = h('div', 'prefs-desc', spec.desc + (spec.newPanesOnly ? ' Vale para painéis novos.' : ''));
     const warn = h('div', 'prefs-warn');
-    el.append(top, ctl, desc, warn);
+    // campo da base que o perfil ativo define: mostra o efetivo e leva ao perfil
+    const via = h('div', 'prefs-via');
+    via.hidden = true;
+    el.append(top, ctl, desc, via, warn);
 
-    const shown = (f: PrefField) => (f.inFile ? f.file : f.effective);
+    const shown = (f: PrefField) => (f.inFile && !f.profile ? f.file : f.effective);
     let sync: (f: PrefField) => void = () => {};
     const c = spec.control;
     const typed = (input: HTMLInputElement, toValue: (s: string) => unknown) => {
       const go = () => {
         const v = toValue(input.value);
         input.classList.toggle('invalid', v === null);
-        if (v !== null) this.set(spec.key, v);
+        if (v !== null) set(spec.key, v);
       };
       input.addEventListener('input', () => {
-        this.pending.set(spec.key, go);
-        this.later(spec.key, 400, () => this.flush(spec.key));
+        this.pending.set(rk, go);
+        this.later(rk, 400, () => this.flush(rk));
       });
-      const now = () => { clearTimeout(this.timers.get(spec.key)); this.timers.delete(spec.key); this.flush(spec.key); };
+      const now = () => { clearTimeout(this.timers.get(rk)); this.timers.delete(rk); this.flush(rk); };
       input.addEventListener('blur', now);
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') now(); });
     };
@@ -232,10 +357,33 @@ export class PrefsView {
         input.type = 'text';
         input.spellcheck = false;
         if (c.kind === 'number') { input.inputMode = 'decimal'; input.classList.add('num'); }
-        label.htmlFor = input.id = `pref-${spec.key}`;
+        label.htmlFor = input.id = `pref-${rk}`;
         typed(input, (s) => coerce(spec, s));
         ctl.append(input);
         sync = (f) => { if (document.activeElement !== input) { input.value = String(shown(f) ?? ''); input.classList.remove('invalid'); } };
+        break;
+      }
+      case 'lines': {
+        const ta = h('textarea', 'prefs-input prefs-lines');
+        ta.spellcheck = false;
+        ta.rows = 4;
+        label.htmlFor = ta.id = `pref-${rk}`;
+        const go = () => {
+          const v = parseEnv(ta.value);
+          ta.classList.toggle('invalid', v === null);
+          if (v !== null) set(spec.key, v);
+        };
+        ta.addEventListener('input', () => {
+          this.pending.set(rk, go);
+          this.later(rk, 400, () => this.flush(rk));
+        });
+        ta.addEventListener('blur', () => { clearTimeout(this.timers.get(rk)); this.timers.delete(rk); this.flush(rk); });
+        ctl.append(ta);
+        sync = (f) => {
+          if (document.activeElement === ta) return;
+          ta.value = formatEnv(Array.isArray(shown(f)) ? (shown(f) as string[]) : []);
+          ta.classList.remove('invalid');
+        };
         break;
       }
       case 'slider': {
@@ -244,13 +392,13 @@ export class PrefsView {
         input.min = String(c.min); input.max = String(c.max); input.step = String(c.step);
         const out = h('span', 'prefs-out');
         let last = 0;
-        const send = () => this.set(spec.key, Number(input.value));
+        const send = () => set(spec.key, Number(input.value));
         input.addEventListener('input', () => {
           out.textContent = Number(input.value).toFixed(2).replace('.', ',');
           if (performance.now() - last > 150) { last = performance.now(); send(); }
         });
         input.addEventListener('change', send);
-        label.htmlFor = input.id = `pref-${spec.key}`;
+        label.htmlFor = input.id = `pref-${rk}`;
         ctl.append(input, out);
         sync = (f) => {
           if (document.activeElement === input) return;
@@ -263,8 +411,8 @@ export class PrefsView {
       case 'toggle': {
         const sw = h('input', 'prefs-toggle');
         sw.type = 'checkbox';
-        sw.addEventListener('change', () => this.set(spec.key, sw.checked));
-        label.htmlFor = sw.id = `pref-${spec.key}`;
+        sw.addEventListener('change', () => set(spec.key, sw.checked));
+        label.htmlFor = sw.id = `pref-${rk}`;
         ctl.append(sw);
         sync = (f) => { sw.checked = Boolean(f.effective); };
         break;
@@ -272,7 +420,7 @@ export class PrefsView {
       case 'choice': {
         const btns = c.options.map(([v, l]) => {
           const b = h('button', 'prefs-opt', l);
-          b.addEventListener('click', () => this.set(spec.key, v));
+          b.addEventListener('click', () => set(spec.key, v));
           ctl.append(b);
           return [v, b] as const;
         });
@@ -291,7 +439,7 @@ export class PrefsView {
           const dots = h('span', 'prefs-dots');
           for (const a of th.ansi) { const d = h('i'); d.style.background = hex(a); dots.append(d); }
           b.append(dots);
-          b.addEventListener('click', () => this.set(spec.key, th.name));
+          b.addEventListener('click', () => set(spec.key, th.name));
           grid.append(b);
           items.set(th.name, b);
         }
@@ -305,7 +453,7 @@ export class PrefsView {
           input.type = 'text';
           input.spellcheck = false;
           input.placeholder = 'Nome da família (vazio = padrão)';
-          label.htmlFor = input.id = `pref-${spec.key}`;
+          label.htmlFor = input.id = `pref-${rk}`;
           typed(input, (s) => s.trim()); // vazio = pilha padrão
           ctl.append(input);
           sync = (f) => { if (document.activeElement !== input) input.value = String(shown(f) ?? ''); };
@@ -324,14 +472,14 @@ export class PrefsView {
         ctl.append(filter, list, all);
         const names = (this.allFonts ? fonts.all : fonts.mono) ?? [];
         const items = new Map<string, HTMLButtonElement>();
-        const def = h('button', 'prefs-font', 'Padrão do Glazeminal');
-        def.addEventListener('click', () => this.set(spec.key, null));
+        const def = h('button', 'prefs-font', profile ? 'Herdar do config.toml' : 'Padrão do Glazeminal');
+        def.addEventListener('click', () => set(spec.key, null));
         list.append(def);
         items.set('', def);
         for (const n of names) {
           const b = h('button', 'prefs-font', n);
           b.style.fontFamily = `"${n.replace(/["\\]/g, '')}", monospace`;
-          b.addEventListener('click', () => this.set(spec.key, n));
+          b.addEventListener('click', () => set(spec.key, n));
           list.append(b);
           items.set(n, b);
         }
@@ -342,7 +490,7 @@ export class PrefsView {
         sync = (f) => {
           const cur = String(f.effective ?? '');
           for (const [n, b] of items) b.classList.toggle('active', n === cur);
-          if (cur && !items.has(cur)) def.textContent = `Padrão do Glazeminal (atual: ${cur})`;
+          if (cur && !items.has(cur) && !profile) def.textContent = `Padrão do Glazeminal (atual: ${cur})`;
         };
         break;
       }
@@ -354,9 +502,22 @@ export class PrefsView {
         const changed = f.inFile;
         mark.hidden = !changed;
         reset.hidden = !changed;
-        const w = this.warnings.get(spec.key) ?? f.warning ?? '';
+        const w = this.warnings.get(rk) ?? f.warning ?? '';
         warn.textContent = w;
         warn.hidden = w === '';
+        via.hidden = !f.profile;
+        if (f.profile) {
+          const name = f.profile;
+          via.replaceChildren(document.createTextNode(`Definido pelo perfil ${name}. `));
+          const go = h('button', 'prefs-link', 'Editar perfil');
+          go.addEventListener('click', () => {
+            this.section = 'perfis';
+            this.profileSel = name;
+            if (this.search) this.search.value = '';
+            this.render();
+          });
+          via.append(go);
+        }
       },
     };
   }

@@ -30,6 +30,7 @@ const ctx: InputCtx = {
   captureKey: (e) => panes.captureKey(e),
   toggleHelp: () => panes.toggleHelp(),
   openPrefs: () => panes.openPrefs(),
+  openProfiles: () => panes.openProfiles(),
   modalFocus: () => panes.modalFocus(),
   contextMenu: (v, x, y, at) => panes.contextMenu(v, x, y, at),
 };

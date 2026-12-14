@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coerce, FIELDS, filterFields, keepZoom, normalize, type FieldSpec } from './prefs';
+import { coerce, FIELDS, filterFields, formatEnv, keepZoom, normalize, parseEnv, PROFILE_FIELDS, SECTIONS, validProfileName, type FieldSpec } from './prefs';
 
 const KEYS = ['shell', 'scrollback', 'shell_integration', 'notify_after', 'restore_session', 'theme.name',
   'font.family', 'font.size', 'font.line_height', 'font.ligatures', 'font.padding', 'cursor.style', 'cursor.blink'];
@@ -51,5 +51,32 @@ describe('keepZoom', () => {
   it('só um font.size novo desfaz o zoom', () => {
     expect(keepZoom(14, 14, 18)).toBe(18);
     expect(keepZoom(14, 16, 18)).toBe(16);
+  });
+});
+
+describe('perfis', () => {
+  it('parseEnv aceita NOME=valor por linha', () => {
+    expect(parseEnv('A=1\n\n  B=x=y  \n')).toEqual(['A=1', 'B=x=y']);
+    expect(parseEnv('')).toEqual([]);
+    expect(parseEnv('A')).toBeNull();
+    expect(parseEnv('=1')).toBeNull();
+  });
+  it('formatEnv volta ao texto', () => {
+    expect(formatEnv(['A=1', 'B=2'])).toBe('A=1\nB=2');
+    expect(parseEnv(formatEnv(['A=1', 'B=2']))).toEqual(['A=1', 'B=2']);
+  });
+  it('validProfileName segue o Go', () => {
+    for (const ok of ['noite', 'Trabalho 2', 'ação_x-1', 'x (cópia)']) expect(validProfileName(ok)).toBe(true);
+    for (const bad of ['', ' a', '.oculto', 'a/b', '..', 'a\\b', 'a'.repeat(41)]) expect(validProfileName(bad)).toBe(false);
+  });
+  it('PROFILE_FIELDS na ordem de ProfileKeys', () => {
+    expect(PROFILE_FIELDS.map((f) => f.key)).toEqual([
+      'shell', 'cwd', 'env', 'scrollback', 'theme.name', 'font.family', 'font.size', 'font.line_height', 'font.ligatures',
+    ]);
+    expect(PROFILE_FIELDS.every((f) => f.section === 'perfis')).toBe(true);
+    expect(PROFILE_FIELDS.find((f) => f.key === 'env')?.control.kind).toBe('lines');
+  });
+  it('Perfis é a última seção', () => {
+    expect(SECTIONS[SECTIONS.length - 1]).toEqual(['perfis', 'Perfis']);
   });
 });

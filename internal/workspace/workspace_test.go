@@ -17,6 +17,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/input"
 	"github.com/chmenegatti/glazeminal/internal/layout"
+	"github.com/chmenegatti/glazeminal/internal/shellint"
 )
 
 type sink struct {
@@ -509,5 +510,58 @@ func TestShellDirReinstalled(t *testing.T) {
 	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
 	if _, err := os.Stat(w.session(2).Cmd()[2]); err != nil {
 		t.Fatalf("script não reinstalado: %v", err)
+	}
+}
+
+func TestStartPaneProfileEnvKeepsIntegration(t *testing.T) {
+	// o env do perfil chega ao shell e o token do painel vence o do perfil
+	p := config.ProfileInfo{Name: "p", Env: []string{"FOO=perfil", "GLAZEMINAL_TOKEN=x"}}
+	_, env := shellint.Inject([]string{"bash"}, profileEnv(p), t.TempDir(), "TOK")
+	var foo, tok []string
+	for _, e := range env {
+		if strings.HasPrefix(e, "FOO=") {
+			foo = append(foo, e)
+		}
+		if strings.HasPrefix(e, "GLAZEMINAL_TOKEN=") {
+			tok = append(tok, e)
+		}
+	}
+	if !reflect.DeepEqual(foo, []string{"FOO=perfil"}) || !reflect.DeepEqual(tok, []string{"GLAZEMINAL_TOKEN=TOK"}) {
+		t.Fatalf("FOO %q token %q", foo, tok)
+	}
+}
+
+func TestNewTabUsesProfileCwd(t *testing.T) {
+	dir := t.TempDir()
+	w, _, _ := newWS(t, "sh")
+	l := config.Fallback()
+	l.Profile = config.ProfileInfo{Name: "p", Cwd: dir}
+	w.Apply(l)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "new-tab", 1, nil)
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	waitFor(t, "cwd da aba", func() bool { return w.session(2).Cwd() == dir })
+	act(w, "split", 1, func(m *bridge.ClientMsg) { m.Dir = uint8(layout.Horizontal) })
+	waitFor(t, "painel 3", func() bool { return w.session(3) != nil })
+	if got := w.session(3).Cwd(); got != "/" {
+		t.Fatalf("split foi para %q", got)
+	}
+}
+
+func TestProfileEnvReplacesProcessVar(t *testing.T) {
+	t.Setenv("XDG_DATA_DIRS", "/sessao")
+	env := profileEnv(config.ProfileInfo{Env: []string{"XDG_DATA_DIRS=/opt/x"}})
+	n := 0
+	for _, e := range env {
+		if strings.HasPrefix(e, "XDG_DATA_DIRS=") {
+			n++
+			if e != "XDG_DATA_DIRS=/opt/x" {
+				t.Fatalf("ficou %q", e)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d cópias", n)
 	}
 }

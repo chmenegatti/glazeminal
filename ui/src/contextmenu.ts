@@ -23,6 +23,7 @@ const SPECS: Spec[] = [
   'sep',
   ['search', 'Buscar…'],
   ['hints', 'Hints'],
+  ['profile_switch', 'Perfil…'],
   ['preferences', 'Preferências…'],
   ['open_config', 'Abrir configuração…'],
   ['help', 'Ajuda'],

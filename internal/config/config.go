@@ -29,6 +29,8 @@ type Config struct {
 	Theme          ThemeRef
 	Cursor         Cursor
 	Keys           map[string]Keys // ação → teclas normalizadas
+	// Profile é o perfil ativo (profiles/<nome>.toml); vazio = nenhum
+	Profile string
 }
 
 type Font struct {
@@ -79,7 +81,7 @@ func (k *Keys) UnmarshalTOML(v any) error {
 // decide quem fica com a tecla num conflito).
 var Actions = []string{
 	"close", "copy", "focus_down", "focus_left", "focus_right", "focus_up",
-	"font_down", "font_reset", "font_up", "help", "hints", "new_tab", "paste", "preferences", "prompt_next",
+	"font_down", "font_reset", "font_up", "help", "hints", "new_tab", "paste", "preferences", "profile_switch", "prompt_next",
 	"prompt_prev", "search", "split_down", "split_right", "sync", "tab_next",
 	"tab_prev", "zoom",
 }
@@ -91,29 +93,30 @@ func Default() Config {
 		Theme:  ThemeRef{Name: "glazeminal"},
 		Cursor: Cursor{Style: "block", Blink: true},
 		Keys: map[string]Keys{
-			"close":       {"ctrl+shift+w"},
-			"copy":        {"ctrl+shift+c"},
-			"focus_down":  {"alt+down"},
-			"focus_left":  {"alt+left"},
-			"focus_right": {"alt+right"},
-			"focus_up":    {"alt+up"},
-			"font_down":   {"ctrl+minus"},
-			"font_reset":  {"ctrl+0"},
-			"font_up":     {"ctrl+equal", "ctrl+shift+equal", "ctrl+plus"},
-			"help":        {"f1"},
-			"hints":       {"ctrl+shift+h"},
-			"new_tab":     {"ctrl+shift+t"},
-			"paste":       {"ctrl+shift+v"},
-			"preferences": {"ctrl+comma"},
-			"prompt_next": {"ctrl+shift+down"},
-			"prompt_prev": {"ctrl+shift+up"},
-			"search":      {"ctrl+shift+f"},
-			"split_down":  {"ctrl+alt+d", "ctrl+shift+o"},
-			"split_right": {"ctrl+alt+r", "ctrl+shift+e"},
-			"sync":        {"ctrl+alt+s"},
-			"tab_next":    {"ctrl+pagedown"},
-			"tab_prev":    {"ctrl+pageup"},
-			"zoom":        {"ctrl+shift+x"},
+			"close":          {"ctrl+shift+w"},
+			"copy":           {"ctrl+shift+c"},
+			"focus_down":     {"alt+down"},
+			"focus_left":     {"alt+left"},
+			"focus_right":    {"alt+right"},
+			"focus_up":       {"alt+up"},
+			"font_down":      {"ctrl+minus"},
+			"font_reset":     {"ctrl+0"},
+			"font_up":        {"ctrl+equal", "ctrl+shift+equal", "ctrl+plus"},
+			"help":           {"f1"},
+			"hints":          {"ctrl+shift+h"},
+			"new_tab":        {"ctrl+shift+t"},
+			"paste":          {"ctrl+shift+v"},
+			"preferences":    {"ctrl+comma"},
+			"profile_switch": {"ctrl+shift+comma"},
+			"prompt_next":    {"ctrl+shift+down"},
+			"prompt_prev":    {"ctrl+shift+up"},
+			"search":         {"ctrl+shift+f"},
+			"split_down":     {"ctrl+alt+d", "ctrl+shift+o"},
+			"split_right":    {"ctrl+alt+r", "ctrl+shift+e"},
+			"sync":           {"ctrl+alt+s"},
+			"tab_next":       {"ctrl+pagedown"},
+			"tab_prev":       {"ctrl+pageup"},
+			"zoom":           {"ctrl+shift+x"},
 		},
 	}
 }
@@ -134,6 +137,7 @@ func Dir() string {
 // file espelha o TOML com ponteiros: nil = não está no arquivo.
 type file struct {
 	Shell      *string `toml:"shell"`
+	Profile    *string `toml:"profile"`
 	Scrollback *int    `toml:"scrollback"`
 	ShellInt   *bool   `toml:"shell_integration"`
 	NotifyAft  *int    `toml:"notify_after"`
@@ -184,70 +188,9 @@ func ParseDetailed(data []byte) (Config, []Warning, error) {
 		wk(k.String(), "config.toml: chave desconhecida %q", k.String())
 	}
 
-	if f.Shell != nil {
-		c.ShellLine = strings.TrimSpace(*f.Shell)
-		c.Shell = strings.Fields(c.ShellLine)
-	}
-	if v := f.Scrollback; v != nil {
-		if *v < 100 || *v > 1_000_000 {
-			wk("scrollback", "config.toml: scrollback = %d fora de 100–1000000; usando %d", *v, c.Scrollback)
-		} else {
-			c.Scrollback = *v
-		}
-	}
-	if v := f.NotifyAft; v != nil {
-		if *v < 0 || *v > 86400 {
-			wk("notify_after", "config.toml: notify_after = %d fora de 0–86400; usando %d", *v, c.NotifyAfter)
-		} else {
-			c.NotifyAfter = *v
-		}
-	}
-	if v := f.ShellInt; v != nil {
-		c.ShellIntegration = *v
-	}
-	if v := f.Restore; v != nil {
-		c.RestoreSession = *v
-	}
-	if v := f.Font.Family; v != nil {
-		c.Font.Family = strings.TrimSpace(*v)
-	}
-	if v := f.Font.Size; v != nil {
-		if *v < 6 || *v > 72 {
-			wk("font.size", "config.toml: font.size = %v fora de 6–72; usando %v", *v, c.Font.Size)
-		} else {
-			c.Font.Size = *v
-		}
-	}
-	if v := f.Font.LineHeight; v != nil {
-		if *v < 0.8 || *v > 3 {
-			wk("font.line_height", "config.toml: font.line_height = %v fora de 0,8–3; usando %v", *v, c.Font.LineHeight)
-		} else {
-			c.Font.LineHeight = *v
-		}
-	}
-	if v := f.Font.Ligatures; v != nil {
-		c.Font.Ligatures = *v
-	}
-	if v := f.Font.Padding; v != nil {
-		if *v < 0 || *v > 100 {
-			wk("font.padding", "config.toml: font.padding = %d fora de 0–100; usando %d", *v, c.Font.Padding)
-		} else {
-			c.Font.Padding = *v
-		}
-	}
-	if v := f.Theme.Name; v != nil && strings.TrimSpace(*v) != "" {
-		c.Theme.Name = strings.ToLower(strings.TrimSpace(*v))
-	}
-	if v := f.Cursor.Style; v != nil {
-		switch s := strings.ToLower(*v); s {
-		case "block", "underline", "bar":
-			c.Cursor.Style = s
-		default:
-			wk("cursor.style", "config.toml: cursor.style = %q inválido (block, underline ou bar); usando %q", *v, c.Cursor.Style)
-		}
-	}
-	if v := f.Cursor.Blink; v != nil {
-		c.Cursor.Blink = *v
+	f.apply(&c, func(key, format string, a ...any) { wk(key, "config.toml: "+format, a...) })
+	if v := f.Profile; v != nil {
+		c.Profile = strings.TrimSpace(*v)
 	}
 
 	explicit := map[string]bool{}
@@ -299,6 +242,76 @@ func ParseDetailed(data []byte) (Config, []Warning, error) {
 		c.Keys[a] = kept
 	}
 	return c, warn, nil
+}
+
+// apply valida e aplica sobre c os campos presentes em f (sem [keys] nem
+// profile); wk recebe a chave e o aviso sem prefixo de arquivo.
+func (f file) apply(c *Config, wk func(key, format string, a ...any)) {
+	if f.Shell != nil {
+		c.ShellLine = strings.TrimSpace(*f.Shell)
+		c.Shell = strings.Fields(c.ShellLine)
+	}
+	if v := f.Scrollback; v != nil {
+		if *v < 100 || *v > 1_000_000 {
+			wk("scrollback", "scrollback = %d fora de 100–1000000; usando %d", *v, c.Scrollback)
+		} else {
+			c.Scrollback = *v
+		}
+	}
+	if v := f.NotifyAft; v != nil {
+		if *v < 0 || *v > 86400 {
+			wk("notify_after", "notify_after = %d fora de 0–86400; usando %d", *v, c.NotifyAfter)
+		} else {
+			c.NotifyAfter = *v
+		}
+	}
+	if v := f.ShellInt; v != nil {
+		c.ShellIntegration = *v
+	}
+	if v := f.Restore; v != nil {
+		c.RestoreSession = *v
+	}
+	if v := f.Font.Family; v != nil {
+		c.Font.Family = strings.TrimSpace(*v)
+	}
+	if v := f.Font.Size; v != nil {
+		if *v < 6 || *v > 72 {
+			wk("font.size", "font.size = %v fora de 6–72; usando %v", *v, c.Font.Size)
+		} else {
+			c.Font.Size = *v
+		}
+	}
+	if v := f.Font.LineHeight; v != nil {
+		if *v < 0.8 || *v > 3 {
+			wk("font.line_height", "font.line_height = %v fora de 0,8–3; usando %v", *v, c.Font.LineHeight)
+		} else {
+			c.Font.LineHeight = *v
+		}
+	}
+	if v := f.Font.Ligatures; v != nil {
+		c.Font.Ligatures = *v
+	}
+	if v := f.Font.Padding; v != nil {
+		if *v < 0 || *v > 100 {
+			wk("font.padding", "font.padding = %d fora de 0–100; usando %d", *v, c.Font.Padding)
+		} else {
+			c.Font.Padding = *v
+		}
+	}
+	if v := f.Theme.Name; v != nil && strings.TrimSpace(*v) != "" {
+		c.Theme.Name = strings.ToLower(strings.TrimSpace(*v))
+	}
+	if v := f.Cursor.Style; v != nil {
+		switch s := strings.ToLower(*v); s {
+		case "block", "underline", "bar":
+			c.Cursor.Style = s
+		default:
+			wk("cursor.style", "cursor.style = %q inválido (block, underline ou bar); usando %q", *v, c.Cursor.Style)
+		}
+	}
+	if v := f.Cursor.Blink; v != nil {
+		c.Cursor.Blink = *v
+	}
 }
 
 var modOrder = []string{"ctrl", "alt", "shift", "meta"}

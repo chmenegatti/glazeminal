@@ -174,3 +174,13 @@ func TestWatchIgnoresOtherFiles(t *testing.T) {
 		t.Fatalf("%d reloads por arquivos que não são config", n)
 	}
 }
+
+func TestWatchProfileChange(t *testing.T) {
+	dir := t.TempDir()
+	writeConf(t, dir, "config.toml", "profile = \"x\"\n")
+	ev := startWatch(t, dir)
+	writeConf(t, dir, "profiles/x.toml", "[font]\nsize = 21.0\n")
+	ev.wait(t, "perfil novo aplicado", func(l Loaded, err error) bool {
+		return err == nil && l.Config.Font.Size == 21 && l.Profile.Name == "x"
+	})
+}

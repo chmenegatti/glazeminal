@@ -74,6 +74,7 @@ const SECTIONS: [string, Spec[]][] = [
   ['Ajuda', [
     ['Mostrar ou fechar esta ajuda', 'help'],
     ['Preferências', 'preferences'],
+    ['Trocar perfil', 'profile_switch'],
   ]],
 ];
 

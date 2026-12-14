@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sync"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
@@ -23,11 +24,14 @@ type prefsMsg struct {
 	State   config.PrefsState `json:"state"`
 	Fonts   fontList          `json:"fonts"`
 	Warning *prefsWarning     `json:"warning,omitempty"`
+	// Selected é o perfil que um profile-op new/dup acabou de criar
+	Selected string `json:"selected,omitempty"`
 }
 
 type prefsWarning struct {
-	Key  string `json:"key"`
-	Text string `json:"text"`
+	Key     string `json:"key"`
+	Text    string `json:"text"`
+	Profile string `json:"profile,omitempty"` // aviso de um campo de perfil
 }
 
 var (
@@ -63,7 +67,7 @@ func (w *Workspace) prefsQueue(m bridge.ClientMsg) {
 	}
 }
 
-// prefs atende prefs-get e prefs-set: grava (se for o caso) e responde
+// prefs atende prefs-get, prefs-set e profile-op: grava (se for o caso) e responde
 // com o estado relido do disco. O watcher aplica a config gravada.
 func (w *Workspace) prefs(m bridge.ClientMsg) {
 	dir := w.o.ConfigDir
@@ -73,22 +77,49 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 		return
 	}
 	var warn *prefsWarning
+	var selected string
+	if m.T == "profile-op" {
+		var err error
+		switch m.Op {
+		case "new":
+			if err = config.NewProfile(dir, m.Text); err == nil {
+				selected = m.Text
+			}
+		case "dup":
+			selected, err = config.DuplicateProfile(dir, m.Profile)
+		case "rename":
+			if err = config.RenameProfile(dir, m.Profile, m.Text); err == nil {
+				selected = m.Text
+			}
+		case "delete":
+			err = config.DeleteProfile(dir, m.Profile)
+		default:
+			err = fmt.Errorf("operação %q desconhecida", m.Op)
+		}
+		if err != nil {
+			warn, selected = &prefsWarning{"profile", err.Error(), ""}, ""
+		}
+	}
 	if m.T == "prefs-set" {
 		var v any
 		if len(m.Value) > 0 {
 			if err := json.Unmarshal(m.Value, &v); err != nil {
-				warn = &prefsWarning{m.Name, err.Error()}
+				warn = &prefsWarning{m.Name, err.Error(), m.Profile}
 			}
 		}
 		if warn == nil {
-			text, err := config.Set(dir, m.Name, v)
+			set := config.Set
+			if m.Profile != "" {
+				set = func(dir, key string, v any) (string, error) { return config.SetProfile(dir, m.Profile, key, v) }
+			}
+			text, err := set(dir, m.Name, v)
 			if err != nil {
 				text = err.Error()
 			}
 			if text != "" {
-				warn = &prefsWarning{m.Name, text}
+				warn = &prefsWarning{m.Name, text, m.Profile}
 			}
 		}
 	}
-	w.send(bridge.EncodeControl(prefsMsg{T: "prefs", State: config.Prefs(dir), Fonts: systemFonts(), Warning: warn}))
+	w.send(bridge.EncodeControl(prefsMsg{T: "prefs", State: config.Prefs(dir), Fonts: systemFonts(), Warning: warn, Selected: selected}))
 }

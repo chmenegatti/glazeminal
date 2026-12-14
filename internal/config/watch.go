@@ -17,9 +17,10 @@ type Loaded struct {
 	Config   Config
 	Theme    Theme
 	Warnings []string
+	Profile  ProfileInfo // perfil ativo aplicado; Name vazio = nenhum
 }
 
-// Load lê dir/config.toml e dir/themes. Arquivo ausente = padrões. O erro é
+// Load lê dir/config.toml (com o perfil ativo por cima) e dir/themes. Arquivo ausente = padrões. O erro é
 // só de sintaxe do config.toml: quem chama mantém a config anterior.
 func Load(dir string) (Loaded, error) {
 	data, err := os.ReadFile(filepath.Join(dir, "config.toml"))
@@ -30,14 +31,22 @@ func Load(dir string) (Loaded, error) {
 	if err != nil {
 		return Loaded{}, err
 	}
+	base := c.Theme.Name
+	prof, pw := applyProfile(dir, &c)
+	warn = append(warn, pw...)
 	themes, tw := Themes(filepath.Join(dir, "themes"))
 	warn = append(warn, tw...)
+	if _, ok := themes[c.Theme.Name]; !ok && c.Theme.Name != base {
+		// tema do perfil que não existe: vale o do config.toml
+		warn = append(warn, fmt.Sprintf("perfil %q: tema %q não existe; usando %q", prof.Name, c.Theme.Name, base))
+		c.Theme.Name = base
+	}
 	th, ok := themes[c.Theme.Name]
 	if !ok {
 		warn = append(warn, fmt.Sprintf("config.toml: tema %q não existe; usando glazeminal", c.Theme.Name))
 		th = themes["glazeminal"]
 	}
-	return Loaded{Config: c, Theme: th, Warnings: warn}, nil
+	return Loaded{Config: c, Theme: th, Warnings: warn, Profile: prof}, nil
 }
 
 // Fallback são os padrões sem arquivo (config com erro já na partida).
@@ -46,33 +55,37 @@ func Fallback() Loaded {
 	return Loaded{Config: Default(), Theme: th["glazeminal"]}
 }
 
-// Watch vigia dir e dir/themes (criando-os se preciso) e chama onChange
+// Watch vigia dir, dir/themes e dir/profiles (criando-os se preciso) e chama onChange
 // com a config relida a cada mudança, agrupando rajadas em 100 ms. Vigiar
 // o diretório, e não o arquivo, pega editores que salvam por rename. Só
-// config.toml e themes/*.toml contam (o .swp do vim não recarrega nada), e
+// config.toml, themes/*.toml e profiles/*.toml contam (o .swp do vim não recarrega nada), e
 // se eles forem symlinks (dotfiles) o diretório do alvo também é vigiado.
 // ready (opcional) fecha quando a vigilância começou.
 func Watch(ctx context.Context, dir string, onChange func(Loaded, error), ready chan<- struct{}) error {
-	themes := filepath.Join(dir, "themes")
-	if err := os.MkdirAll(themes, 0o755); err != nil {
-		return err
+	themes, profiles := filepath.Join(dir, "themes"), ProfilesDir(dir)
+	for _, d := range []string{themes, profiles} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return err
+		}
 	}
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
 		return err
 	}
 	defer w.Close()
-	for _, d := range []string{dir, themes} {
+	for _, d := range []string{dir, themes, profiles} {
 		if err := w.Add(d); err != nil {
 			return err
 		}
 	}
-	watched := map[string]bool{dir: true, themes: true}
+	watched := map[string]bool{dir: true, themes: true, profiles: true}
 	targets := map[string]bool{} // alvos de symlinks que contam
 	follow := func() {
 		links := []string{filepath.Join(dir, "config.toml")}
 		ts, _ := filepath.Glob(filepath.Join(themes, "*.toml"))
 		links = append(links, ts...)
+		ps, _ := filepath.Glob(filepath.Join(profiles, "*.toml"))
+		links = append(links, ps...)
 		for _, l := range links {
 			real, err := filepath.EvalSymlinks(l)
 			if err != nil || real == l {
@@ -88,7 +101,7 @@ func Watch(ctx context.Context, dir string, onChange func(Loaded, error), ready 
 		switch filepath.Dir(name) {
 		case dir:
 			return filepath.Base(name) == "config.toml"
-		case themes:
+		case themes, profiles:
 			return filepath.Ext(name) == ".toml"
 		}
 		return targets[name]

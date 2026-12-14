@@ -267,3 +267,9 @@ func TestPreferencesAction(t *testing.T) {
 		t.Fatalf("NormalizeKey = %q %v", n, err)
 	}
 }
+
+func TestDefaultKeysProfileSwitch(t *testing.T) {
+	if got := Default().Keys["profile_switch"]; len(got) != 1 || got[0] != "ctrl+shift+comma" {
+		t.Fatalf("profile_switch = %q", got)
+	}
+}

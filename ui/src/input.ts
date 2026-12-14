@@ -14,7 +14,7 @@ export function modsOf(e: ModKeys, caps = false, num = false): number {
 }
 
 export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset' |
-  'search' | 'promptPrev' | 'promptNext' | 'hints' | 'help' | 'preferences';
+  'search' | 'promptPrev' | 'promptNext' | 'hints' | 'help' | 'preferences' | 'profileSwitch';
 
 let keymap = new Keymap(DEFAULT_KEYS);
 
@@ -147,6 +147,7 @@ export interface InputCtx {
   toggleHelp?(): void;
   /** Ctrl+, : tela de preferências */
   openPrefs?(): void;
+  openProfiles?(): void;
   /** elemento que deve receber o foco quando a janela volta (camada modal aberta) */
   modalFocus?(): HTMLElement | null;
   /** tecla tomada por um modo (hints); true = consumida */
@@ -230,6 +231,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'hints': toPane({ t: 'hints' }); break;
       case 'help': ctx.toggleHelp?.(); break;
       case 'preferences': ctx.openPrefs?.(); break;
+      case 'profileSwitch': ctx.openProfiles?.(); break;
     }
   };
 

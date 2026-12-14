@@ -339,6 +339,12 @@ func tomlValue(v any) string {
 		}
 		b.WriteByte('"')
 		return b.String()
+	case []string:
+		items := make([]string, len(x))
+		for i, e := range x {
+			items[i] = tomlValue(e)
+		}
+		return "[" + strings.Join(items, ", ") + "]"
 	case bool:
 		return strconv.FormatBool(x)
 	case int:

@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -141,7 +142,7 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 			if c.Config.ShellIntegration {
 				if d, err := w.shellDir(); err == nil {
 					so.Token = rand.Text()
-					so.Cmd, so.Env = shellint.Inject(so.Cmd, os.Environ(), d, so.Token)
+					so.Cmd, so.Env = shellint.Inject(so.Cmd, profileEnv(c.Profile), d, so.Token)
 					if !slices.Contains(so.Env, "GLAZEMINAL_TOKEN="+so.Token) {
 						so.Token = "" // shell sem integração
 					}
@@ -149,6 +150,9 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 					log.Printf("glazeminal: shell integration: %v", err)
 				}
 			}
+		}
+		if so.Env == nil && len(c.Profile.Env) > 0 {
+			so.Env = profileEnv(c.Profile)
 		}
 		so.Scrollback = c.Config.Scrollback
 		p := c.Theme.Palette()
@@ -162,6 +166,33 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 	w.sizes[id] = [2]int{cols, rows}
 	w.cwds[id] = dir
 	return id, nil
+}
+
+// profileEnv é o ambiente do processo com o env do perfil por cima.
+func profileEnv(p config.ProfileInfo) []string {
+	def := map[string]bool{}
+	for _, e := range p.Env {
+		def[e[:strings.IndexByte(e, '=')]] = true
+	}
+	var out []string
+	for _, e := range os.Environ() {
+		if i := strings.IndexByte(e, '='); i < 0 || !def[e[:i]] {
+			out = append(out, e)
+		}
+	}
+	return append(out, p.Env...)
+}
+
+// profileCwd é o cwd do perfil ativo se ele for um diretório ("" senão).
+// Chamar com w.mu.
+func (w *Workspace) profileCwd() string {
+	if w.cfg == nil || w.cfg.Profile.Cwd == "" {
+		return ""
+	}
+	if fi, err := os.Stat(w.cfg.Profile.Cwd); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return w.cfg.Profile.Cwd
 }
 
 func (w *Workspace) setTitle(id layout.PaneID, t string) {
@@ -260,7 +291,7 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.action(m)
 	case "key", "text", "paste":
 		w.input(m)
-	case "prefs-get", "prefs-set":
+	case "prefs-get", "prefs-set", "profile-op":
 		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
 	case "focus": // foco da janela: vai para o painel em foco
 		w.mu.Lock()
@@ -285,7 +316,11 @@ func (w *Workspace) resize(m bridge.ClientMsg) {
 			w.publish()
 			return
 		}
-		id, err := w.startPane(w.o.Dir, m.Cols, m.Rows)
+		dir := w.o.Dir
+		if pc := w.profileCwd(); dir == "" && pc != "" {
+			dir = pc
+		}
+		id, err := w.startPane(dir, m.Cols, m.Rows)
 		if err == nil {
 			w.lay.NewTab(id)
 		}
@@ -359,6 +394,9 @@ func (w *Workspace) action(m bridge.ClientMsg) {
 			w.mu.Unlock()
 			dir = s.Cwd() // fora da trava: lê o PTY
 			w.mu.Lock()
+		}
+		if pc := w.profileCwd(); m.Action == "new-tab" && pc != "" {
+			dir = pc // aba nova abre no cwd do perfil; split herda
 		}
 		id, err := w.startPane(dir, size[0], size[1])
 		if err != nil {

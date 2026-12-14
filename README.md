@@ -4,7 +4,7 @@
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fases 2a (abas e splits), 2b (configuração) e 2c (shell integration, busca, hints, links) e 2d (restauração de sessão, conformidade) prontas; Fase 3a (tela de preferências) pronta. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
+**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fases 2a (abas e splits), 2b (configuração) e 2c (shell integration, busca, hints, links) e 2d (restauração de sessão, conformidade) prontas; Fases 3a (tela de preferências) e 3b (perfis) prontas. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
 
 **Atalhos padrão** (todos configuráveis; ver [docs/config.md](docs/config.md))
 
@@ -12,6 +12,7 @@
 |---|---|
 | F1 | Ajuda: todos os atalhos (com os da sua config) e onde configurar |
 | Ctrl+, | Preferências: tema, fonte, cursor, shell e mais, com preview ao vivo |
+| Ctrl+Shift+, | Trocar de perfil (tema, fonte e shell de uma vez) |
 | Ctrl+Shift+T | Nova aba |
 | Ctrl+Shift+W | Fechar painel |
 | Ctrl+Alt+R ou Ctrl+Shift+E | Dividir lado a lado |
