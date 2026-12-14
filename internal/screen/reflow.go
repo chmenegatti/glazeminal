@@ -76,11 +76,16 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	phys = phys[:last+1]
 
 	// 2. linhas lógicas; guarda em qual e em que offset está o cursor
-	type logical struct{ cells []Cell }
+	type logical struct {
+		cells  []Cell
+		prompt bool
+	}
 	var logs []logical
 	curLog, curOff := 0, 0
 	var acc []Cell
+	prompt := false
 	for i, l := range phys {
+		prompt = prompt || l.Prompt
 		if i == curRow {
 			curLog, curOff = len(logs), len(acc)+cur.x
 			if cur.wrapNext {
@@ -93,8 +98,8 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 			for n > 0 && isBlankCell(&acc[n-1]) {
 				n--
 			}
-			logs = append(logs, logical{cells: acc[:n]})
-			acc = nil
+			logs = append(logs, logical{cells: acc[:n], prompt: prompt})
+			acc, prompt = nil, false
 		}
 	}
 	if len(logs) > curLog {
@@ -114,6 +119,7 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	newCurRow, newCurX, found := 0, 0, false
 	for li, lg := range logs {
 		l := newLine(cols, 0)
+		l.Prompt = lg.prompt
 		x := 0
 		for ci := 0; ci < len(lg.cells); ci++ {
 			c := lg.cells[ci]

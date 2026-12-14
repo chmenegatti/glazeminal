@@ -77,7 +77,7 @@ func (s *Screen) toScrollback(l *Line) *Line {
 		return newLine(s.cols, s.cur.pen.BG)
 	}
 	old.clear(0, s.cols, s.cur.pen.BG)
-	old.Wrapped = false
+	old.Wrapped, old.Prompt = false, false
 	return old
 }
 
@@ -99,4 +99,35 @@ func (s *Screen) visibleLine(y int) *Line {
 		return s.sb.at(idx)
 	}
 	return s.lines[idx-s.sb.n]
+}
+
+// JumpPrompt rola a visão até o prompt anterior (dir < 0) ou o próximo
+// (dir > 0), com a linha do prompt no topo. Devolve false se não há
+// prompt nessa direção (ou a visão não mudaria).
+func (s *Screen) JumpPrompt(dir int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.modes.AltScreen {
+		return false
+	}
+	top := s.absOfVisible(0)
+	first := s.pushed - int64(s.sb.n)
+	step := int64(1)
+	if dir < 0 {
+		step = -1
+	}
+	for abs := top + step; abs >= first && abs < s.pushed+int64(s.rows); abs += step {
+		l := s.lineAt(abs)
+		if l == nil || !l.Prompt {
+			continue
+		}
+		v := min(max(int(s.pushed-abs), 0), s.sb.n)
+		if v == s.viewport {
+			return false
+		}
+		s.viewport = v
+		s.markAll()
+		return true
+	}
+	return false
 }

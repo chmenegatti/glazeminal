@@ -59,6 +59,7 @@ type Cell struct {
 type Line struct {
 	Cells   []Cell
 	Wrapped bool // a linha continua na seguinte (auto-wrap)
+	Prompt  bool // aqui começou um prompt (OSC 133;A)
 }
 
 func newLine(cols int, bg Color) *Line {

@@ -19,6 +19,14 @@ type EvClipboard struct {
 }
 type EvColorsChanged struct{}
 
+// EvCommandStart (OSC 133;C) e EvCommandEnd (OSC 133;D[;código]) marcam o
+// início da saída de um comando e o seu fim, vindos da shell integration.
+type EvCommandStart struct{}
+type EvCommandEnd struct{ Exit int }
+
+func (EvCommandStart) isEvent() {}
+func (EvCommandEnd) isEvent()   {}
+
 func (EvTitle) isEvent()         {}
 func (EvCwd) isEvent()           {}
 func (EvClipboard) isEvent()     {}
@@ -226,6 +234,17 @@ func (s *Screen) osc(data []byte) {
 		}
 		s.cwd = EvCwd{Host: u.Host, Path: u.Path}
 		s.emit(s.cwd)
+	case 133:
+		kind, param, _ := strings.Cut(arg, ";")
+		switch kind {
+		case "A":
+			s.lines[s.cur.y].Prompt = true
+		case "C":
+			s.emit(EvCommandStart{})
+		case "D":
+			code, _ := strconv.Atoi(strings.SplitN(param, ";", 2)[0])
+			s.emit(EvCommandEnd{Exit: code})
+		}
 	case 8:
 		params, uri, ok := strings.Cut(arg, ";")
 		if !ok {
