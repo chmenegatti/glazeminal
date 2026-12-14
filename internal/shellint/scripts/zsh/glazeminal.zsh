@@ -1,0 +1,32 @@
+# Glazeminal: shell integration para zsh.
+# __glz_status fica primeiro nos precmd (pega o $? do comando) e __glz_prompt
+# por último (marca o prompt depois que temas como p10k/oh-my-posh rodaram).
+[[ -n "$__glz_loaded" ]] && return
+__glz_loaded=1
+__glz_ran=
+
+__glz_status() {
+	local ret=$?
+	if [[ -n "$__glz_ran" ]]; then
+		builtin printf '\e]133;D;%s\a' "$ret"
+		__glz_ran=
+	fi
+	return $ret
+}
+
+__glz_prompt() {
+	builtin printf '\e]7;file://%s%s\a' "${HOST:-localhost}" "$PWD"
+	builtin printf '\e]133;A\a'
+	# mantém a ordem mesmo se o .zshrc registrou hooks depois de nós
+	precmd_functions=(__glz_status ${precmd_functions:#(__glz_status|__glz_prompt)} __glz_prompt)
+}
+
+__glz_preexec() {
+	__glz_ran=1
+	builtin printf '\e]133;C\a'
+}
+
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd __glz_prompt
+add-zsh-hook preexec __glz_preexec
+precmd_functions=(__glz_status ${precmd_functions:#__glz_status})

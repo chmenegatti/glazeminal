@@ -19,10 +19,12 @@ type Config struct {
 	Shell      []string // ShellLine dividida por espaços; vazio = $SHELL -l
 	ShellLine  string
 	Scrollback int
-	Font       Font
-	Theme      ThemeRef
-	Cursor     Cursor
-	Keys       map[string]Keys // ação → teclas normalizadas
+	// ShellIntegration injeta OSC 133/7 em bash, zsh e fish
+	ShellIntegration bool
+	Font             Font
+	Theme            ThemeRef
+	Cursor           Cursor
+	Keys             map[string]Keys // ação → teclas normalizadas
 }
 
 type Font struct {
@@ -78,10 +80,10 @@ var Actions = []string{
 
 func Default() Config {
 	return Config{
-		Scrollback: 10_000,
-		Font:       Font{Size: 14, LineHeight: 1.2},
-		Theme:      ThemeRef{Name: "glazeminal"},
-		Cursor:     Cursor{Style: "block", Blink: true},
+		Scrollback: 10_000, ShellIntegration: true,
+		Font:   Font{Size: 14, LineHeight: 1.2},
+		Theme:  ThemeRef{Name: "glazeminal"},
+		Cursor: Cursor{Style: "block", Blink: true},
 		Keys: map[string]Keys{
 			"close":       {"ctrl+shift+w"},
 			"copy":        {"ctrl+shift+c"},
@@ -121,6 +123,7 @@ func Dir() string {
 type file struct {
 	Shell      *string `toml:"shell"`
 	Scrollback *int    `toml:"scrollback"`
+	ShellInt   *bool   `toml:"shell_integration"`
 	Font       struct {
 		Family     *string  `toml:"family"`
 		Size       *float64 `toml:"size"`
@@ -162,6 +165,9 @@ func Parse(data []byte) (Config, []string, error) {
 		} else {
 			c.Scrollback = *v
 		}
+	}
+	if v := f.ShellInt; v != nil {
+		c.ShellIntegration = *v
 	}
 	if v := f.Font.Family; v != nil {
 		c.Font.Family = strings.TrimSpace(*v)

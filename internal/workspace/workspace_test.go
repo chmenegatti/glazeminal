@@ -3,6 +3,8 @@ package workspace
 import (
 	"encoding/binary"
 	"encoding/json"
+	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -357,5 +359,38 @@ func TestNoticeResentOnReattach(t *testing.T) {
 	defer mu.Unlock()
 	if !strings.Contains(strings.Join(got, " "), `"t":"notice","text":"config.toml, linha 2: erro"`) {
 		t.Fatalf("controles: %v", got)
+	}
+}
+
+// -- cmd explícito roda como veio; o shell da config ganha a integração.
+func TestExplicitCmdNotInjected(t *testing.T) {
+	w, _, _ := newWS(t, "bash")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	if got := w.session(1).Cmd(); !reflect.DeepEqual(got, []string{"bash"}) {
+		t.Fatalf("cmd = %v", got)
+	}
+}
+
+func TestConfigShellInjected(t *testing.T) {
+	w, _, _ := newWS(t)
+	l := config.Fallback()
+	l.Config.Shell = []string{"bash", "-l"}
+	w.Apply(l)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	got := w.session(1).Cmd()
+	if len(got) != 4 || got[1] != "--rcfile" || !strings.HasSuffix(got[2], "/bash/glazeminal.bash") {
+		t.Fatalf("cmd = %v", got)
+	}
+	if _, err := os.Stat(got[2]); err != nil {
+		t.Fatalf("script não instalado: %v", err)
+	}
+	l.Config.ShellIntegration = false
+	w.Apply(l)
+	act(w, "split", 1, nil)
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	if got := w.session(2).Cmd(); !reflect.DeepEqual(got, []string{"bash", "-l"}) {
+		t.Fatalf("desligado: cmd = %v", got)
 	}
 }

@@ -22,6 +22,7 @@ const maxInflight = 2
 type Options struct {
 	Cmd        []string // vazio = $SHELL -l
 	Dir        string   // vazio = $HOME
+	Env        []string // ambiente base do filho; nil = o do processo
 	Cols, Rows int
 	Pane       uint32          // id do painel nos frames (frame v2)
 	Scrollback int             // 0 = padrão do screen
@@ -58,6 +59,12 @@ type Session struct {
 // send entrega ao front atual. Não pega s.mu: é chamado com a tela travada.
 func (s *Session) send(b []byte) { (*s.out.Load())(b) }
 
+// DefaultCmd é o comando de um painel sem -- cmd nem shell na config.
+func DefaultCmd() []string { return defaultCmd() }
+
+// Cmd devolve o comando que a sessão rodou.
+func (s *Session) Cmd() []string { return s.cmd.Args }
+
 func defaultCmd() []string {
 	sh := os.Getenv("SHELL")
 	if sh == "" {
@@ -66,9 +73,12 @@ func defaultCmd() []string {
 	return []string{sh, "-l"}
 }
 
-func childEnv() []string {
+func childEnv(base []string) []string {
+	if base == nil {
+		base = os.Environ()
+	}
 	var env []string
-	for _, e := range os.Environ() {
+	for _, e := range base {
 		k, _, _ := strings.Cut(e, "=")
 		switch k {
 		case "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION":
@@ -107,7 +117,7 @@ func Start(o Options) (*Session, error) {
 	}
 	s.cmd = exec.Command(o.Cmd[0], o.Cmd[1:]...)
 	s.cmd.Dir = o.Dir
-	s.cmd.Env = childEnv()
+	s.cmd.Env = childEnv(o.Env)
 	ptmx, err := pty.StartWithSize(s.cmd, &pty.Winsize{Cols: uint16(o.Cols), Rows: uint16(o.Rows)})
 	if err != nil {
 		return nil, fmt.Errorf("iniciando %s: %w", o.Cmd[0], err)

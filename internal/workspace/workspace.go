@@ -9,6 +9,7 @@ package workspace
 
 import (
 	"log"
+	"os"
 	"sync"
 	"sync/atomic"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/layout"
 	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/chmenegatti/glazeminal/internal/session"
+	"github.com/chmenegatti/glazeminal/internal/shellint"
 )
 
 type Options struct {
@@ -41,7 +43,8 @@ type Workspace struct {
 	winTit string
 
 	cfg    *config.Loaded // nil = padrões (sem config.toml)
-	notice string         // aviso de config em vigor ("" = nenhum)
+	notice string
+	shDir  string // scripts da shell integration (shellDir)         // aviso de config em vigor ("" = nenhum)
 
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn
@@ -92,6 +95,16 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 	if c := w.cfg; c != nil {
 		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade
 			so.Cmd = c.Config.Shell
+			if len(so.Cmd) == 0 {
+				so.Cmd = session.DefaultCmd()
+			}
+			if c.Config.ShellIntegration {
+				if d, err := w.shellDir(); err == nil {
+					so.Cmd, so.Env = shellint.Inject(so.Cmd, os.Environ(), d)
+				} else {
+					log.Printf("glazeminal: shell integration: %v", err)
+				}
+			}
 		}
 		so.Scrollback = c.Config.Scrollback
 		p := c.Theme.Palette()
@@ -414,9 +427,30 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	}
 }
 
+// shellDir instala os scripts da shell integration uma vez por processo
+// (chamado com w.mu preso).
+func (w *Workspace) shellDir() (string, error) {
+	if w.shDir != "" {
+		return w.shDir, nil
+	}
+	d, err := os.MkdirTemp("", "glazeminal-shell-*")
+	if err != nil {
+		return "", err
+	}
+	if err := shellint.Install(d); err != nil {
+		os.RemoveAll(d)
+		return "", err
+	}
+	w.shDir = d
+	return d, nil
+}
+
 // Close encerra todas as sessões.
 func (w *Workspace) Close() {
 	w.mu.Lock()
+	if w.shDir != "" {
+		defer os.RemoveAll(w.shDir)
+	}
 	ss := w.sess
 	w.sess = map[layout.PaneID]*session.Session{}
 	w.quit = true

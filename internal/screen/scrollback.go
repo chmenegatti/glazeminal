@@ -131,3 +131,21 @@ func (s *Screen) JumpPrompt(dir int) bool {
 	}
 	return false
 }
+
+// PromptCount conta as linhas marcadas como prompt (histórico + tela).
+func (s *Screen) PromptCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for i := 0; i < s.sb.n; i++ {
+		if s.sb.at(i).Prompt {
+			n++
+		}
+	}
+	for _, l := range s.lines {
+		if l.Prompt {
+			n++
+		}
+	}
+	return n
+}

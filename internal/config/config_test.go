@@ -162,3 +162,13 @@ func TestExplicitKeyBeatsDefault(t *testing.T) {
 		t.Fatalf("avisos: %v", w)
 	}
 }
+
+func TestShellIntegrationSetting(t *testing.T) {
+	if !Default().ShellIntegration {
+		t.Fatal("padrão deveria ser ligado")
+	}
+	c, _ := mustParse(t, "shell_integration = false\n")
+	if c.ShellIntegration {
+		t.Fatal("false não aplicou")
+	}
+}
