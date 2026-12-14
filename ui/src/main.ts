@@ -29,6 +29,8 @@ const ctx: InputCtx = {
   openSearch: (v) => panes.openSearch(v),
   captureKey: (e) => panes.captureKey(e),
   toggleHelp: () => panes.toggleHelp(),
+  openPrefs: () => panes.openPrefs(),
+  modalFocus: () => panes.modalFocus(),
   contextMenu: (v, x, y, at) => panes.contextMenu(v, x, y, at),
 };
 const currentFont = (): FontSpec => (panes.config ? fontSpec(panes.config) : font);
@@ -53,8 +55,12 @@ transport.onControl = (c: Control) => {
       break;
     case 'config':
       panes.applyConfig(c as unknown as UIConfig);
+      panes.refreshPrefs();
       break;
     case 'notice':
+      showNotice(String(c.text ?? ''));
+      panes.refreshPrefs(); // config com erro, ou corrigida
+      break;
     case 'toast':
       showNotice(String(c.text ?? ''));
       break;

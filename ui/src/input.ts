@@ -14,7 +14,7 @@ export function modsOf(e: ModKeys, caps = false, num = false): number {
 }
 
 export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset' |
-  'search' | 'promptPrev' | 'promptNext' | 'hints' | 'help';
+  'search' | 'promptPrev' | 'promptNext' | 'hints' | 'help' | 'preferences';
 
 let keymap = new Keymap(DEFAULT_KEYS);
 
@@ -145,6 +145,10 @@ export interface InputCtx {
   /** a janela ganhou/perdeu o foco do teclado */
   windowFocus?(on: boolean): void;
   toggleHelp?(): void;
+  /** Ctrl+, : tela de preferências */
+  openPrefs?(): void;
+  /** elemento que deve receber o foco quando a janela volta (camada modal aberta) */
+  modalFocus?(): HTMLElement | null;
   /** tecla tomada por um modo (hints); true = consumida */
   captureKey?(e: KeyboardEvent): boolean;
   /** abre a barra de busca do painel */
@@ -165,6 +169,8 @@ export interface Keyboard {
   focus(): void;
   /** tamanho da config: base de Ctrl+= / Ctrl+- / Ctrl+0 */
   setBaseFont(px: number): void;
+  /** tamanho em uso (com o zoom de Ctrl+= / Ctrl+-) */
+  currentFont(): number;
   placeIME(): void;
   pasteClipboard(pane: number): Promise<void>;
   guard: PasteGuard;
@@ -223,6 +229,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'promptNext': toPane({ t: 'prompt', delta: 1, key: keyEventToMsg(e)?.key }); break;
       case 'hints': toPane({ t: 'hints' }); break;
       case 'help': ctx.toggleHelp?.(); break;
+      case 'preferences': ctx.openPrefs?.(); break;
     }
   };
 
@@ -270,14 +277,22 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
   });
   ta.addEventListener('focus', () => reporter.focus());
   // foco indo para a barra de busca (dentro do terminal) não é saída da janela
-  ta.addEventListener('blur', (e) => {
-    const to = e.relatedTarget;
-    reporter.blur(to instanceof Node && root.contains(to));
-  });
+  // (nem para a tela de preferências, que fica fora do root)
+  ta.addEventListener('blur', (e) => reporter.blur(insideTerminal(e.relatedTarget, root)));
   window.addEventListener('blur', () => reporter.blur(false));
   root.addEventListener('mousedown', () => focus());
-  window.addEventListener('focus', focus);
-  return { focus, setBaseFont, placeIME, pasteClipboard, guard };
+  // de volta à janela: o foco vai para a camada aberta (preferências), se houver
+  window.addEventListener('focus', () => { const m = ctx.modalFocus?.(); if (m) m.focus(); else focus(); });
+  return { focus, setBaseFont, currentFont: () => fontSize, placeIME, pasteClipboard, guard };
+}
+
+/** O elemento que recebeu o foco é do próprio terminal (dentro do root,
+ * ou numa camada marcada data-glz-internal, como as preferências)? */
+export function insideTerminal(to: unknown, root: { contains(n: never): boolean }): boolean {
+  if (!to || typeof to !== 'object') return false;
+  if (root.contains(to as never)) return true;
+  const c = (to as { closest?: (sel: string) => unknown }).closest;
+  return typeof c === 'function' && c.call(to, '[data-glz-internal]') != null;
 }
 
 /** Relata foco da janela uma vez por mudança; o foco ir para um elemento

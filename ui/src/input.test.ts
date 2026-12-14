@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyEventToMsg, localShortcut, mouseButton, modsOf, ctrlClickOpens, FocusReporter } from './input';
+import { insideTerminal } from './input';
 
 type KE = Partial<KeyboardEvent>;
 const ev = (o: KE) => ({ type: 'keydown', repeat: false, isComposing: false, ctrlKey: false, shiftKey: false,
@@ -177,5 +178,16 @@ describe('FocusReporter', () => {
     f.focus();
     f.blur(false); // saiu de verdade
     expect(sent).toEqual([true, false]);
+  });
+});
+
+describe('insideTerminal', () => {
+  const root = { contains: (n: unknown) => n === inRoot };
+  const inRoot = { closest: () => null };
+  it('foco indo para o terminal ou para a tela de preferências não é saída da janela', () => {
+    expect(insideTerminal(inRoot, root)).toBe(true);
+    expect(insideTerminal({ closest: (s: string) => (s === '[data-glz-internal]' ? {} : null) }, root)).toBe(true);
+    expect(insideTerminal({ closest: () => null }, root)).toBe(false);
+    expect(insideTerminal(null, root)).toBe(false);
   });
 });

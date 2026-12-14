@@ -3,7 +3,7 @@ import { DEFAULT_FONT_FAMILY } from './font';
 import type { FontSpec } from './renderer';
 
 export interface UIConfig {
-  font: { family: string; size: number; lineHeight: number; padding: number };
+  font: { family: string; size: number; lineHeight: number; padding: number; ligatures?: boolean };
   cursor: { style: string; blink: boolean };
   keys: Record<string, string[]>;
   selection: number;
@@ -16,5 +16,6 @@ export function fontSpec(c: UIConfig): FontSpec {
     family: fam ? `"${fam}", ${DEFAULT_FONT_FAMILY}` : DEFAULT_FONT_FAMILY,
     sizePx: c.font.size > 0 ? c.font.size : 14,
     lineHeight: c.font.lineHeight > 0 ? c.font.lineHeight : 1.2,
+    ligatures: c.font.ligatures === true,
   };
 }

@@ -33,6 +33,9 @@ type Options struct {
 	OnQuit  func()       // o último painel fechou
 	// Notify mostra uma notificação do desktop (nil = não notifica)
 	Notify func(title, body string) error
+	// ConfigDir é o diretório do config.toml que a tela de preferências
+	// lê e grava ("" = tela indisponível).
+	ConfigDir string
 	// Open abre um link ou arquivo já validado (nil = não abre)
 	Open func(target string) error
 	// State guarda a sessão entre aberturas (nil = não lê, não grava, não
@@ -63,11 +66,13 @@ type Workspace struct {
 	quit   bool
 	winTit string
 
-	cfg    *config.Loaded         // nil = padrões (sem config.toml)
-	notice string                 // aviso de config em vigor ("" = nenhum)
-	shDir  string                 // scripts da shell integration (shellDir)
-	active map[layout.PaneID]bool // painéis com aviso de comando longo pendente
-	nfail  bool                   // já logou falha de notificação
+	prefsQ    chan bridge.ClientMsg // pedidos da tela de preferências
+	prefsOnce sync.Once
+	cfg       *config.Loaded         // nil = padrões (sem config.toml)
+	notice    string                 // aviso de config em vigor ("" = nenhum)
+	shDir     string                 // scripts da shell integration (shellDir)
+	active    map[layout.PaneID]bool // painéis com aviso de comando longo pendente
+	nfail     bool                   // já logou falha de notificação
 
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn
@@ -255,6 +260,8 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.action(m)
 	case "key", "text", "paste":
 		w.input(m)
+	case "prefs-get", "prefs-set":
+		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
 	case "focus": // foco da janela: vai para o painel em foco
 		w.mu.Lock()
 		w.winFocus = m.In

@@ -56,3 +56,11 @@ describe('Keymap configurado', () => {
     setKeymap(new Keymap(DEFAULT_KEYS));
   });
 });
+
+describe('preferências', () => {
+  it('Ctrl+, abre as preferências', () => {
+    expect(DEFAULT_KEYS.preferences).toEqual(['ctrl+comma']);
+    expect(chordOf(ev({ code: 'Comma', ctrlKey: true }))).toBe('ctrl+comma');
+    expect(new Keymap(DEFAULT_KEYS).action(ev({ code: 'Comma', ctrlKey: true }))).toBe('preferences');
+  });
+});

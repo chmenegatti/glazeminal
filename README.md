@@ -4,13 +4,14 @@
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fases 2a (abas e splits), 2b (configuração) e 2c (shell integration, busca, hints, links) e 2d (restauração de sessão, conformidade) prontas. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
+**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fases 2a (abas e splits), 2b (configuração) e 2c (shell integration, busca, hints, links) e 2d (restauração de sessão, conformidade) prontas; Fase 3a (tela de preferências) pronta. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
 
 **Atalhos padrão** (todos configuráveis; ver [docs/config.md](docs/config.md))
 
 | Atalho | Ação |
 |---|---|
 | F1 | Ajuda: todos os atalhos (com os da sua config) e onde configurar |
+| Ctrl+, | Preferências: tema, fonte, cursor, shell e mais, com preview ao vivo |
 | Ctrl+Shift+T | Nova aba |
 | Ctrl+Shift+W | Fechar painel |
 | Ctrl+Alt+R ou Ctrl+Shift+E | Dividir lado a lado |
@@ -24,9 +25,9 @@
 | Ctrl+Shift+↑ / Ctrl+Shift+↓ | Prompt anterior / próximo |
 | Ctrl+Shift+H | Hints: letra abre URL/caminho, Shift+letra copia (também hashes e IPs) |
 | Ctrl+clique | Abrir link (OSC 8 ou URL no texto) |
-| Botão direito | Menu: copiar, colar, selecionar tudo, abrir/copiar link, dividir, nova aba, fechar, buscar, hints, abrir a configuração, ajuda (Shift+botão direito em vim/htop) |
+| Botão direito | Menu: copiar, colar, selecionar tudo, abrir/copiar link, dividir, nova aba, fechar, buscar, hints, preferências, abrir a configuração, ajuda (Shift+botão direito em vim/htop) |
 
-Configuração em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
+Configuração pela tela de preferências (Ctrl+,) ou em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
 
 Instalar no menu do usuário, com ícone: `make install-desktop` (binário em `~/.local/bin`, ícones no tema hicolor e `glazeminal.desktop`). O ícone fica em `assets/icons/glazeminal.svg`; `make icons` regera os PNGs.
 

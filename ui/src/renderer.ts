@@ -1,6 +1,7 @@
 // Renderer canvas 2D: guarda o modelo da grade, aplica frames na hora e
 // desenha as linhas sujas no próximo rAF (ou na hora, com ?desync=1).
 import { LRU } from './atlas';
+import { runs, type RunCell } from './ligatures';
 import type { DecodedFrame } from './frame';
 import { baselineFor } from './metrics';
 import { defaultPalette } from './palette';
@@ -9,6 +10,8 @@ export interface FontSpec {
   family: string;
   sizePx: number;
   lineHeight: number;
+  /** desenha sequências como um texto só para a fonte formar ligaduras */
+  ligatures?: boolean;
 }
 
 const A = {
@@ -283,6 +286,7 @@ export class Renderer {
   }
 
   private rasterize(key: string): Glyph {
+    if (key.startsWith('R\u0000')) return this.rasterizeRun(key);
     const [text, b, it, fgs, wide] = key.split('\u0000');
     const w = Math.ceil(this.cw * (wide === '1' ? 2 : 1) * this.dpr) + 2;
     const h = Math.ceil(this.ch * this.dpr);
@@ -294,6 +298,38 @@ export class Renderer {
     g.textBaseline = 'alphabetic';
     g.fillText(text, 0, this.baseline);
     return { canvas: c, w };
+  }
+
+  /** trecho de n células como um texto só; w = 0 se a largura não bate
+   * com n células (a fonte não é monoespaçada ali): desenha célula a célula */
+  private rasterizeRun(key: string): Glyph {
+    const [, text, b, it, fgs, n] = key.split('\u0000');
+    const cells = Number(n);
+    const w = Math.ceil(this.cw * cells * this.dpr) + 2;
+    const h = Math.ceil(this.ch * this.dpr);
+    const c = newCanvas(w, h);
+    const g = c.getContext('2d') as CanvasRenderingContext2D;
+    g.font = this.fontCSS(b === '1', it === '1');
+    if (Math.abs(g.measureText(text).width - cells * this.cw) > 0.5) return { canvas: c, w: 0 };
+    g.scale(this.dpr, this.dpr);
+    g.fillStyle = fgs;
+    g.textBaseline = 'alphabetic';
+    g.fillText(text, 0, this.baseline);
+    return { canvas: c, w };
+  }
+
+  /** trechos com ligadura da linha y: início → fim */
+  private ligRuns(y: number): Map<number, number> {
+    const base = y * this.cols;
+    const cells: RunCell[] = [];
+    for (let x = 0; x < this.cols; x++) {
+      const i = base + x, a = this.gattr[i];
+      const st = a & (A.bold | A.italic | A.dim | A.invisible | A.match | A.matchCurrent);
+      cells.push({ style: `${st}|${this.colors(i).fg}|${this.gsel[i]}`, ch: this.text(i), wide: (a & (A.wideHead | A.wideTail)) !== 0 });
+    }
+    const c = this.cur, brk = new Set<number>();
+    if (c.visible && c.y === y) { brk.add(c.x); brk.add(c.x + 1); }
+    return new Map(runs(cells, brk));
   }
 
   /** maior tempo de desenho e maior espera entre um frame chegar e ser desenhado (ms), para ?perf=1 */
@@ -330,9 +366,27 @@ export class Renderer {
       ctx.fillRect(x * cw, py, (e - x) * cw + (e === this.cols ? cw : 0), ch);
       x = e;
     }
+    const lig = this.font.ligatures ? this.ligRuns(y) : undefined;
     for (x = 0; x < this.cols; x++) {
       const i = base + x, a = this.gattr[i];
       if (a & A.wideTail) continue;
+      const end = lig?.get(x);
+      if (end !== undefined) {
+        const { fg } = this.colors(i);
+        let text = '';
+        for (let k = x; k < end; k++) text += this.text(base + k);
+        const g = this.glyphs.get(`R\u0000${text}\u0000${a & A.bold ? 1 : 0}\u0000${a & A.italic ? 1 : 0}\u0000${css(fg)}\u0000${end - x}`);
+        if (g.w > 0) {
+          if (!(a & A.invisible)) {
+            ctx.globalAlpha = a & A.dim ? 0.5 : 1;
+            ctx.drawImage(g.canvas, x * cw, py, g.w / this.dpr, ch);
+            ctx.globalAlpha = 1;
+          }
+          for (let k = x; k < end; k++) this.drawDecorations(base + k, k, py, 1, this.colors(base + k).fg);
+          x = end - 1;
+          continue;
+        }
+      }
       const { fg } = this.colors(i);
       const wide = (a & A.wideHead) !== 0;
       const t = this.text(i);

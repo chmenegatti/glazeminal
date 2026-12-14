@@ -100,3 +100,57 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .ctxmenu-chord { color: #8a8a8a; font: 12px/1.4 ui-monospace, monospace; }
 .ctxmenu-item.active .ctxmenu-chord { color: #cfd8e3; }
 .ctxmenu-sep { height: 1px; margin: 4px 0; background: #3a3a3a; }
+
+/* preferências (Ctrl+,) */
+.prefs {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 25; width: min(480px, 100vw);
+  display: flex; flex-direction: column; background: #252526; color: #d4d4d4;
+  border-left: 1px solid #454545; box-shadow: -8px 0 28px rgba(0, 0, 0, .45);
+  font: 13px/1.45 system-ui, sans-serif;
+}
+.prefs-head { display: flex; align-items: center; padding: 12px 14px 6px; }
+.prefs-title { font-size: 15px; font-weight: 600; }
+.prefs-x { margin-left: auto; background: none; border: 0; color: #999; font-size: 20px; cursor: pointer; }
+.prefs-x:hover { color: #fff; }
+.prefs-search { margin: 4px 14px 10px; }
+.prefs-search, .prefs-input {
+  background: #1e1e1e; color: #d4d4d4; border: 1px solid #454545; border-radius: 6px; padding: 6px 8px; font: inherit;
+}
+.prefs-search:focus, .prefs-input:focus { outline: none; border-color: #0e639c; }
+.prefs-input { width: 100%; box-sizing: border-box; }
+.prefs-input.num { width: 9em; }
+.prefs-input.invalid { border-color: #f14c4c; }
+.prefs-main { flex: 1; display: flex; min-height: 0; border-top: 1px solid #3a3a3a; }
+.prefs-nav { flex: none; width: 116px; padding: 8px 0; border-right: 1px solid #3a3a3a; }
+.prefs-sec { display: block; width: 100%; text-align: left; padding: 6px 14px; background: none; border: 0; color: #bbb; font: inherit; cursor: pointer; }
+.prefs-sec.active { background: #37373d; color: #fff; }
+.prefs-body { flex: 1; overflow-y: auto; padding: 4px 14px 24px; }
+.prefs-field { padding: 12px 0; border-bottom: 1px solid #333; }
+.prefs-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.prefs-label { font-weight: 600; }
+.prefs-where { font-size: 11px; color: #8a8a8a; text-transform: uppercase; letter-spacing: .04em; }
+.prefs-mark { color: #3794ff; font-size: 9px; }
+.prefs-reset { margin-left: auto; background: none; border: 1px solid #454545; border-radius: 4px; color: #bbb; font: 12px system-ui, sans-serif; padding: 1px 8px; cursor: pointer; }
+.prefs-reset:hover { color: #fff; border-color: #777; }
+.prefs-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.prefs-desc { margin-top: 6px; color: #8a8a8a; font-size: 12px; }
+.prefs-warn { margin-top: 6px; color: #f48771; font-size: 12px; white-space: pre-wrap; }
+.prefs-range { flex: 1; accent-color: #0e639c; }
+.prefs-out { width: 3em; text-align: right; font: 12px ui-monospace, monospace; }
+.prefs-toggle { width: 34px; height: 18px; accent-color: #0e639c; cursor: pointer; }
+.prefs-opt { background: #1e1e1e; border: 1px solid #454545; color: #ccc; padding: 4px 12px; border-radius: 6px; font: inherit; cursor: pointer; }
+.prefs-opt.active { background: #0e639c; border-color: #0e639c; color: #fff; }
+.prefs-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.prefs-theme { text-align: left; border: 2px solid transparent; border-radius: 6px; padding: 8px; cursor: pointer; font: 12px ui-monospace, monospace; }
+.prefs-theme.active { border-color: #3794ff; }
+.prefs-theme-name { display: block; margin-bottom: 6px; }
+.prefs-dots { display: flex; gap: 3px; }
+.prefs-dots i { width: 10px; height: 10px; border-radius: 2px; }
+.prefs-fonts { width: 100%; max-height: 220px; overflow-y: auto; border: 1px solid #3a3a3a; border-radius: 6px; }
+.prefs-font { display: block; width: 100%; text-align: left; padding: 5px 10px; background: none; border: 0; color: #d4d4d4; font-size: 14px; cursor: pointer; }
+.prefs-font:hover { background: #2a2d2e; }
+.prefs-font.active { background: #094771; color: #fff; }
+.prefs-allfonts { font-size: 12px; color: #aaa; }
+.prefs-error pre { white-space: pre-wrap; background: #1e1e1e; padding: 8px; border-radius: 6px; color: #f48771; }
+.prefs-btn { background: #0e639c; color: #fff; border: 0; border-radius: 6px; padding: 6px 14px; font: inherit; cursor: pointer; }
+.prefs-empty { color: #8a8a8a; }

@@ -36,6 +36,7 @@ type Font struct {
 	Size       float64 `json:"size"`
 	LineHeight float64 `json:"lineHeight"`
 	Padding    int     `json:"padding"`
+	Ligatures  bool    `json:"ligatures"` // desenha sequências como texto para formar ligaduras
 }
 
 type ThemeRef struct{ Name string }
@@ -78,7 +79,7 @@ func (k *Keys) UnmarshalTOML(v any) error {
 // decide quem fica com a tecla num conflito).
 var Actions = []string{
 	"close", "copy", "focus_down", "focus_left", "focus_right", "focus_up",
-	"font_down", "font_reset", "font_up", "help", "hints", "new_tab", "paste", "prompt_next",
+	"font_down", "font_reset", "font_up", "help", "hints", "new_tab", "paste", "preferences", "prompt_next",
 	"prompt_prev", "search", "split_down", "split_right", "sync", "tab_next",
 	"tab_prev", "zoom",
 }
@@ -103,6 +104,7 @@ func Default() Config {
 			"hints":       {"ctrl+shift+h"},
 			"new_tab":     {"ctrl+shift+t"},
 			"paste":       {"ctrl+shift+v"},
+			"preferences": {"ctrl+comma"},
 			"prompt_next": {"ctrl+shift+down"},
 			"prompt_prev": {"ctrl+shift+up"},
 			"search":      {"ctrl+shift+f"},
@@ -141,6 +143,7 @@ type file struct {
 		Size       *float64 `toml:"size"`
 		LineHeight *float64 `toml:"line_height"`
 		Padding    *int     `toml:"padding"`
+		Ligatures  *bool    `toml:"ligatures"`
 	} `toml:"font"`
 	Theme struct {
 		Name *string `toml:"name"`
@@ -152,19 +155,33 @@ type file struct {
 	Keys map[string]Keys `toml:"keys"`
 }
 
+// Warning é um aviso de valor ruim com a chave TOML a que se refere
+// ("scrollback", "font.size", "keys.split_right").
+type Warning struct{ Key, Text string }
+
 // Parse lê o TOML sobre os padrões. Devolve avisos para valores ruins
 // (o campo fica no padrão) e erro só para sintaxe.
 func Parse(data []byte) (Config, []string, error) {
+	c, ws, err := ParseDetailed(data)
+	var out []string
+	for _, w := range ws {
+		out = append(out, w.Text)
+	}
+	return c, out, err
+}
+
+// ParseDetailed é o Parse com cada aviso ligado à sua chave.
+func ParseDetailed(data []byte) (Config, []Warning, error) {
 	c := Default()
 	var f file
 	md, err := toml.Decode(string(data), &f)
 	if err != nil {
 		return c, nil, fmt.Errorf("config.toml, %s", tomlError(data, err))
 	}
-	var warn []string
-	w := func(format string, a ...any) { warn = append(warn, fmt.Sprintf(format, a...)) }
+	var warn []Warning
+	wk := func(key, format string, a ...any) { warn = append(warn, Warning{key, fmt.Sprintf(format, a...)}) }
 	for _, k := range md.Undecoded() {
-		w("config.toml: chave desconhecida %q", k.String())
+		wk(k.String(), "config.toml: chave desconhecida %q", k.String())
 	}
 
 	if f.Shell != nil {
@@ -173,14 +190,14 @@ func Parse(data []byte) (Config, []string, error) {
 	}
 	if v := f.Scrollback; v != nil {
 		if *v < 100 || *v > 1_000_000 {
-			w("config.toml: scrollback = %d fora de 100–1000000; usando %d", *v, c.Scrollback)
+			wk("scrollback", "config.toml: scrollback = %d fora de 100–1000000; usando %d", *v, c.Scrollback)
 		} else {
 			c.Scrollback = *v
 		}
 	}
 	if v := f.NotifyAft; v != nil {
 		if *v < 0 || *v > 86400 {
-			w("config.toml: notify_after = %d fora de 0–86400; usando %d", *v, c.NotifyAfter)
+			wk("notify_after", "config.toml: notify_after = %d fora de 0–86400; usando %d", *v, c.NotifyAfter)
 		} else {
 			c.NotifyAfter = *v
 		}
@@ -196,21 +213,24 @@ func Parse(data []byte) (Config, []string, error) {
 	}
 	if v := f.Font.Size; v != nil {
 		if *v < 6 || *v > 72 {
-			w("config.toml: font.size = %v fora de 6–72; usando %v", *v, c.Font.Size)
+			wk("font.size", "config.toml: font.size = %v fora de 6–72; usando %v", *v, c.Font.Size)
 		} else {
 			c.Font.Size = *v
 		}
 	}
 	if v := f.Font.LineHeight; v != nil {
 		if *v < 0.8 || *v > 3 {
-			w("config.toml: font.line_height = %v fora de 0,8–3; usando %v", *v, c.Font.LineHeight)
+			wk("font.line_height", "config.toml: font.line_height = %v fora de 0,8–3; usando %v", *v, c.Font.LineHeight)
 		} else {
 			c.Font.LineHeight = *v
 		}
 	}
+	if v := f.Font.Ligatures; v != nil {
+		c.Font.Ligatures = *v
+	}
 	if v := f.Font.Padding; v != nil {
 		if *v < 0 || *v > 100 {
-			w("config.toml: font.padding = %d fora de 0–100; usando %d", *v, c.Font.Padding)
+			wk("font.padding", "config.toml: font.padding = %d fora de 0–100; usando %d", *v, c.Font.Padding)
 		} else {
 			c.Font.Padding = *v
 		}
@@ -223,7 +243,7 @@ func Parse(data []byte) (Config, []string, error) {
 		case "block", "underline", "bar":
 			c.Cursor.Style = s
 		default:
-			w("config.toml: cursor.style = %q inválido (block, underline ou bar); usando %q", *v, c.Cursor.Style)
+			wk("cursor.style", "config.toml: cursor.style = %q inválido (block, underline ou bar); usando %q", *v, c.Cursor.Style)
 		}
 	}
 	if v := f.Cursor.Blink; v != nil {
@@ -233,7 +253,7 @@ func Parse(data []byte) (Config, []string, error) {
 	explicit := map[string]bool{}
 	for action, keys := range f.Keys {
 		if !slices.Contains(Actions, action) {
-			w("config.toml: [keys] ação desconhecida %q", action)
+			wk("keys."+action, "config.toml: [keys] ação desconhecida %q", action)
 			continue
 		}
 		norm := Keys{}
@@ -241,7 +261,7 @@ func Parse(data []byte) (Config, []string, error) {
 		for _, k := range keys {
 			n, err := NormalizeKey(k)
 			if err != nil {
-				w("config.toml: [keys] %s: %v; mantendo o padrão", action, err)
+				wk("keys."+action, "config.toml: [keys] %s: %v; mantendo o padrão", action, err)
 				ok = false
 				break
 			}
@@ -270,7 +290,7 @@ func Parse(data []byte) (Config, []string, error) {
 		kept := Keys{}
 		for _, k := range c.Keys[a] {
 			if o, dup := owner[k]; dup {
-				w("config.toml: [keys] %q está em %s e %s; fica com %s", k, o, a, o)
+				wk("keys."+a, "config.toml: [keys] %q está em %s e %s; fica com %s", k, o, a, o)
 				continue
 			}
 			owner[k] = a
@@ -285,7 +305,7 @@ var modOrder = []string{"ctrl", "alt", "shift", "meta"}
 
 var namedKeys = []string{
 	"left", "right", "up", "down", "pageup", "pagedown", "home", "end", "tab", "enter",
-	"space", "insert", "delete", "equal", "minus", "plus", "escape", "backspace",
+	"space", "insert", "delete", "equal", "minus", "plus", "comma", "escape", "backspace",
 }
 
 // NormalizeKey valida "Ctrl+Shift+T" e devolve "ctrl+shift+t", com os

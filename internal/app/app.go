@@ -42,7 +42,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, onTitle f
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
 		Notify: notify.Send, Open: opener.Open,
-		State: st,
+		State: st, ConfigDir: config.Dir(),
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
