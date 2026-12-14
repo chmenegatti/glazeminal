@@ -180,7 +180,8 @@ Descartável. Responde: o WebView aguenta?
 **Seguir se:** você usa como terminal principal por 2 semanas sem voltar para outro.
 
 ### Fase 3 — Configuração visual e perfis (3–4 semanas)
-- [ ] Todas as telas da §3.3, com preview ao vivo.
+- [x] Tela de preferências (estrutura, busca, preview ao vivo) com Geral e Aparência, lista de fontes e ligaduras (Fase 3a, [plano](docs/superpowers/plans/2026-12-14-fase3a.md)). Opacidade/blur ficou para um spike (#82; a Glaze não tem janela transparente); estilo das abas fica de fora enquanto houver um só.
+- [ ] Demais telas da §3.3 (perfis na 3b, atalhos e temas na 3c).
 - [ ] Perfis, regras automáticas e import/export de temas.
 - [ ] Paleta de comandos e blocos por comando.
 

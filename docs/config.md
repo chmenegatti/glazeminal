@@ -6,6 +6,8 @@ Salvar o arquivo aplica na hora, sem reiniciar nada:
 - **Tema, fonte, cursor e atalhos** mudam em todas as abas e painéis abertos.
 - **Shell e scrollback** valem para painéis novos.
 
+Quase tudo também muda pela tela de preferências (**Ctrl+,** ou "Preferências…" no menu do botão direito): ver [Tela de preferências](#tela-de-preferências).
+
 **Erros:**
 - **Erro de sintaxe:** a janela mostra um aviso no canto com a linha e mantém a última configuração boa.
 - **Valor inválido** (tamanho fora da faixa, tecla desconhecida, tema que não existe): vira aviso, e só aquele campo volta ao padrão.
@@ -36,6 +38,7 @@ family = "JetBrains Mono"  # vazio = pilha padrão (JetBrains Mono, Nerd Fonts, 
 size = 14                  # 6–72; Ctrl+= / Ctrl+- / Ctrl+0 partem daqui
 line_height = 1.2          # 0,8–3
 padding = 0                # margem em px em volta da área dos painéis (0–100)
+ligatures = false          # ligaduras da fonte (->, =>, !=), em fontes que têm
 
 [theme]
 name = "glazeminal"        # ver lista abaixo
@@ -83,7 +86,7 @@ Teclas aceitas:
 - setas: `left`, `right`, `up`, `down`;
 - navegação: `pageup`, `pagedown`, `home`, `end`;
 - edição: `tab`, `enter`, `space`, `insert`, `delete`, `escape`, `backspace`;
-- símbolos: `equal`, `minus`, `plus` (`plus` é o + do teclado numérico).
+- símbolos: `equal`, `minus`, `plus` (`plus` é o + do teclado numérico), `comma`.
 
 Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o padrão da outra perde a tecla). Se as duas foram escritas por você, fica a primeira em ordem alfabética. Nos dois casos a janela mostra um aviso.
 
@@ -103,6 +106,7 @@ Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o pa
 | `prompt_prev` / `prompt_next` | Ctrl+Shift+↑ / Ctrl+Shift+↓ |
 | `hints` | Ctrl+Shift+H |
 | `help` | F1 (janela com todos os atalhos em vigor) |
+| `preferences` | Ctrl+, (tela de preferências) |
 
 No GNOME/Ubuntu, Ctrl+Alt+D é "mostrar área de trabalho" e não chega ao terminal; use Ctrl+Shift+O. Shift+PageUp e Shift+PageDown rolam o histórico e não são configuráveis.
 
@@ -141,3 +145,27 @@ Com `restore_session = true` (padrão), fechar a janela e abrir de novo traz de 
 - **Busca (Ctrl+Shift+F):** regex RE2 no histórico inteiro, juntando linhas quebradas. Sem letra maiúscula na busca, ignora maiúsculas/minúsculas. Enter vai para a ocorrência mais antiga, Shift+Enter para a mais nova, Esc fecha.
 - **Hints (Ctrl+Shift+H):** rótulos sobre URLs, caminhos, hashes git e IPs da tela. A letra abre (URL ou caminho que existe), Shift+letra copia, Esc cancela.
 - **Abrir:** só abre `http`, `https`, `mailto`, `file` e caminhos que existem (relativos ao diretório do painel), com o programa padrão do desktop (`xdg-open`). Um link com outro esquema (por exemplo `javascript:` vindo de um arquivo exibido com `cat`) não abre e mostra um aviso.
+
+## Tela de preferências
+
+**Ctrl+,** (ou "Preferências…" no menu do botão direito) abre um painel à direita com duas seções:
+- **Geral:** shell, linhas de histórico, shell integration, aviso de comando longo, restauração de sessão.
+- **Aparência:** tema (com amostra das cores), fonte (lista das fontes do sistema pelo `fc-list`; sem ele, texto livre), tamanho, altura da linha, ligaduras, espaço interno e cursor.
+
+A busca no topo acha campos pelo nome, pela descrição ou pela chave do TOML (`line_height`).
+
+**Como grava:**
+- Cada mudança vai direto ao `config.toml`, alterando só a linha daquela chave. Comentários, linhas em branco e a ordem do resto ficam como estão.
+- No arquivo criado por "Abrir configuração…", tudo vem comentado; a tela descomenta a linha da chave no lugar.
+- O hot reload aplica na hora, com o terminal visível ao lado do painel.
+- Um `config.toml` que é symlink (dotfiles) continua symlink; o alvo é que muda.
+- "Padrão" ao lado de um campo apaga a linha dele do arquivo.
+- Valor fora da faixa não é gravado: o aviso aparece no próprio campo.
+
+**O que a tela não edita:**
+- Chave escrita como chave pontilhada (`font.size = 14` no topo), dentro de tabela inline (`font = { size = 14 }`), repetida ou em string multilinha: a tela recusa e pede para ajustar no arquivo.
+- Arquivo com erro de sintaxe: a tela mostra só o erro e o botão "Abrir configuração…" até o arquivo ser corrigido.
+
+O zoom de Ctrl+= / Ctrl+- vale só para a sessão e sobrevive a outras mudanças da tela; só uma mudança de tamanho da fonte volta ao valor do arquivo.
+
+**Ligaduras** (`font.ligatures`, desligadas por padrão): com uma fonte que tem ligaduras (Fira Code, JetBrains Mono, Cascadia Code…), sequências como `->`, `=>` e `!=` viram um símbolo. A grade não muda: cada caractere continua ocupando uma célula. Sob o cursor, na borda da seleção e nos destaques da busca a ligadura aparece desfeita.
