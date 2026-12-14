@@ -40,6 +40,12 @@ func Load(dir string) (Loaded, error) {
 	return Loaded{Config: c, Theme: th, Warnings: warn}, nil
 }
 
+// Fallback são os padrões sem arquivo (config com erro já na partida).
+func Fallback() Loaded {
+	th, _ := Themes("")
+	return Loaded{Config: Default(), Theme: th["glazeminal"]}
+}
+
 // Watch vigia dir e dir/themes (criando-os se preciso) e chama onChange
 // com a config relida a cada mudança, agrupando rajadas em 100 ms. Vigiar
 // o diretório, e não o arquivo, pega editores que salvam por rename.

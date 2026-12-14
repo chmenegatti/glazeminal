@@ -1,7 +1,10 @@
+import type { UIConfig } from './config';
 import { DEFAULT_FONT_FAMILY } from './font';
+import { showNotice } from './notice';
 import { attachKeyboard, type InputCtx } from './input';
 import { Panes, type LayoutMsg } from './panes';
 import { type FontSpec } from './renderer';
+import { fontSpec } from './config';
 import { Transport, type Control } from './transport';
 
 const root = document.getElementById('term')!;
@@ -18,12 +21,13 @@ const transport = new Transport(location.href);
 const ctx: InputCtx = {
   send: (m) => transport.send(m),
   focused: () => panes.focused(),
-  setFontSize: (px) => panes.setFont({ ...font, sizePx: px }),
+  setFontSize: (px) => panes.setFont({ ...currentFont(), sizePx: px }),
   windowKey: (e) => panes.windowKey(e),
   clicked: (v) => panes.clicked(v),
   windowFocus: (on) => panes.setWindowFocus(on),
   moveStart: (v) => panes.moveStart(v),
 };
+const currentFont = (): FontSpec => (panes.config ? fontSpec(panes.config) : font);
 const panes = new Panes(tabbar, area, font, ctx, params.get('desync') === '1');
 panes.setKeyboard(attachKeyboard(root, ctx));
 
@@ -42,6 +46,12 @@ transport.onControl = (c: Control) => {
   switch (c.t) {
     case 'layout':
       panes.layout(c as unknown as LayoutMsg);
+      break;
+    case 'config':
+      panes.applyConfig(c as unknown as UIConfig);
+      break;
+    case 'notice':
+      showNotice(String(c.text ?? ''));
       break;
     case 'clipboard':
       navigator.clipboard?.writeText(utf8FromBase64(String(c.data))).catch(() => {});

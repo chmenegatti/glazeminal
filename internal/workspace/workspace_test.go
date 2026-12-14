@@ -339,3 +339,23 @@ func TestNewPaneUsesConfigShell(t *testing.T) {
 		t.Fatalf("painel novo nasceu sem o tema: %06x", bg)
 	}
 }
+
+// Um aviso de config ainda em vigor reaparece se a página recarregar.
+func TestNoticeResentOnReattach(t *testing.T) {
+	w, _, _ := newWS(t, "sh")
+	w.Notice("config.toml, linha 2: erro")
+	var mu sync.Mutex
+	var got []string
+	w.Reattach(func(b []byte) {
+		if b[0] == 'C' {
+			mu.Lock()
+			got = append(got, string(b[1:]))
+			mu.Unlock()
+		}
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	if !strings.Contains(strings.Join(got, " "), `"t":"notice","text":"config.toml, linha 2: erro"`) {
+		t.Fatalf("controles: %v", got)
+	}
+}

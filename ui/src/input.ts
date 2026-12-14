@@ -158,6 +158,8 @@ const FONT_DEFAULT = 14;
 
 export interface Keyboard {
   focus(): void;
+  /** tamanho da config: base de Ctrl+= / Ctrl+- / Ctrl+0 */
+  setBaseFont(px: number): void;
   placeIME(): void;
   pasteClipboard(pane: number): Promise<void>;
   guard: PasteGuard;
@@ -179,7 +181,9 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
     if (v) ctx.send({ ...m, pane: v.pane });
   };
 
+  let fontBase = FONT_DEFAULT;
   let fontSize = FONT_DEFAULT;
+  const setBaseFont = (px: number) => { fontBase = px; fontSize = px; };
   const placeIME = () => {
     const v = ctx.focused();
     if (!v) return;
@@ -207,7 +211,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'pageDown': toPane({ t: 'scroll', delta: -rows }); break;
       case 'fontUp': fontSize = Math.min(72, fontSize + 1); ctx.setFontSize(fontSize); break;
       case 'fontDown': fontSize = Math.max(6, fontSize - 1); ctx.setFontSize(fontSize); break;
-      case 'fontReset': fontSize = FONT_DEFAULT; ctx.setFontSize(fontSize); break;
+      case 'fontReset': fontSize = fontBase; ctx.setFontSize(fontSize); break;
     }
   };
 
@@ -256,7 +260,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
   ta.addEventListener('blur', () => setFocus(false));
   root.addEventListener('mousedown', () => focus());
   window.addEventListener('focus', focus);
-  return { focus, placeIME, pasteClipboard, guard };
+  return { focus, setBaseFont, placeIME, pasteClipboard, guard };
 }
 
 /** Mouse de um painel: relato à aplicação, seleção, roda, botão do meio.

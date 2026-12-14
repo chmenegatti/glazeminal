@@ -40,7 +40,8 @@ type Workspace struct {
 	quit   bool
 	winTit string
 
-	cfg *config.Loaded // nil = padrões (sem config.toml)
+	cfg    *config.Loaded // nil = padrões (sem config.toml)
+	notice string         // aviso de config em vigor ("" = nenhum)
 
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn
@@ -339,6 +340,7 @@ type configMsg struct {
 	Cursor    config.Cursor          `json:"cursor"`
 	Keys      map[string]config.Keys `json:"keys"`
 	Selection uint32                 `json:"selection"`
+	BG        uint32                 `json:"background"`
 }
 
 func (w *Workspace) sendConfig() {
@@ -349,7 +351,7 @@ func (w *Workspace) sendConfig() {
 		return
 	}
 	w.send(bridge.EncodeControl(configMsg{T: "config", Font: c.Config.Font, Cursor: c.Config.Cursor,
-		Keys: c.Config.Keys, Selection: c.Theme.SelBG}))
+		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG}))
 }
 
 // Apply troca a config: tema e cursor em todos os painéis (cores que um
@@ -370,6 +372,14 @@ func (w *Workspace) Apply(l config.Loaded) {
 	w.sendConfig()
 }
 
+// Notice mostra (ou, com "", esconde) o aviso de config na janela.
+func (w *Workspace) Notice(text string) {
+	w.mu.Lock()
+	w.notice = text
+	w.mu.Unlock()
+	w.send(bridge.EncodeControl(map[string]string{"t": "notice", "text": text}))
+}
+
 // Reattach liga um front novo (recarga da página) às mesmas sessões. O
 // layout vai antes: o front descarta frames de painéis que ainda não
 // conhece, e só depois as sessões reenviam a tela inteira. Um frame antigo
@@ -377,6 +387,12 @@ func (w *Workspace) Apply(l config.Loaded) {
 func (w *Workspace) Reattach(out func([]byte)) {
 	w.out.Store(&out)
 	w.sendConfig()
+	w.mu.Lock()
+	n := w.notice
+	w.mu.Unlock()
+	if n != "" {
+		w.send(bridge.EncodeControl(map[string]string{"t": "notice", "text": n}))
+	}
 	w.publish()
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))

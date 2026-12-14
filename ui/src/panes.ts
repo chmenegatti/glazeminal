@@ -1,5 +1,6 @@
 // Painéis no front: um canvas e um Renderer por painel, posicionados pelo
 // layout que vem do Go, mais barra de abas e divisores arrastáveis.
+import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
 import { actionFor, attachMouse, dropSide, type InputCtx, type Keyboard, type PaneView } from './input';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect } from './layout';
@@ -25,6 +26,8 @@ export class Panes {
   private resizeTimer = 0;
   private booted = false;
   private winFocus = true;
+  private selection = 0x264f78;
+  config?: UIConfig;
 
   constructor(
     private tabbar: HTMLElement,
@@ -140,6 +143,18 @@ export class Panes {
     }
   }
 
+  /** config nova do Go: fonte, padding, seleção (atalhos: Task 6) */
+  applyConfig(c: UIConfig): void {
+    this.config = c;
+    this.selection = c.selection;
+    const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+    this.area.style.background = hex(c.background); // o padding fica na cor do tema
+    document.body.style.background = hex(c.background);
+    for (const e of this.entries.values()) e.view.renderer.setSelectionBG(c.selection);
+    this.kb?.setBaseFont(c.font.size);
+    this.setFont(fontSpec(c));
+  }
+
   setFont(font: FontSpec): void {
     this.font = font;
     for (const e of this.entries.values()) { e.view.renderer.setFont(font); e.grid = ''; }
@@ -183,8 +198,10 @@ export class Panes {
     return c;
   }
 
+  /** área útil (sem o padding da config); os painéis são posicionados nela */
   private areaRect(): Rect {
-    return { x: 0, y: 0, w: this.area.clientWidth, h: this.area.clientHeight };
+    const p = this.config?.font.padding ?? 0;
+    return { x: p, y: p, w: Math.max(0, this.area.clientWidth - 2 * p), h: Math.max(0, this.area.clientHeight - 2 * p) };
   }
 
   private create(id: number): void {
@@ -196,6 +213,7 @@ export class Panes {
     div.appendChild(canvas);
     this.area.appendChild(div);
     const renderer = new Renderer(canvas, this.font, this.desync);
+    renderer.setSelectionBG(this.selection);
     const view: PaneView = { pane: id, canvas, renderer, modes: { mouse: false } };
     renderer.onDrawn = (n) => this.ctx.send({ t: 'ack', pane: id, n });
     renderer.onCursor = () => { if (this.focused() === view) this.kb?.placeIME(); };
