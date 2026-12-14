@@ -173,7 +173,7 @@ Descartável. Responde: o WebView aguenta?
 
 ### Fase 2 — Uso diário (3–4 semanas)
 - [x] Abas, splits estilo Tilix, arrastar/redimensionar, herdar o cwd. Input sincronizado. Plano 2a ([docs/superpowers/plans/2026-12-13-fase2a-paineis.md](docs/superpowers/plans/2026-12-13-fase2a-paineis.md)); aviso de comando longo (#29) foi para o 2c, junto da shell integration.
-- [ ] Config TOML com hot reload, temas embutidos, fontes, atalhos.
+- [x] Config TOML com hot reload, temas embutidos, fontes, atalhos. Plano 2b ([docs/superpowers/plans/2026-12-14-fase2b-config.md](docs/superpowers/plans/2026-12-14-fase2b-config.md)); referência em [docs/config.md](docs/config.md). Ligaduras e lista de fontes (`fc-list`) ficam para a Fase 3.
 - [ ] Shell integration (bash/zsh/fish), busca no scrollback, hints, hyperlinks.
 - [ ] Restauração de sessão.
 

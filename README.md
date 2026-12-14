@@ -4,20 +4,23 @@
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fase 2a (abas e splits) pronta. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
+**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fase 2a (abas e splits) e 2b (configuração) prontas. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
 
-**Atalhos (padrão do Tilix)**
+**Atalhos padrão** (todos configuráveis; ver [docs/config.md](docs/config.md))
 
 | Atalho | Ação |
 |---|---|
 | Ctrl+Shift+T | Nova aba |
 | Ctrl+Shift+W | Fechar painel |
-| Ctrl+Alt+R / Ctrl+Alt+D | Dividir lado a lado / em cima e embaixo |
+| Ctrl+Alt+R ou Ctrl+Shift+E | Dividir lado a lado |
+| Ctrl+Alt+D ou Ctrl+Shift+O | Dividir em cima e embaixo (no GNOME, Ctrl+Alt+D mostra a área de trabalho) |
 | Alt+setas | Foco no painel vizinho |
 | Ctrl+Shift+X | Maximizar/restaurar o painel |
 | Ctrl+PageUp / Ctrl+PageDown | Aba anterior / próxima |
 | Ctrl+Alt+S | Sincronizar a digitação entre os painéis da aba |
 | Ctrl+Shift+arrastar | Mover o painel para um lado de outro |
+
+Configuração em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
 
 Instalar no menu do usuário, com ícone: `make install-desktop` (binário em `~/.local/bin`, ícones no tema hicolor e `glazeminal.desktop`). O ícone fica em `assets/icons/glazeminal.svg`; `make icons` regera os PNGs.
 
