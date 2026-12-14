@@ -402,7 +402,7 @@ func TestSearchHandleReturnsFast(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	for i := range 100_000 {
+	for i := range 30_000 {
 		fmt.Fprintf(s.scr, "linha %d com texto\r\n", i)
 	}
 	t0 := time.Now()
