@@ -191,3 +191,23 @@ func TestSetKeyCommentedHeaderWithActiveKeysBelow(t *testing.T) {
 		t.Fatalf("%v %v %+v\n%s", w, err, c.Cursor, got)
 	}
 }
+
+func TestTomlValueList(t *testing.T) {
+	if got := tomlValue([]string{"A=1", `B="x"`}); got != `["A=1", "B=\"x\""]` {
+		t.Errorf("got %s", got)
+	}
+	if got := tomlValue([]string{}); got != "[]" {
+		t.Errorf("vazia: %s", got)
+	}
+}
+
+func TestSetKeyList(t *testing.T) {
+	got := setOK(t, "env = [\"x\"]  # c\n", "env", []string{"A=1", "B=2"})
+	if want := "env = [\"A=1\", \"B=2\"]  # c\n"; got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+	got = setOK(t, "", "env", []string{"A=1"})
+	if want := "env = [\"A=1\"]\n"; got != want {
+		t.Fatalf("vazio: got %q want %q", got, want)
+	}
+}
