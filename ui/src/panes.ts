@@ -3,7 +3,8 @@
 import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
 import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type PaneView } from './input';
-import { Keymap } from './keys';
+import { chordOf, DEFAULT_KEYS, Keymap } from './keys';
+import { HelpOverlay } from './help';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
@@ -135,11 +136,31 @@ export class Panes {
   private hints?: HintOverlay;
   private swallow = new Set<string>(); // keyup das teclas usadas nos hints
 
-  /** teclado enquanto os hints estão na tela */
+  private keys: Record<string, string[]> = DEFAULT_KEYS; // atalhos em vigor (ajuda)
+  private help?: HelpOverlay;
+
+  /** abre ou fecha a ajuda (F1) */
+  toggleHelp(): void {
+    if (this.help) {
+      this.help.destroy();
+      this.help = undefined;
+      this.kb?.focus();
+      return;
+    }
+    this.help = new HelpOverlay(this.keys, () => this.toggleHelp());
+  }
+
+  /** teclado enquanto os hints ou a ajuda estão na tela */
   captureKey(e: KeyboardEvent): boolean {
     if (e.type === 'keyup') {
       if (this.swallow.delete(e.code)) return true;
-      return this.hints !== undefined;
+      return this.hints !== undefined || this.help !== undefined;
+    }
+    if (this.help && e.type === 'keydown') {
+      // modal: Esc ou a tecla da ajuda fecham; o resto não vai ao terminal
+      this.swallow.add(e.code);
+      if (e.key === 'Escape' || (this.keys.help ?? []).includes(chordOf(e))) this.toggleHelp();
+      return true;
     }
     if (!this.hints || e.type !== 'keydown') return false;
     this.swallow.add(e.code);
@@ -196,6 +217,7 @@ export class Panes {
   applyConfig(c: UIConfig): void {
     this.config = c;
     setKeymap(new Keymap(c.keys));
+    this.keys = c.keys;
     this.selection = c.selection;
     const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
     this.area.style.background = hex(c.background); // o padding fica na cor do tema

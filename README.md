@@ -10,6 +10,7 @@
 
 | Atalho | Ação |
 |---|---|
+| F1 | Ajuda: todos os atalhos (com os da sua config) e onde configurar |
 | Ctrl+Shift+T | Nova aba |
 | Ctrl+Shift+W | Fechar painel |
 | Ctrl+Alt+R ou Ctrl+Shift+E | Dividir lado a lado |

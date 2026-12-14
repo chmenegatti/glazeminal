@@ -98,6 +98,7 @@ Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o pa
 | `search` | Ctrl+Shift+F |
 | `prompt_prev` / `prompt_next` | Ctrl+Shift+↑ / Ctrl+Shift+↓ |
 | `hints` | Ctrl+Shift+H |
+| `help` | F1 (janela com todos os atalhos em vigor) |
 
 No GNOME/Ubuntu, Ctrl+Alt+D é "mostrar área de trabalho" e não chega ao terminal; use Ctrl+Shift+O. Shift+PageUp e Shift+PageDown rolam o histórico e não são configuráveis.
 
