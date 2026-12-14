@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Glazeminal
+GenericName=Terminal
+Comment=Emulador de terminal com abas e splits
+Exec=glazeminal
+Icon=glazeminal
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;terminal;
+StartupNotify=true
+StartupWMClass=glazeminal

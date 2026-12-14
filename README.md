@@ -19,6 +19,8 @@
 | Ctrl+Alt+S | Sincronizar a digitação entre os painéis da aba |
 | Ctrl+Shift+arrastar | Mover o painel para um lado de outro |
 
+Instalar no menu do usuário, com ícone: `make install-desktop` (binário em `~/.local/bin`, ícones no tema hicolor e `glazeminal.desktop`). O ícone fica em `assets/icons/glazeminal.svg`; `make icons` regera os PNGs.
+
 Novo painel ou aba abre no diretório do painel em foco (OSC 7 ou o processo em primeiro plano).
 
 **Notas**

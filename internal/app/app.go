@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log"
 
+	"github.com/chmenegatti/glazeminal/assets/icons"
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/workspace"
 	"github.com/chmenegatti/glazeminal/ui"
@@ -73,6 +74,9 @@ func Run(opts Options) error {
 	defer srv.Close()
 	defer ws.Close()
 
+	// macOS: ícone do Dock. Linux e Windows: vem do .desktop / do executável
+	// (glaze devolve ErrIconUnsupported), então o erro é ignorado.
+	_ = glaze.SetAppIcon(icons.PNG256)
 	w.SetTitle("Glazeminal")
 	w.SetSize(1000, 700, glaze.HintNone)
 	u := srv.URL()
