@@ -4,7 +4,22 @@
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `explorando`. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
+**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fase 2a (abas e splits) pronta. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
+
+**Atalhos (padrão do Tilix)**
+
+| Atalho | Ação |
+|---|---|
+| Ctrl+Shift+T | Nova aba |
+| Ctrl+Shift+W | Fechar painel |
+| Ctrl+Alt+R / Ctrl+Alt+D | Dividir lado a lado / em cima e embaixo |
+| Alt+setas | Foco no painel vizinho |
+| Ctrl+Shift+X | Maximizar/restaurar o painel |
+| Ctrl+PageUp / Ctrl+PageDown | Aba anterior / próxima |
+| Ctrl+Alt+S | Sincronizar a digitação entre os painéis da aba |
+| Ctrl+Shift+arrastar | Mover o painel para um lado de outro |
+
+Novo painel ou aba abre no diretório do painel em foco (OSC 7 ou o processo em primeiro plano).
 
 **Notas**
 - Glaze: pure-Go port do webview/webview via purego; WKWebView (macOS), WebKitGTK (Linux), WebView2 (Windows). Projeto de fev/2026, 1 mantenedor.
