@@ -33,38 +33,54 @@ func Install(dir string) error {
 }
 
 // Inject devolve o comando e o ambiente com a integração ligada para o
-// shell de cmd (pelo nome do executável). Outros shells voltam iguais.
-// dir é onde Install gravou os scripts.
-func Inject(cmd, env []string, dir string) ([]string, []string) {
+// shell de cmd (pelo nome do executável). Outros shells, e shells com
+// argumentos além de -l/--login/-i (-c, -f, --norc…), voltam iguais.
+// dir é onde Install gravou os scripts; token vai nas marcas de comando
+// (GLAZEMINAL_TOKEN, que os scripts tiram do ambiente).
+func Inject(cmd, env []string, dir, token string) ([]string, []string) {
 	if len(cmd) == 0 {
 		return cmd, env
 	}
-	switch filepath.Base(cmd[0]) {
+	login := false
+	for _, a := range cmd[1:] {
+		switch a {
+		case "-l", "--login":
+			login = true
+		case "-i":
+		default:
+			return cmd, env
+		}
+	}
+	name := filepath.Base(cmd[0])
+	if name != "bash" && name != "zsh" && name != "fish" {
+		return cmd, env
+	}
+	env = setEnv(slices.Clone(env), "GLAZEMINAL_TOKEN", token)
+	switch name {
 	case "bash":
-		// argumentos próprios (-c, --norc, -il…): roda como veio
-		for _, a := range cmd[1:] {
-			if a != "-l" && a != "--login" {
-				return cmd, env
-			}
+		script := filepath.Join(dir, "bash", "glazeminal.bash")
+		if !login {
+			return []string{cmd[0], "--rcfile", script, "-i"}, env
 		}
-		out := slices.Clone(env)
-		if len(cmd) > 1 {
-			out = setEnv(out, "GLAZEMINAL_BASH_LOGIN", "1")
+		// login de verdade: no modo POSIX o bash lê só o $ENV; o script sai
+		// do modo POSIX e carrega profile/bash_profile
+		if orig, ok := getEnv(env, "ENV"); ok {
+			env = setEnv(env, "GLAZEMINAL_BASH_ENV", orig)
 		}
-		return []string{cmd[0], "--rcfile", filepath.Join(dir, "bash", "glazeminal.bash"), "-i"}, out
+		return []string{cmd[0], "--posix", "--login", "-i"}, setEnv(env, "ENV", script)
 	case "zsh":
 		orig, ok := getEnv(env, "ZDOTDIR")
 		if !ok || orig == "" {
 			orig, _ = getEnv(env, "HOME")
 		}
-		out := setEnv(slices.Clone(env), "ZDOTDIR", filepath.Join(dir, "zsh"))
+		out := setEnv(env, "ZDOTDIR", filepath.Join(dir, "zsh"))
 		return cmd, setEnv(out, "GLAZEMINAL_ZDOTDIR", orig)
 	case "fish":
 		prev, ok := getEnv(env, "XDG_DATA_DIRS")
 		if !ok || prev == "" {
 			prev = "/usr/local/share:/usr/share"
 		}
-		return cmd, setEnv(slices.Clone(env), "XDG_DATA_DIRS", filepath.Join(dir, "fish")+":"+prev)
+		return cmd, setEnv(env, "XDG_DATA_DIRS", filepath.Join(dir, "fish")+":"+prev)
 	}
 	return cmd, env
 }

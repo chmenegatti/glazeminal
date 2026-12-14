@@ -96,3 +96,20 @@ func TestRecycledLineLosesPrompt(t *testing.T) {
 		}
 	}
 }
+
+func TestOSC133Token(t *testing.T) {
+	var ev []Event
+	s := New(20, 3, Options{Event: func(e Event) { ev = append(ev, e) }})
+	s.Write([]byte("\x1b]133;C;glz=ab\x07\x1b]133;D;3;glz=ab\x07\x1b]133;C\x07\x1b]133;D;1\x07"))
+	want := []Event{EvCommandStart{Token: "ab"}, EvCommandEnd{Exit: 3, Token: "ab"}, EvCommandStart{}, EvCommandEnd{Exit: 1}}
+	var got []Event
+	for _, e := range ev {
+		switch e.(type) {
+		case EvCommandStart, EvCommandEnd:
+			got = append(got, e)
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("%+v", got)
+	}
+}

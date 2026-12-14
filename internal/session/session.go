@@ -30,6 +30,9 @@ type Options struct {
 	Env []string // ambiente base do filho; nil = o do processo
 	// OnCommand: comando terminou (OSC 133;D) depois de um 133;C, com a
 	// duração entre os dois. Chamado fora da trava da tela.
+	// Token, se não vazio, é o que a shell integration manda em OSC 133;C/D;
+	// marcas sem ele (saída de programas) não contam como comando.
+	Token     string
 	OnCommand func(exit int, d time.Duration)
 	// Open abre um alvo já validado pelo opener (nil = não abre)
 	Open       func(target string) error
@@ -178,8 +181,13 @@ func (s *Session) onEvent(e screen.Event) {
 	case screen.EvCwd:
 		s.noteCwd(ev)
 	case screen.EvCommandStart:
-		s.cmdStart = time.Now()
+		if ev.Token == s.o.Token {
+			s.cmdStart = time.Now()
+		}
 	case screen.EvCommandEnd:
+		if ev.Token != s.o.Token {
+			break
+		}
 		if !s.cmdStart.IsZero() && s.o.OnCommand != nil {
 			go s.o.OnCommand(ev.Exit, time.Since(s.cmdStart))
 		}

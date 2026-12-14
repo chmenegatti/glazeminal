@@ -378,7 +378,7 @@ func TestExplicitCmdNotInjected(t *testing.T) {
 func TestConfigShellInjected(t *testing.T) {
 	w, _, _ := newWS(t)
 	l := config.Fallback()
-	l.Config.Shell = []string{"bash", "-l"}
+	l.Config.Shell = []string{"bash"}
 	w.Apply(l)
 	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
 	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
@@ -393,7 +393,7 @@ func TestConfigShellInjected(t *testing.T) {
 	w.Apply(l)
 	act(w, "split", 1, nil)
 	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
-	if got := w.session(2).Cmd(); !reflect.DeepEqual(got, []string{"bash", "-l"}) {
+	if got := w.session(2).Cmd(); !reflect.DeepEqual(got, []string{"bash"}) {
 		t.Fatalf("desligado: cmd = %v", got)
 	}
 }

@@ -8,7 +8,7 @@ __glz_ran=
 __glz_status() {
 	local ret=$?
 	if [[ -n "$__glz_ran" ]]; then
-		builtin printf '\e]133;D;%s\a' "$ret"
+		builtin printf '\e]133;D;%s;glz=%s\a' "$ret" "$__glz_token"
 		__glz_ran=
 	fi
 	return $ret
@@ -38,10 +38,17 @@ __glz_urlenc() {
 
 __glz_preexec() {
 	__glz_ran=1
-	builtin printf '\e]133;C\a'
+	builtin printf '\e]133;C;glz=%s\a' "$__glz_token"
 }
 
 autoload -Uz add-zsh-hook
-add-zsh-hook precmd __glz_prompt
 add-zsh-hook preexec __glz_preexec
 precmd_functions=(__glz_status ${precmd_functions:#__glz_status})
+# Primeiro prompt: o .zshrc ainda não registrou os hooks dele, então
+# __glz_prompt entra pelo sched, que roda depois de todos os precmd; ele
+# mesmo se põe por último nos precmd para os prompts seguintes.
+if zmodload zsh/sched 2>/dev/null; then
+	sched +0 __glz_prompt
+else
+	add-zsh-hook precmd __glz_prompt
+fi

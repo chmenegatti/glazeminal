@@ -1,7 +1,19 @@
-# Glazeminal: shell integration para bash (carregado via --rcfile).
-# Carrega os arquivos de sempre e depois marca prompt e comandos com OSC 133.
-if [[ -n "$GLAZEMINAL_BASH_LOGIN" ]]; then
-	unset GLAZEMINAL_BASH_LOGIN
+# Glazeminal: shell integration para bash. Carregado via --rcfile ou, no
+# login, via $ENV com --posix (único jeito de um login de verdade ler um
+# arquivo nosso). Carrega os arquivos de sempre e depois marca prompt e
+# comandos com OSC 133.
+__glz_token="$GLAZEMINAL_TOKEN"
+unset GLAZEMINAL_TOKEN
+if shopt -qo posix; then
+	set +o posix
+	if [[ -n "${GLAZEMINAL_BASH_ENV+x}" ]]; then
+		ENV="$GLAZEMINAL_BASH_ENV"
+		unset GLAZEMINAL_BASH_ENV
+	else
+		unset ENV
+	fi
+fi
+if shopt -q login_shell; then
 	[[ -r /etc/profile ]] && builtin source /etc/profile
 	for __glz_f in ~/.bash_profile ~/.bash_login ~/.profile; do
 		if [[ -r "$__glz_f" ]]; then
@@ -22,7 +34,7 @@ if [[ $- == *i* && -z "$__glz_loaded" ]]; then
 	__glz_start() {
 		local ret=$?
 		if [[ -z "$__glz_first" ]]; then
-			builtin printf '\e]133;D;%s\a' "$ret"
+			builtin printf '\e]133;D;%s;glz=%s\a' "$ret" "$__glz_token"
 		fi
 		__glz_first=
 		return $ret
@@ -54,6 +66,7 @@ if [[ $- == *i* && -z "$__glz_loaded" ]]; then
 		# '# comentário' ou '&'
 		PROMPT_COMMAND=$'__glz_start\n'"$PROMPT_COMMAND"$'\n__glz_end'
 	fi
-	# PS0 sai depois de ler a linha e antes de executar
-	PS0="${PS0}\[\e]133;C\a\]"
+	# PS0 sai depois de ler a linha e antes de executar (sem \[ \]: o
+	# readline não processa PS0)
+	PS0="${PS0}\e]133;C;glz=${__glz_token}\a"
 fi

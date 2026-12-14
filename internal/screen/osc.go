@@ -21,8 +21,12 @@ type EvColorsChanged struct{}
 
 // EvCommandStart (OSC 133;C) e EvCommandEnd (OSC 133;D[;código]) marcam o
 // início da saída de um comando e o seu fim, vindos da shell integration.
-type EvCommandStart struct{}
-type EvCommandEnd struct{ Exit int }
+// Token é a opção glz=… que os scripts do Glazeminal mandam junto.
+type EvCommandStart struct{ Token string }
+type EvCommandEnd struct {
+	Exit  int
+	Token string
+}
 
 func (EvCommandStart) isEvent() {}
 func (EvCommandEnd) isEvent()   {}
@@ -263,10 +267,11 @@ func (s *Screen) osc(data []byte) {
 		case "A":
 			s.lines[s.cur.y].Prompt = true
 		case "C":
-			s.emit(EvCommandStart{})
+			s.emit(EvCommandStart{Token: markToken(param)})
 		case "D":
-			code, _ := strconv.Atoi(strings.SplitN(param, ";", 2)[0])
-			s.emit(EvCommandEnd{Exit: code})
+			code, opts, _ := strings.Cut(param, ";")
+			n, _ := strconv.Atoi(code)
+			s.emit(EvCommandEnd{Exit: n, Token: markToken(opts)})
 		}
 	case 8:
 		params, uri, ok := strings.Cut(arg, ";")
@@ -326,4 +331,14 @@ func (s *Screen) internLink(params, uri string) uint16 {
 	id := uint16(len(s.links))
 	s.linkID[key] = id
 	return id
+}
+
+// markToken acha glz=… nas opções k=v (separadas por ;) de um OSC 133.
+func markToken(opts string) string {
+	for _, o := range strings.Split(opts, ";") {
+		if v, ok := strings.CutPrefix(o, "glz="); ok {
+			return v
+		}
+	}
+	return ""
 }

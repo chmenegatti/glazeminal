@@ -8,6 +8,7 @@
 package workspace
 
 import (
+	"crypto/rand"
 	"fmt"
 	"log"
 	"os"
@@ -112,7 +113,11 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 			}
 			if c.Config.ShellIntegration {
 				if d, err := w.shellDir(); err == nil {
-					so.Cmd, so.Env = shellint.Inject(so.Cmd, os.Environ(), d)
+					so.Token = rand.Text()
+					so.Cmd, so.Env = shellint.Inject(so.Cmd, os.Environ(), d, so.Token)
+					if !slices.Contains(so.Env, "GLAZEMINAL_TOKEN="+so.Token) {
+						so.Token = "" // shell sem integração
+					}
 				} else {
 					log.Printf("glazeminal: shell integration: %v", err)
 				}

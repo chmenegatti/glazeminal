@@ -119,7 +119,7 @@ type Screen struct {
 	sel    selection
 	srch   search
 	gen    uint64 // muda quando o conteúdo deixa de bater com as posições (dropMatches)
-	pushed int64 // total de linhas já mandadas ao histórico (base das linhas absolutas)
+	pushed int64  // total de linhas já mandadas ao histórico (base das linhas absolutas)
 	sent   sentState
 }
 

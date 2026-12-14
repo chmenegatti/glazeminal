@@ -412,3 +412,25 @@ func TestSearchHandleReturnsFast(t *testing.T) {
 	}
 	waitFor(t, "resposta", func() bool { return k.hasControl(`"t":"search"`, `"count":0`) })
 }
+
+// Com Token, só C/D com o mesmo token contam (um cat de arquivo com
+// OSC 133 não gera aviso falso).
+func TestCommandTokenRequired(t *testing.T) {
+	got := make(chan int, 4)
+	script := `printf '\033]133;C\007'; sleep 0.2; printf '\033]133;D;7\007'; ` +
+		`printf '\033]133;C;glz=k1\007'; sleep 0.2; printf '\033]133;D;5;glz=k1\007'; sleep 5`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", script}, Cols: 80, Rows: 5, Out: newSink().out, Token: "k1",
+		OnCommand: func(exit int, d time.Duration) { got <- exit }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	select {
+	case e := <-got:
+		if e != 5 {
+			t.Fatalf("contou o comando sem token (saída %d)", e)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("comando com token não contou")
+	}
+}
