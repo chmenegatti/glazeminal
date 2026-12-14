@@ -71,14 +71,14 @@ Capturas da janela real em `docs/img/`, tiradas com `GDK_BACKEND=x11` e `import 
 | neovim | ok: `:set number`, `50G`, tema escuro via OSC 11, régua | [captura](img/nvim.png) + vtrun |
 | less | ok: `-N`, PageDown, busca `/150` | [captura](img/less.png) + vtrun |
 | fzf | ok: lista, filtro `77`, marcador, contador, linha divisória | [captura](img/fzf.png) + vtrun |
-| tmux | **pendente** (não instalado; ncurses com ACS agora funciona) | — |
-| htop | **pendente** (não instalado) | — |
-| mc | **pendente** (não instalado) | — |
-| lazygit | **pendente** (não instalado) | — |
+| tmux | ok: barra de status, painéis (validado pelo dono na janela) | janela |
+| htop | ok: barras de CPU/memória, cores, abas, rodapé F1–F10 (validado pelo dono) | janela |
+| mc | ok: painéis, bordas DEC, menus, rodapé (validado pelo dono) | janela |
+| lazygit | ok: painéis, bordas, diff colorido, pop-up (validado pelo dono) | janela |
 
 Achado e corrigido durante o checklist: o `_` sumia porque o glifo descia abaixo da altura da célula e era cortado no atlas. A linha de base agora sobe o bastante para o `_` caber (`ui/src/metrics.ts`).
 
-Também é manual a digitação com IME e dead keys (`ação`, `é`, `ç`, `ñ`), colar no vim e o mouse no htop/mc. O GNOME no Wayland não aceita injeção de teclas por XTest na janela, então só dá para testar na mão.
+Digitação com IME e dead keys (`ação`, `é`, `ç`, `ñ`), colar no vim e mouse no htop/mc: validados à mão pelo dono do projeto (o GNOME no Wayland não aceita injeção de teclas por XTest). Achados e corrigidos: clique do meio colava duas vezes; ícones Nerd Font saíam como quadrados.
 
 ## Desempenho
 

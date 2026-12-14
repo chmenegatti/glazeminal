@@ -169,7 +169,7 @@ Descartável. Responde: o WebView aguenta?
 
 **Seguir se:** vim, neovim, tmux, htop, less, fzf, mc e lazygit funcionam sem artefatos.
 
-**Estado (2026-12-13):** núcleo implementado na branch `fase1-nucleo-vt`. vim, neovim, less e fzf passam. tmux, htop, mc e lazygit não estão instalados nesta máquina. vttest ok em 80 colunas; esctest2 com 526/640. Parser a 792 MB/s; flood de 100 MB drena em ~1 s, sem desenho acima de 18 ms. Falta medir a latência por câmera (#16). Detalhes em [docs/conformidade.md](docs/conformidade.md).
+**Estado (2026-12-13):** núcleo implementado na branch `fase1-nucleo-vt`. vim, neovim, less, fzf, tmux, htop, mc e lazygit passam. vttest ok em 80 colunas; esctest2 com 526/640. Parser a 792 MB/s; flood de 100 MB drena em ~1 s, sem desenho acima de 18 ms. **Critério atendido**; a latência por câmera (#16) fica como medição de acompanhamento. Detalhes em [docs/conformidade.md](docs/conformidade.md).
 
 ### Fase 2 — Uso diário (3–4 semanas)
 - [ ] Abas, splits estilo Tilix, arrastar/redimensionar, herdar o cwd.
