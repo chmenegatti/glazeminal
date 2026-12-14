@@ -148,6 +148,8 @@ export interface InputCtx {
   windowKey?(e: KeyboardEvent): boolean;
   /** clique num painel */
   clicked?(v: PaneView): void;
+  /** a janela ganhou/perdeu o foco do teclado */
+  windowFocus?(on: boolean): void;
   /** Ctrl+Shift+arrastar: mover o painel */
   moveStart?(v: PaneView, e: MouseEvent): void;
 }
@@ -247,9 +249,8 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
     if (text) toPane({ t: 'paste', text });
   });
   const setFocus = (on: boolean) => {
-    const v = ctx.focused();
-    v?.renderer.setFocused(on);
-    toPane({ t: 'focus', in: on });
+    ctx.windowFocus?.(on);
+    ctx.send({ t: 'focus', in: on }); // o Go entrega ao painel em foco dele
   };
   ta.addEventListener('focus', () => setFocus(true));
   ta.addEventListener('blur', () => setFocus(false));

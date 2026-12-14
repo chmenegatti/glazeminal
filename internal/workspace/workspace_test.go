@@ -252,3 +252,25 @@ func TestSyncCloseKeyNotFannedOut(t *testing.T) {
 		t.Fatal("a tecla de fechar foi para o painel 2")
 	}
 }
+
+// Trocar o painel em foco avisa as aplicações com focus reporting (DECSET
+// 1004): FocusOut no que perdeu, FocusIn no que ganhou.
+func TestPaneFocusChangeReportsFocus(t *testing.T) {
+	w, _, _ := newWS(t, "sh", "-c", `printf '\033[?1004h'; exec cat -v`)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	time.Sleep(200 * time.Millisecond)
+	act(w, "split", 1, nil) // foco vai para o 2
+	waitFor(t, "FocusOut no 1", func() bool { return strings.Contains(w.session(1).Dump(), "^[[O") })
+	time.Sleep(200 * time.Millisecond)
+	act(w, "focus", 1, nil)
+	waitFor(t, "FocusIn no 1", func() bool { return strings.Contains(w.session(1).Dump(), "^[[I") })
+	waitFor(t, "FocusOut no 2", func() bool { return strings.Contains(w.session(2).Dump(), "^[[O") })
+	// janela sem foco: troca de painel não manda FocusIn
+	w.Handle(bridge.ClientMsg{T: "focus", In: false})
+	act(w, "focus", 2, nil)
+	time.Sleep(200 * time.Millisecond)
+	if strings.Contains(w.session(2).Dump(), "^[[I") {
+		t.Fatal("FocusIn com a janela sem foco")
+	}
+}

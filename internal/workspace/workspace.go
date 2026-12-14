@@ -37,6 +37,9 @@ type Workspace struct {
 	next   layout.PaneID
 	quit   bool
 	winTit string
+
+	winFocus  bool          // a janela tem o foco do teclado
+	paneFocus layout.PaneID // painel que recebeu o último FocusIn
 }
 
 // layoutMsg é o controle {t:"layout"} mandado ao front.
@@ -48,7 +51,7 @@ type layoutMsg struct {
 
 func New(o Options) *Workspace {
 	w := &Workspace{o: o, lay: layout.New(), sess: map[layout.PaneID]*session.Session{},
-		titles: map[layout.PaneID]string{}, sizes: map[layout.PaneID][2]int{}}
+		titles: map[layout.PaneID]string{}, sizes: map[layout.PaneID][2]int{}, winFocus: true}
 	w.out.Store(&o.Out)
 	return w
 }
@@ -123,9 +126,18 @@ func (w *Workspace) closePane(id layout.PaneID) {
 	w.publish()
 }
 
-// publish manda o layout e atualiza o título da janela.
+// publish manda o layout, atualiza o título da janela e avisa a troca de
+// painel em foco (FocusOut/FocusIn para apps com DECSET 1004).
 func (w *Workspace) publish() {
 	w.mu.Lock()
+	var lost, gained *session.Session
+	if f := w.lay.Focused(); f != w.paneFocus {
+		lost, gained = w.sess[w.paneFocus], w.sess[f]
+		w.paneFocus = f
+		if !w.winFocus {
+			lost, gained = nil, nil
+		}
+	}
 	msg := layoutMsg{T: "layout", Layout: w.lay.Snapshot(), Titles: map[layout.PaneID]string{}}
 	for k, v := range w.titles {
 		msg.Titles[k] = v
@@ -137,6 +149,12 @@ func (w *Workspace) publish() {
 	changed := title != w.winTit
 	w.winTit = title
 	w.mu.Unlock()
+	if lost != nil {
+		lost.Handle(bridge.ClientMsg{T: "focus", In: false})
+	}
+	if gained != nil {
+		gained.Handle(bridge.ClientMsg{T: "focus", In: true})
+	}
 	w.send(bridge.EncodeControl(msg))
 	if changed && w.o.OnTitle != nil {
 		w.o.OnTitle(title)
@@ -154,6 +172,7 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.input(m)
 	case "focus": // foco da janela: vai para o painel em foco
 		w.mu.Lock()
+		w.winFocus = m.In
 		s := w.sess[w.lay.Focused()]
 		w.mu.Unlock()
 		if s != nil {

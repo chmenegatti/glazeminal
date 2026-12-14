@@ -24,6 +24,7 @@ export class Panes {
   private kb?: Keyboard;
   private resizeTimer = 0;
   private booted = false;
+  private winFocus = true;
 
   constructor(
     private tabbar: HTMLElement,
@@ -49,6 +50,17 @@ export class Panes {
     if (!a) return false;
     this.ctx.send({ t: 'action', ...a });
     return true;
+  }
+
+  setWindowFocus(on: boolean): void {
+    this.winFocus = on;
+    this.paintFocus();
+  }
+
+  /** cursor cheio só no painel em foco com a janela em foco */
+  private paintFocus(): void {
+    const f = this.focused();
+    for (const e of this.entries.values()) e.view.renderer.setFocused(this.winFocus && e.view === f);
   }
 
   clicked(v: PaneView): void {
@@ -217,6 +229,7 @@ export class Panes {
       }
     }
     if (!tab.zoomed) for (const d of dividers(tab.root, area)) this.addDivider(d);
+    this.paintFocus();
     this.kb?.placeIME();
   }
 
