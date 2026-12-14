@@ -1,0 +1,135 @@
+package config
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+)
+
+type events struct {
+	mu   sync.Mutex
+	list []struct {
+		l   Loaded
+		err error
+	}
+}
+
+func (e *events) add(l Loaded, err error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.list = append(e.list, struct {
+		l   Loaded
+		err error
+	}{l, err})
+}
+
+// wait espera um evento novo que satisfaça cond.
+func (e *events) wait(t *testing.T, what string, cond func(Loaded, error) bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	seen := 0
+	for time.Now().Before(deadline) {
+		e.mu.Lock()
+		for ; seen < len(e.list); seen++ {
+			if cond(e.list[seen].l, e.list[seen].err) {
+				e.list = e.list[seen+1:]
+				e.mu.Unlock()
+				return
+			}
+		}
+		e.mu.Unlock()
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timeout esperando %s", what)
+}
+
+func startWatch(t *testing.T, dir string) *events {
+	t.Helper()
+	ev := &events{}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	ready := make(chan struct{})
+	go func() {
+		if err := Watch(ctx, dir, ev.add, ready); err != nil {
+			t.Error(err)
+		}
+	}()
+	<-ready
+	return ev
+}
+
+func write(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadMissingDirIsDefault(t *testing.T) {
+	l, err := Load(filepath.Join(t.TempDir(), "nada"))
+	if err != nil || l.Config.Scrollback != Default().Scrollback || l.Theme.Name != "Glazeminal" {
+		t.Fatalf("%+v %v", l, err)
+	}
+}
+
+func TestLoadUnknownThemeWarns(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "config.toml"), "[theme]\nname = \"nao-existe\"\n")
+	l, err := Load(dir)
+	if err != nil || l.Theme.Name != "Glazeminal" || len(l.Warnings) != 1 {
+		t.Fatalf("%+v %v", l, err)
+	}
+}
+
+func TestWatchReloadsOnWrite(t *testing.T) {
+	dir := t.TempDir()
+	ev := startWatch(t, dir)
+	write(t, filepath.Join(dir, "config.toml"), "scrollback = 500\n")
+	ev.wait(t, "scrollback 500", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 500 })
+}
+
+func TestWatchCreatesDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "glazeminal")
+	ev := startWatch(t, dir)
+	write(t, filepath.Join(dir, "config.toml"), "scrollback = 7\n")
+	ev.wait(t, "scrollback 7", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 7 })
+}
+
+func TestWatchSurvivesRenameSave(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "config.toml")
+	write(t, cfg, "scrollback = 1\n")
+	ev := startWatch(t, dir)
+	write(t, cfg+".tmp", "scrollback = 2\n")
+	if err := os.Rename(cfg+".tmp", cfg); err != nil {
+		t.Fatal(err)
+	}
+	ev.wait(t, "rename", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 2 })
+	os.Remove(cfg)
+	ev.wait(t, "apagado = padrão", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == Default().Scrollback })
+	write(t, cfg, "scrollback = 3\n")
+	ev.wait(t, "recriado", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 3 })
+}
+
+func TestWatchSyntaxErrorThenFix(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "config.toml")
+	ev := startWatch(t, dir)
+	write(t, cfg, "[font\n")
+	ev.wait(t, "erro", func(_ Loaded, err error) bool { return err != nil })
+	write(t, cfg, "[font]\nsize = 20\n")
+	ev.wait(t, "corrigido", func(l Loaded, err error) bool { return err == nil && l.Config.Font.Size == 20 })
+}
+
+func TestWatchThemeFileChange(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "config.toml"), "[theme]\nname = \"meu\"\n")
+	themes := filepath.Join(dir, "themes")
+	writeTheme(t, themes, "meu.toml", "foreground = \"#ffffff\"\nbackground = \"#000001\"\n"+ansi16)
+	ev := startWatch(t, dir)
+	writeTheme(t, themes, "meu.toml", "foreground = \"#ffffff\"\nbackground = \"#000002\"\n"+ansi16)
+	ev.wait(t, "tema novo", func(l Loaded, err error) bool { return err == nil && l.Theme.BG == 2 })
+}
