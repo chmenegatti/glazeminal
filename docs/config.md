@@ -27,6 +27,10 @@ shell_integration = true
 # ou com a janela sem foco, gera notificação. 0 desliga (0–86 400).
 notify_after = 10
 
+# Reabre abas, splits e o diretório de cada painel da última vez (ver
+# "Restauração de sessão").
+restore_session = true
+
 [font]
 family = "JetBrains Mono"  # vazio = pilha padrão (JetBrains Mono, Nerd Fonts, DejaVu Sans Mono…)
 size = 14                  # 6–72; Ctrl+= / Ctrl+- / Ctrl+0 partem daqui
@@ -121,6 +125,16 @@ Os scripts emitem OSC 133 (início do prompt, início e fim de cada comando, com
 Não há injeção quando o comando vem de `glazeminal -- comando`, para outros shells (sh, dash, nu…) nem quando `shell` tem argumentos além de `-l`, `--login` e `-i` (por exemplo `bash -c 'tmux new -A'` ou `zsh -f`): eles rodam como estão.
 
 As marcas de comando levam um código aleatório de cada painel, que o script tira do ambiente; uma sequência OSC 133 vinda de outro lugar (um `cat` de arquivo) não conta como comando nem gera aviso.
+
+## Restauração de sessão
+
+Com `restore_session = true` (padrão), fechar a janela e abrir de novo traz de volta as abas, os splits (direção e proporção), a aba ativa, o painel em foco, o zoom, o sync e o diretório de cada painel, cada um com um shell novo. O histórico, os títulos e os programas que estavam rodando não voltam.
+
+- O estado fica em `$XDG_STATE_HOME/glazeminal/session.json` (padrão `~/.local/state/glazeminal/session.json`, permissão 0600) e é gravado a cada mudança e ao fechar a janela. Ele guarda só caminhos de diretório.
+- Sair do último shell (`exit` e uma tecla, ou Ctrl+Shift+W no último painel) apaga o arquivo: a próxima abertura começa limpa.
+- Diretório que não existe mais abre no `$HOME`. Arquivo ilegível ou com mais de 32 painéis é ignorado (abre uma aba normal).
+- `glazeminal -- comando` não lê, não grava e não apaga a sessão. Com uma janela já aberta, a segunda abre sem restaurar e sem gravar.
+- `restore_session = false` desliga a leitura e a gravação (o arquivo antigo fica onde está).
 
 ## Busca, hints e links
 

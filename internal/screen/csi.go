@@ -74,6 +74,7 @@ func (s *Screen) esc(inter []byte, final byte) {
 				l.Cells[x] = Cell{Ch: 'E'}
 			}
 			l.Wrapped = false
+			l.WidePad = false
 		}
 		s.markAll()
 		s.cur.x, s.cur.y = 0, 0
@@ -118,6 +119,8 @@ func (s *Screen) fullReset() {
 	s.top, s.bot = 0, s.rows-1
 	s.leaveAlt()
 	s.modes = defaultModes()
+	clear(s.specialSet[:])
+	s.sca, s.sace = 0, 0
 	s.modes.CursorStyle, s.modes.CursorBlink = s.baseCursor, s.baseBlink
 	s.appCursor = false
 	s.kitty = [2][]uint8{}
@@ -127,6 +130,7 @@ func (s *Screen) fullReset() {
 	for _, l := range s.lines {
 		l.clear(0, s.cols, 0)
 		l.Wrapped = false
+		l.WidePad = false
 	}
 	s.resetTabs()
 	s.markAll()
@@ -310,13 +314,21 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 		first := s.lines[top]
 		first.clear(0, s.cols, s.cur.pen.BG)
 		first.Wrapped = false
+		first.WidePad = false
 		copy(s.lines[top:bot], s.lines[top+1:bot+1])
 		s.lines[bot] = first
 	}
 	s.markRange(top, bot)
 }
 
-func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {}
+func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {
+	if priv == 0 && len(inter) == 1 && inter[0] == '$' && final == 'q' && p.Len() == 0 {
+		s.decrqss(string(data))
+	}
+	if priv == 0 && len(inter) == 1 && inter[0] == '+' && final == 'q' && p.Len() == 0 {
+		s.xtgettcap(string(data))
+	}
+}
 
 // xtwinops responde ao que faz sentido sem mexer na janela: tamanho em
 // células (18, 19) e pilha de títulos (22, 23). O resto é ignorado.

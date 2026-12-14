@@ -75,6 +75,18 @@ func (s *Screen) syncActive() bool {
 	return s.modes.SyncOutput
 }
 
+// SyncDeadline diz quando o sync output (2026) ligado expira; false se
+// estiver desligado. Quem manda frames agenda um redesenho para esse
+// instante, senão um app que liga o 2026 e fica quieto congela a tela.
+func (s *Screen) SyncDeadline() (time.Time, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.syncActive() {
+		return time.Time{}, false
+	}
+	return s.syncStart.Add(syncTimeout), true
+}
+
 // --- tela alternativa ---
 
 func (s *Screen) altIdx() int {
@@ -88,6 +100,9 @@ func (s *Screen) enterAlt(clear bool) {
 	if s.modes.AltScreen {
 		return
 	}
+	// cursor da principal: âncora do reflow num resize dentro da alternativa
+	// (o 1049 também o restaura ao sair)
+	s.altCursor = s.cur
 	s.mainLines = s.lines
 	if len(s.altLines) != s.rows || (len(s.altLines) > 0 && len(s.altLines[0].Cells) != s.cols) {
 		s.altLines = make([]*Line, s.rows)
@@ -97,11 +112,13 @@ func (s *Screen) enterAlt(clear bool) {
 	}
 	s.lines = s.altLines
 	s.modes.AltScreen = true
+	s.sel.active = false
 	s.dropMatches()
 	if clear {
 		for _, l := range s.lines {
 			l.clear(0, s.cols, s.cur.pen.BG)
 			l.Wrapped = false
+			l.WidePad = false
 		}
 	}
 	s.lastOK = false
@@ -116,6 +133,7 @@ func (s *Screen) leaveAlt() {
 	s.lines = s.mainLines
 	s.mainLines = nil
 	s.modes.AltScreen = false
+	s.sel.active = false
 	s.dropMatches()
 	s.lastOK = false
 	s.markAll()
@@ -175,10 +193,7 @@ func (s *Screen) setDECMode(mode int, on bool) {
 		}
 	case 1049:
 		if on {
-			if !s.modes.AltScreen {
-				s.altCursor = s.cur
-				s.enterAlt(true)
-			}
+			s.enterAlt(true)
 		} else if s.modes.AltScreen {
 			s.leaveAlt()
 			s.cur = s.altCursor
@@ -263,6 +278,8 @@ func (s *Screen) csiPrivate(p *vt.Params, priv byte, final byte) {
 			v, _ := p.Raw(i)
 			s.setDECMode(v, final == 'h')
 		}
+	case priv == '?' && final == 'n' && p.Get(0, 0) != 6:
+		s.decdsr(p)
 	case priv == '?' && final == 'n' && p.Get(0, 0) == 6:
 		y := s.cur.y
 		if s.cur.origin {
@@ -357,6 +374,12 @@ func (s *Screen) csiInter(p *vt.Params, priv byte, inter []byte, final byte) {
 		}
 	case inter[0] == '!' && final == 'p' && priv == 0: // DECSTR
 		s.softReset()
+	case inter[0] == '"' && final == 'q' && priv == 0: // DECSCA (só guardado)
+		s.sca = p.Get(0, 0)
+	case inter[0] == '*' && final == 'x' && priv == 0: // DECSACE (só guardado)
+		s.sace = p.Get(0, 0)
+	case inter[0] == '#' && final == '|' && priv == 0: // XTREPORTSGR
+		s.xtreportsgr(p)
 	}
 }
 

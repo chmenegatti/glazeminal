@@ -16,14 +16,18 @@ func (s *Screen) Resize(cols, rows int) {
 		return
 	}
 	s.dropMatches()
+	rf := s.reflow
+	if cols == s.cols { // só a altura: nada a refluir
+		rf = func(l []*Line, c cursor, _, rows int) ([]*Line, cursor) { return s.resizeRows(l, c, rows) }
+	}
 	if s.modes.AltScreen {
 		mc := s.altCursor
-		s.mainLines, mc = s.reflow(s.mainLines, mc, cols, rows)
+		s.mainLines, mc = rf(s.mainLines, mc, cols, rows)
 		s.altCursor = mc
 		s.lines = cropLines(s.lines, s.cols, cols, rows)
 		s.altLines = nil
 	} else {
-		s.lines, s.cur = s.reflow(s.lines, s.cur, cols, rows)
+		s.lines, s.cur = rf(s.lines, s.cur, cols, rows)
 		s.altLines = nil
 	}
 	oldTabs := s.tabs
@@ -60,6 +64,45 @@ func cropLines(lines []*Line, oldCols, cols, rows int) []*Line {
 	return out
 }
 
+// resizeRows muda só a altura: o mesmo resultado do reflow com a mesma
+// largura, mas movendo linhas entre o histórico e a tela, sem copiar o
+// histórico inteiro.
+func (s *Screen) resizeRows(lines []*Line, cur cursor, rows int) ([]*Line, cursor) {
+	// linhas vazias abaixo do cursor não são conteúdo (como no reflow)
+	last := len(lines) - 1
+	for last > cur.y && lineBlank(lines[last]) && !lines[last-1].Wrapped {
+		last--
+	}
+	content := lines[:last+1]
+	total, curRow := s.sb.n+len(content), s.sb.n+cur.y
+	start := max(0, total-rows)
+	if curRow < start { // cursor tem de ficar visível
+		start = curRow
+	}
+	if k := start - s.sb.n; k > 0 {
+		for _, l := range content[:k] {
+			s.sb.push(l)
+			s.pushed++
+		}
+		content = content[k:]
+	} else if k < 0 {
+		pulled := make([]*Line, -k)
+		for i := len(pulled) - 1; i >= 0; i-- {
+			pulled[i] = s.sb.pop()
+			s.pushed--
+		}
+		content = append(pulled, content...)
+	}
+	s.sel.active = false
+	screen := make([]*Line, rows)
+	n := copy(screen, content)
+	for i := n; i < rows; i++ {
+		screen[i] = newLine(s.cols, 0)
+	}
+	cur.y = curRow - start
+	return screen, cur
+}
+
 // reflow reagrupa histórico + tela em linhas lógicas e as quebra de novo.
 func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cursor) {
 	// 1. todas as linhas físicas: histórico + tela
@@ -93,7 +136,11 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 				curOff++
 			}
 		}
-		acc = append(acc, l.Cells...)
+		cells := l.Cells
+		if l.Wrapped && l.WidePad && len(cells) > 0 && i != curRow {
+			cells = cells[:len(cells)-1]
+		}
+		acc = append(acc, cells...)
 		if !l.Wrapped || i == len(phys)-1 {
 			n := len(acc)
 			for n > 0 && isBlankCell(&acc[n-1]) {
@@ -129,14 +176,11 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 			}
 			w := 1
 			if c.Attr&WideHead != 0 {
-				w = 2
-				if cols < 2 {
-					w = 1
-					c.Attr &^= WideHead
-				}
+				w = 2 // cols >= MinCols = 2: sempre cabe
 			}
 			if x+w > cols {
 				l.Wrapped = true
+				l.WidePad = x < cols
 				out = append(out, l)
 				l = newLine(cols, 0)
 				x = 0

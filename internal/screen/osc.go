@@ -205,6 +205,10 @@ func (s *Screen) osc(data []byte) {
 		changed := false
 		for i := 0; i+1 < len(parts); i += 2 {
 			idx, err := strconv.Atoi(parts[i])
+			if err == nil && idx >= 256 && idx < 256+len(s.special) {
+				s.specialColor(4, idx, idx-256, parts[i+1])
+				continue
+			}
 			if err != nil || idx < 0 || idx > 255 {
 				continue
 			}
@@ -244,13 +248,31 @@ func (s *Screen) osc(data []byte) {
 			clear(s.appSet[:256])
 		} else {
 			for _, p := range strings.Split(arg, ";") {
-				if i, err := strconv.Atoi(p); err == nil && i >= 0 && i < 256 {
+				if i, err := strconv.Atoi(p); err == nil && i >= 256 && i < 256+len(s.special) {
+					s.specialSet[i-256] = false
+				} else if err == nil && i >= 0 && i < 256 {
 					s.palette.Colors[i] = s.base.Colors[i]
 					s.appSet[i] = false
 				}
 			}
 		}
 		s.colorsChanged()
+	case 5: // cores especiais (0 negrito, 1 sublinhado, 2 piscar, 3 inverso, 4 itálico)
+		parts := strings.Split(arg, ";")
+		for i := 0; i+1 < len(parts); i += 2 {
+			if c, err := strconv.Atoi(parts[i]); err == nil && c >= 0 && c < len(s.special) {
+				s.specialColor(5, c, c, parts[i+1])
+			}
+		}
+	case 105:
+		if arg == "" {
+			clear(s.specialSet[:])
+		}
+		for _, p := range strings.Split(arg, ";") {
+			if c, err := strconv.Atoi(p); err == nil && c >= 0 && c < len(s.special) {
+				s.specialSet[c] = false
+			}
+		}
 	case 110, 111, 112:
 		*s.dynColor(n - 100) = *s.base.dynColorOf(n - 100)
 		s.appSet[256+n-110] = false
@@ -302,6 +324,23 @@ func (s *Screen) osc(data []byte) {
 			target = "c"
 		}
 		s.emit(EvClipboard{Target: target, Data: d})
+	}
+}
+
+// specialColor consulta ("?") ou troca a cor especial c, respondendo no
+// OSC de origem com o índice usado (5;c ou 4;256+c). Sem efeito no desenho:
+// só guardada para quem consulta.
+func (s *Screen) specialColor(osc, idx, c int, spec string) {
+	if spec == "?" {
+		v := s.palette.FG
+		if s.specialSet[c] {
+			v = s.special[c]
+		}
+		s.reply(fmt.Appendf(nil, "\x1b]%d;%d;%s\x1b\\", osc, idx, colorReply(v)))
+		return
+	}
+	if v, ok := parseColor(spec); ok {
+		s.special[c], s.specialSet[c] = v, true
 	}
 }
 

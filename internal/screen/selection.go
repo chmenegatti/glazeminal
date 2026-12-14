@@ -50,6 +50,32 @@ func (s *Screen) toSelPos(p Point) selPos {
 	return selPos{col: min(max(p.Col, 0), s.cols-1), abs: s.absOfVisible(min(max(p.Row, 0), s.rows-1))}
 }
 
+// SelectAll seleciona do início do histórico (na tela alternativa, do topo
+// da tela) até o último caractere não vazio da tela.
+func (s *Screen) SelectAll() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	first := s.pushed - int64(s.sb.n)
+	if s.modes.AltScreen {
+		first = s.pushed
+	}
+	last, col := s.pushed, 0
+	for y := s.rows - 1; y >= 0; y-- {
+		if !lineBlank(s.lines[y]) {
+			last = s.pushed + int64(y)
+			for x := s.cols - 1; x >= 0; x-- {
+				if !isBlankCell(&s.lines[y].Cells[x]) {
+					col = x
+					break
+				}
+			}
+			break
+		}
+	}
+	s.sel = selection{active: true, mode: SelChar, anchor: selPos{0, first}, head: selPos{col, last}}
+	s.markAll()
+}
+
 func (s *Screen) SelectStart(p Point, mode SelMode) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -117,18 +143,27 @@ func (s *Screen) selRange() (selPos, selPos) {
 	return a, b
 }
 
-func (s *Screen) selected(col int, abs int64) bool {
+func (s *Screen) selected(col int, abs int64) bool { return s.selMatcher()(col, abs) }
+
+// selMatcher calcula o intervalo da seleção uma vez (na seleção por
+// palavra ou linha isso varre as linhas das pontas) e devolve o teste por
+// célula; o TakeFrame usa um por frame.
+func (s *Screen) selMatcher() func(col int, abs int64) bool {
 	if !s.sel.active {
-		return false
+		return func(int, int64) bool { return false }
 	}
 	if s.sel.mode == SelBlock {
 		a, b := s.sel.anchor, s.sel.head
-		return abs >= min(a.abs, b.abs) && abs <= max(a.abs, b.abs) &&
-			col >= min(a.col, b.col) && col <= max(a.col, b.col)
+		return func(col int, abs int64) bool {
+			return abs >= min(a.abs, b.abs) && abs <= max(a.abs, b.abs) &&
+				col >= min(a.col, b.col) && col <= max(a.col, b.col)
+		}
 	}
 	a, b := s.selRange()
-	p := selPos{col, abs}
-	return !before(p, a) && !before(b, p)
+	return func(col int, abs int64) bool {
+		p := selPos{col, abs}
+		return !before(p, a) && !before(b, p)
+	}
 }
 
 // rowTouchesSel diz se a linha absoluta está dentro da seleção.

@@ -23,10 +23,12 @@ type Config struct {
 	ShellIntegration bool
 	// NotifyAfter: segundos de comando para avisar ao terminar fora de vista (0 = nunca)
 	NotifyAfter int
-	Font        Font
-	Theme       ThemeRef
-	Cursor      Cursor
-	Keys        map[string]Keys // ação → teclas normalizadas
+	// RestoreSession reabre abas, splits e cwds da última sessão
+	RestoreSession bool
+	Font           Font
+	Theme          ThemeRef
+	Cursor         Cursor
+	Keys           map[string]Keys // ação → teclas normalizadas
 }
 
 type Font struct {
@@ -83,7 +85,7 @@ var Actions = []string{
 
 func Default() Config {
 	return Config{
-		Scrollback: 10_000, ShellIntegration: true, NotifyAfter: 10,
+		Scrollback: 10_000, ShellIntegration: true, NotifyAfter: 10, RestoreSession: true,
 		Font:   Font{Size: 14, LineHeight: 1.2},
 		Theme:  ThemeRef{Name: "glazeminal"},
 		Cursor: Cursor{Style: "block", Blink: true},
@@ -133,6 +135,7 @@ type file struct {
 	Scrollback *int    `toml:"scrollback"`
 	ShellInt   *bool   `toml:"shell_integration"`
 	NotifyAft  *int    `toml:"notify_after"`
+	Restore    *bool   `toml:"restore_session"`
 	Font       struct {
 		Family     *string  `toml:"family"`
 		Size       *float64 `toml:"size"`
@@ -184,6 +187,9 @@ func Parse(data []byte) (Config, []string, error) {
 	}
 	if v := f.ShellInt; v != nil {
 		c.ShellIntegration = *v
+	}
+	if v := f.Restore; v != nil {
+		c.RestoreSession = *v
 	}
 	if v := f.Font.Family; v != nil {
 		c.Font.Family = strings.TrimSpace(*v)

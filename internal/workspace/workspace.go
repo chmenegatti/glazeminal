@@ -35,7 +35,20 @@ type Options struct {
 	Notify func(title, body string) error
 	// Open abre um link ou arquivo já validado (nil = não abre)
 	Open func(target string) error
+	// State guarda a sessão entre aberturas (nil = não lê, não grava, não
+	// apaga: instância com -- cmd ou sem o lock do arquivo)
+	State StateStore
 }
+
+// StateStore é o arquivo da sessão (internal/state.Store).
+type StateStore interface {
+	Load() (layout.Saved, error)
+	Save(layout.Saved) error
+	Remove() error
+}
+
+// saveDelay junta mudanças seguidas numa gravação só.
+var saveDelay = time.Second
 
 type Workspace struct {
 	o   Options
@@ -50,7 +63,7 @@ type Workspace struct {
 	quit   bool
 	winTit string
 
-	cfg    *config.Loaded // nil = padrões (sem config.toml)
+	cfg    *config.Loaded         // nil = padrões (sem config.toml)
 	notice string                 // aviso de config em vigor ("" = nenhum)
 	shDir  string                 // scripts da shell integration (shellDir)
 	active map[layout.PaneID]bool // painéis com aviso de comando longo pendente
@@ -58,6 +71,12 @@ type Workspace struct {
 
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn
+
+	cwds        map[layout.PaneID]string // último cwd conhecido (vale com o shell morto)
+	saveT       *time.Timer              // gravação pendente (debounce)
+	savePending bool                     // saveT armado e ainda não disparou
+	removed     bool                     // o usuário fechou o último painel: não grava mais
+	stMu        sync.Mutex               // serializa gravar e apagar o arquivo
 }
 
 // layoutMsg é o controle {t:"layout"} mandado ao front.
@@ -70,7 +89,8 @@ type layoutMsg struct {
 
 func New(o Options) *Workspace {
 	w := &Workspace{o: o, lay: layout.New(), sess: map[layout.PaneID]*session.Session{},
-		titles: map[layout.PaneID]string{}, sizes: map[layout.PaneID][2]int{}, winFocus: true}
+		titles: map[layout.PaneID]string{}, sizes: map[layout.PaneID][2]int{}, winFocus: true,
+		cwds: map[layout.PaneID]string{}}
 	w.out.Store(&o.Out)
 	return w
 }
@@ -103,7 +123,9 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 		OnTitle:   func(t string) { w.setTitle(id, t) },
 		OnClose:   func() { w.closePane(id) },
 		OnCommand: func(exit int, d time.Duration) { w.commandDone(id, exit, d) },
-		Open:      w.o.Open,
+		// a tela está travada aqui: anota em outra goroutine
+		OnCwd: func(p string) { go w.noteCwd(id, p) },
+		Open:  w.o.Open,
 	}
 	if c := w.cfg; c != nil {
 		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade
@@ -133,6 +155,7 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 	}
 	w.sess[id] = s
 	w.sizes[id] = [2]int{cols, rows}
+	w.cwds[id] = dir
 	return id, nil
 }
 
@@ -140,7 +163,7 @@ func (w *Workspace) setTitle(id layout.PaneID, t string) {
 	w.mu.Lock()
 	w.titles[id] = t
 	w.mu.Unlock()
-	w.publish()
+	w.publishTo(w.send) // título não entra na sessão salva: não agenda gravação
 }
 
 // closePane mata a sessão e tira o painel do layout.
@@ -154,6 +177,7 @@ func (w *Workspace) closePane(id layout.PaneID) {
 	delete(w.sess, id)
 	delete(w.titles, id)
 	delete(w.sizes, id)
+	delete(w.cwds, id)
 	w.lay.Close(id)
 	last := len(w.sess) == 0 && !w.quit
 	if last {
@@ -162,6 +186,7 @@ func (w *Workspace) closePane(id layout.PaneID) {
 	w.mu.Unlock()
 	s.Close()
 	if last {
+		w.dropState()
 		if w.o.OnQuit != nil {
 			w.o.OnQuit()
 		}
@@ -172,7 +197,10 @@ func (w *Workspace) closePane(id layout.PaneID) {
 
 // publish manda o layout, atualiza o título da janela e avisa a troca de
 // painel em foco (FocusOut/FocusIn para apps com DECSET 1004).
-func (w *Workspace) publish() { w.publishTo(w.send) }
+func (w *Workspace) publish() {
+	w.publishTo(w.send)
+	w.scheduleSave()
+}
 
 func (w *Workspace) publishTo(send func([]byte)) {
 	w.mu.Lock()
@@ -245,6 +273,11 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 func (w *Workspace) resize(m bridge.ClientMsg) {
 	w.mu.Lock()
 	if len(w.sess) == 0 && !w.quit && len(w.lay.Tabs) == 0 {
+		if w.restore(m.Cols, m.Rows) {
+			w.mu.Unlock()
+			w.publish()
+			return
+		}
 		id, err := w.startPane(w.o.Dir, m.Cols, m.Rows)
 		if err == nil {
 			w.lay.NewTab(id)
@@ -308,6 +341,10 @@ func (w *Workspace) action(m bridge.ClientMsg) {
 	}
 	var closeID layout.PaneID
 	switch m.Action {
+	case "open-config":
+		w.mu.Unlock()
+		w.openConfig()
+		return
 	case "new-tab", "split":
 		dir, size := w.o.Dir, [2]int{80, 24}
 		if s := w.sess[p]; s != nil {
@@ -430,9 +467,10 @@ func (w *Workspace) Notice(text string) {
 // conhece, e só depois as sessões reenviam a tela inteira. Um frame antigo
 // que escape antes do layout é descartado e coberto pelo reenvio.
 func (w *Workspace) Reattach(out func([]byte)) {
-	// Enquanto config, aviso e layout vão direto ao front novo, o que os
-	// painéis emitirem é descartado: cada um reenvia o frame completo no
-	// s.Reattach abaixo. Assim nenhum frame chega antes do layout.
+	// Enquanto config, aviso e layout vão direto ao front novo, o que sair
+	// por w.send é descartado. Cada sessão troca a saída para o front novo
+	// e invalida a tela de uma vez (session.Reattach), então nenhum delta
+	// chega antes do frame cheio nem antes do layout.
 	discard := func([]byte) {}
 	w.out.Store(&discard)
 	w.sendConfigTo(out)
@@ -443,7 +481,6 @@ func (w *Workspace) Reattach(out func([]byte)) {
 		out(bridge.EncodeControl(map[string]string{"t": "notice", "text": n}))
 	}
 	w.publishTo(out)
-	w.out.Store(&out)
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))
 	for _, s := range w.sess {
@@ -451,8 +488,9 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	}
 	w.mu.Unlock()
 	for _, s := range ss {
-		s.Reattach(w.send)
+		s.Reattach(out)
 	}
+	w.out.Store(&out)
 }
 
 // commandDone avisa (notificação + marca na aba) quando um comando longo
@@ -518,6 +556,12 @@ func (w *Workspace) shellDir() (string, error) {
 
 // Close encerra todas as sessões.
 func (w *Workspace) Close() {
+	w.mu.Lock()
+	if w.saveT != nil {
+		w.saveT.Stop()
+	}
+	w.mu.Unlock()
+	w.saveNow() // antes de matar as sessões: o cwd vem do /proc dos shells
 	w.mu.Lock()
 	if w.shDir != "" {
 		defer os.RemoveAll(w.shDir)

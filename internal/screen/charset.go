@@ -7,8 +7,11 @@ var decGraphics = [32]rune{
 	'⎺', '⎻', '─', '⎼', '⎽', '├', '┤', '┴', '┬', '│', '≤', '≥', 'π', '≠', '£', '·',
 }
 
-// graphicsActive diz se o conjunto em GL é o DEC Special Graphics.
-func (s *Screen) graphicsActive() bool { return s.cur.charset[s.cur.gl&3] == '0' }
+// Conjuntos em charset[G]: 0 = ASCII, '0' = DEC Special Graphics,
+// 'A' = British (94), 'L' = Latin-1 suplementar (96, ESC - A etc.).
+
+// glSet devolve o conjunto em GL.
+func (s *Screen) glSet() byte { return s.cur.charset[s.cur.gl&3] }
 
 func mapGraphics(r rune) rune {
 	if r >= 0x5f && r <= 0x7e {
@@ -17,18 +20,39 @@ func mapGraphics(r rune) rune {
 	return r
 }
 
-// designate trata ESC ( ) * + <final>: G0..G3 recebem um conjunto.
-// Só o DEC Special Graphics ('0') muda algo; o resto vale como ASCII.
+// mapCharset traduz um byte ASCII imprimível pelo conjunto em GL.
+func mapCharset(set byte, c byte) rune {
+	switch set {
+	case '0':
+		return mapGraphics(rune(c))
+	case 'A':
+		if c == '#' {
+			return '£'
+		}
+	case 'L':
+		return rune(c) + 0x80 // 0x20..0x7f → 0xa0..0xff
+	}
+	return rune(c)
+}
+
+// designate trata ESC ( ) * + <final> (conjuntos de 94) e ESC - . / <final>
+// (conjuntos de 96, G1..G3). Finais desconhecidos valem como ASCII.
 func (s *Screen) designate(inter, final byte) bool {
-	g := map[byte]int{'(': 0, ')': 1, '*': 2, '+': 3}
-	i, ok := g[inter]
-	if !ok {
-		return false
+	if i, ok := map[byte]int{'(': 0, ')': 1, '*': 2, '+': 3}[inter]; ok {
+		switch final {
+		case '0', 'A':
+			s.cur.charset[i] = final
+		default:
+			s.cur.charset[i] = 0
+		}
+		return true
 	}
-	if final == '0' {
-		s.cur.charset[i] = '0'
-	} else {
+	if i, ok := map[byte]int{'-': 1, '.': 2, '/': 3}[inter]; ok {
 		s.cur.charset[i] = 0
+		if final == 'A' {
+			s.cur.charset[i] = 'L'
+		}
+		return true
 	}
-	return true
+	return false
 }

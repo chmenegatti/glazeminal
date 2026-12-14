@@ -138,6 +138,7 @@ type ClientMsg struct {
 	Delta int          `json:"delta,omitempty"`
 	N     int          `json:"n,omitempty"`
 	Sel   *SelMsg      `json:"sel,omitempty"`
+	All   bool         `json:"all,omitempty"` // t:"select": selecionar tudo
 	In    bool         `json:"in,omitempty"`
 	Kind  string       `json:"kind,omitempty"` // t:"open": url ou path
 	Link  int          `json:"link,omitempty"` // t:"open-at": id OSC 8 da célula no front

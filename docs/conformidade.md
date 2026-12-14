@@ -28,7 +28,7 @@ Os dois rodaram sem janela pelo `vtrun`: vttest 2.7 (20251205), compilado dos fo
 |------|-----------|
 | 1. Movimentos de cursor | ok, exceto a moldura em 132 colunas (a largura é a da janela) |
 | 2. Recursos de tela | ok: wrap, tabs, regiões de scroll, origin mode, SGR, DECSC/DECRC com DEC Special Graphics. As telas "132 column mode" ficam com 80 colunas |
-| 3. Conjuntos de caracteres | DEC Special Graphics ok. British (`ESC ( A`, `#`→`£`) e Latin-1 via SO não são mapeados (raros em UTF-8) |
+| 3. Conjuntos de caracteres | DEC Special Graphics, British (`ESC ( A`, `#`→`£`) e Latin-1 suplementar via SO (`ESC - A`) mapeados; os dois últimos conferidos por teste unitário na Fase 2d |
 | 6. Relatórios | DSR 5/6, DA1, DA2, DA3 e DECREQTPARM ok. O vttest marca o `52` (clipboard) do DA1 como desconhecido |
 | 8. VT102 (inserir/apagar) | ok em 80 colunas; a segunda passada presume 132 colunas |
 | 11.6. Cores ISO 6429 | ok: SGR 0, BCE em ED/EL/ECH |
@@ -47,19 +47,18 @@ bin/vtrun -cols 80 -rows 25 -script <(printf 'waitexit 20m\n') -- \
   python3 esctest.py --expected-terminal=xterm --xterm-checksum=400 --timeout=0.3 --force --logfile=esctest.log
 ```
 
-**526 de 640 passam (82%)**; 12 são bugs conhecidos do próprio esctest e 102 falham. A primeira rodada deu 275: sem DECRQCRA o esctest não lê a tela, e sem `CSI 18 t` nem começa.
+**613 de 640 passam (96%)** na rodada da Fase 2d (2026-12-14); 8 são bugs conhecidos do próprio esctest e 19 falham. Na Fase 1 eram 526; a primeira rodada deu 275 (sem DECRQCRA o esctest não lê a tela, e sem `CSI 18 t` nem começa).
 
 | Falhas | Categoria | Destino |
 |--------|-----------|---------|
 | 18 | XtermWinops (mover, redimensionar, iconificar, ler título) | fora do escopo; ler o título fica desligado de propósito (vetor de ataque) |
-| 44 | DECCARA/DECRARA (atributos em retângulo, VT420) | Fase 2, se algum app pedir |
-| 11 | DECRQSS (consulta de SGR, DECSTBM, DECSCUSR…) | Fase 2 |
-| 15 | SGR lido por `XTREPORTSGR` (extensão do xterm) | Fase 2, junto com o DECRQSS |
-| 9 | DECDSR (variantes ?xx n do VT420) | Fase 2 |
-| 3 | OSC 5 / 105 (cores especiais) | Fase 2 |
-| 2 | RIS do modo de título, DECID | DECID corrigido depois desta rodada |
+| 1 | RIS do modo de título (`test_RIS_ResetTitleMode`) | fora do escopo: o teste lê o título da janela |
 
-Corrigido durante a rodada: DECRQCRA, XTWINOPS 18/19/22/23, DECID.
+Entraram na Fase 2d: DECRQSS (SGR, DECSTBM, DECSCUSR, DECSCA, DECSCL, DECSACE, linha de status), XTREPORTSGR, DECDSR (variantes `?xx n` do VT420), cores especiais em OSC 5/105 e em OSC 4 a partir do índice 256, e XTGETTCAP só para `Co` (o esctest acha as cores especiais por ele).
+
+Os 44 testes de DECCARA/DECRARA passaram a passar com o XTREPORTSGR, mas as duas sequências **não** foram implementadas (o teste só confere o SGR lido de volta). Ficam para quando algum app pedir. DECSLRM no DECRQSS responde "desconhecido": não há margens laterais (DECLRMM).
+
+Corrigido durante a rodada da Fase 1: DECRQCRA, XTWINOPS 18/19/22/23, DECID.
 
 ## Apps
 

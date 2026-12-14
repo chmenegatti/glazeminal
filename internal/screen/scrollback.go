@@ -14,10 +14,12 @@ func (r *ring) push(l *Line) *Line {
 		return l
 	}
 	if r.n < r.cap {
-		if len(r.buf) < r.cap {
+		// append só quando o buffer está justo; depois de um pop sobra
+		// espaço dentro dele (len > n) e a posição é (start+n) % len
+		if r.n == len(r.buf) {
 			r.buf = append(r.buf, l)
 		} else {
-			r.buf[(r.start+r.n)%r.cap] = l
+			r.buf[(r.start+r.n)%len(r.buf)] = l
 		}
 		r.n++
 		return nil
@@ -30,6 +32,18 @@ func (r *ring) push(l *Line) *Line {
 
 // at devolve a linha i, com 0 = a mais antiga.
 func (r *ring) at(i int) *Line { return r.buf[(r.start+i)%len(r.buf)] }
+
+// pop tira e devolve a linha mais nova (nil se vazio).
+func (r *ring) pop() *Line {
+	if r.n == 0 {
+		return nil
+	}
+	i := (r.start + r.n - 1) % len(r.buf)
+	l := r.buf[i]
+	r.buf[i] = nil
+	r.n--
+	return l
+}
 
 func (r *ring) reset() { r.buf, r.start, r.n = nil, 0, 0 }
 
@@ -77,7 +91,7 @@ func (s *Screen) toScrollback(l *Line) *Line {
 		return newLine(s.cols, s.cur.pen.BG)
 	}
 	old.clear(0, s.cols, s.cur.pen.BG)
-	old.Wrapped, old.Prompt = false, false
+	old.Wrapped, old.Prompt, old.WidePad = false, false, false
 	return old
 }
 

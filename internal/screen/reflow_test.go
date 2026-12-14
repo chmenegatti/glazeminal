@@ -94,3 +94,69 @@ func TestResizeCursorOnWideTailKeepsContent(t *testing.T) {
 		t.Fatalf("tela após resize:\n%s", d)
 	}
 }
+
+func TestResizeRowsOnlyKeepsLines(t *testing.T) {
+	s := New(20, 10, Options{})
+	for i := range 100 {
+		fmt.Fprintf(s, "l%03d", i)
+		if i < 99 {
+			s.Write([]byte("\r\n"))
+		}
+	}
+	oldest := s.sb.at(0)
+	s.Resize(20, 15)
+	if s.sb.at(0) != oldest || s.sb.n != 85 {
+		t.Fatalf("crescer: histórico realocado ou errado (n=%d)", s.sb.n)
+	}
+	s.Resize(20, 8)
+	if s.sb.at(0) != oldest || s.sb.n != 92 {
+		t.Fatalf("encolher: histórico realocado ou errado (n=%d)", s.sb.n)
+	}
+	var want []string
+	for i := 92; i < 100; i++ {
+		want = append(want, fmt.Sprintf("l%03d", i))
+	}
+	if got := s.Dump(); got != strings.Join(want, "\n")+"\ncursor=4,7" {
+		t.Fatalf("tela:\n%s", got)
+	}
+}
+
+func TestResizeRowsOnlyCursorAtTop(t *testing.T) {
+	s := New(20, 10, Options{})
+	s.Write([]byte("a\r\nb\x1b[H"))
+	s.Resize(20, 1)
+	if got := s.Dump(); got != "a\ncursor=0,0" {
+		t.Fatalf("cursor no topo deveria ficar visível: %q", got)
+	}
+	s.Resize(20, 10)
+	if got := s.Dump(); got != "a\ncursor=0,0" {
+		t.Fatalf("crescer de volta: %q", got)
+	}
+}
+
+func fillHistory(s *Screen, n int) {
+	for i := range n {
+		fmt.Fprintf(s, "linha %05d com algum texto para encher a largura\r\n", i)
+	}
+}
+
+func BenchmarkResizeRowsOnly(b *testing.B) {
+	s := New(80, 24, Options{})
+	fillHistory(s, 10_000)
+	b.ResetTimer()
+	for i := range b.N {
+		s.Resize(80, 24+i%2)
+	}
+}
+
+func BenchmarkTakeFrameWordSelection(b *testing.B) {
+	s := New(200, 60, Options{})
+	fillHistory(s, 100)
+	s.SelectStart(Point{Col: 3, Row: 0}, SelWord)
+	s.SelectExtend(Point{Col: 10, Row: 59})
+	b.ResetTimer()
+	for range b.N {
+		s.Invalidate()
+		s.TakeFrame()
+	}
+}

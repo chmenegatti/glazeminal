@@ -477,3 +477,121 @@ func TestPromptKeyForwardedInAltScreen(t *testing.T) {
 	s.Handle(bridge.ClientMsg{T: "prompt", Delta: -1, Key: &input.Key{Code: "ArrowUp", Key: "ArrowUp", Mods: 5, Kind: input.Press}})
 	waitFor(t, "tecla no app", func() bool { return strings.Contains(s.scr.Dump(), "1b 5b 31 3b 36 41") })
 }
+
+func TestSyncTimeoutFlushesWhenQuiet(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033[?2026hX'; sleep 3`}, Cols: 20, Rows: 3, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "X na tela", func() bool { return strings.HasPrefix(s.scr.Dump(), "X") })
+	c0 := k.count()
+	deadline := time.Now().Add(time.Second)
+	for k.count() == c0 {
+		if time.Now().After(deadline) {
+			t.Fatal("sync output expirou mas nenhum frame saiu com o app quieto")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// firstFrame guarda o primeiro frame binário que chegar.
+type firstFrame struct {
+	mu  sync.Mutex
+	got []byte
+}
+
+func (f *firstFrame) out(b []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.got == nil && b[0] == 'F' {
+		f.got = append([]byte(nil), b...)
+	}
+}
+
+func (f *firstFrame) frame() []byte { f.mu.Lock(); defer f.mu.Unlock(); return f.got }
+
+func TestReattachFirstFrameIsFull(t *testing.T) {
+	k := newSink()
+	const rows = 5
+	s, err := Start(Options{Cmd: []string{"yes"}, Cols: 20, Rows: rows, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() { // front que confirma tudo: mantém os frames saindo
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				s.Handle(bridge.ClientMsg{T: "ack", N: 2})
+				time.Sleep(200 * time.Microsecond)
+			}
+		}
+	}()
+	waitFor(t, "saída do yes", func() bool { return k.count() > 3 })
+	for i := range 50 {
+		f := &firstFrame{}
+		s.Reattach(f.out)
+		waitFor(t, "frame no front novo", func() bool { return f.frame() != nil })
+		b := f.frame()
+		flags, n := b[19], int(b[28])|int(b[29])<<8
+		if flags&1 == 0 || n != rows {
+			t.Fatalf("rodada %d: primeiro frame é delta (paleta=%v, linhas=%d)", i, flags&1 != 0, n)
+		}
+	}
+}
+
+func TestResizeClampsPTY(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "read x; stty size; sleep 2"}, Cols: 20, Rows: 3, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Handle(bridge.ClientMsg{T: "resize", Cols: 70000, Rows: 70000})
+	s.write([]byte("\n"))
+	waitFor(t, "stty size", func() bool { return strings.Contains(s.scr.Dump(), "500 1000") })
+}
+
+func TestSelectAllMsg(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf 'um\\r\\ndois'; sleep 3"}, Cols: 20, Rows: 3, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "dois") })
+	s.Handle(bridge.ClientMsg{T: "select", All: true})
+	if got := s.scr.SelectionText(); got != "um\ndois" {
+		t.Fatalf("seleção = %q", got)
+	}
+}
+
+func TestCopyLinkMsg(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033]8;;https://x.test/a\033\\link\033]8;;\033\\ https://y.test/b'; sleep 3`}, Cols: 40, Rows: 3, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "y.test") })
+	copied := func() string {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		for i := len(k.ctl) - 1; i >= 0; i-- {
+			if strings.Contains(k.ctl[i], `"t":"copy"`) {
+				return k.ctl[i]
+			}
+		}
+		return ""
+	}
+	s.Handle(bridge.ClientMsg{T: "copy-link", Sel: &bridge.SelMsg{Op: "open", Col: 1, Row: 0}})
+	waitFor(t, "link OSC 8 copiado", func() bool { return strings.Contains(copied(), "https://x.test/a") })
+	s.Handle(bridge.ClientMsg{T: "copy-link", Sel: &bridge.SelMsg{Op: "open", Col: 10, Row: 0}})
+	waitFor(t, "URL solta copiada", func() bool { return strings.Contains(copied(), "https://y.test/b") })
+}

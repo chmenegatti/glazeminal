@@ -86,3 +86,40 @@ func BenchmarkScrollFlood(b *testing.B) {
 		s.Write(data)
 	}
 }
+
+func TestRingPopThenPushNotFull(t *testing.T) {
+	r := ring{cap: 10}
+	lines := make([]*Line, 6)
+	for i := range lines {
+		lines[i] = newLine(2, 0)
+		r.push(lines[i])
+	}
+	if r.pop() != lines[5] {
+		t.Fatal("pop devolveu a linha errada")
+	}
+	extra := newLine(2, 0)
+	r.push(extra)
+	for i := range r.n {
+		if r.at(i) == nil {
+			t.Fatalf("at(%d) = nil depois de pop+push", i)
+		}
+	}
+	if r.at(5) != extra {
+		t.Fatal("a linha nova não ficou no fim")
+	}
+}
+
+func TestResizeTallerThenOutputThenNarrow(t *testing.T) {
+	s := New(20, 5, Options{})
+	for i := range 10 {
+		fmt.Fprintf(s, "a%02d\r\n", i)
+	}
+	s.Resize(20, 8)
+	for i := range 10 {
+		fmt.Fprintf(s, "b%02d\r\n", i)
+	}
+	s.Resize(15, 8) // antes: nil no histórico e panic no reflow
+	if !strings.Contains(s.Dump(), "b09") {
+		t.Fatalf("tela: %q", s.Dump())
+	}
+}

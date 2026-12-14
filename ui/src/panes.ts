@@ -2,8 +2,9 @@
 // layout que vem do Go, mais barra de abas e divisores arrastáveis.
 import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
-import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type PaneView } from './input';
-import { chordOf, DEFAULT_KEYS, Keymap } from './keys';
+import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type MenuAt, type PaneView } from './input';
+import { chordOf, DEFAULT_KEYS, Keymap, windowAction } from './keys';
+import { ContextMenu, menuItems, urlAt } from './contextmenu';
 import { HelpOverlay } from './help';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
@@ -138,6 +139,33 @@ export class Panes {
 
   private keys: Record<string, string[]> = DEFAULT_KEYS; // atalhos em vigor (ajuda)
   private help?: HelpOverlay;
+  private menu = new ContextMenu();
+
+  /** botão direito no painel v: menu no ponto (x, y) */
+  contextMenu(v: PaneView, x: number, y: number, at: MenuAt): void {
+    this.hints?.destroy();
+    this.hints = undefined;
+    const items = menuItems(this.keys, { hasSelection: v.renderer.hasSelection(), link: at.link !== 0 || urlAt(at.text, at.col) });
+    this.menu.open(x, y, items, (id) => this.runMenu(v, id, at), () => this.kb?.focus());
+  }
+
+  private runMenu(v: PaneView, id: string, at: MenuAt): void {
+    const pane = v.pane;
+    const sel = { op: 'open', col: at.col, row: at.row, mode: 0 };
+    switch (id) {
+      case 'copy': this.ctx.send({ t: 'copy', pane }); return;
+      case 'paste': void this.kb?.pasteClipboard(pane); return;
+      case 'select_all': this.ctx.send({ t: 'select', pane, all: true }); return;
+      case 'open_link': this.ctx.send({ t: 'open-at', pane, sel, link: at.link, text: at.text }); return;
+      case 'copy_link': this.ctx.send({ t: 'copy-link', pane, sel, link: at.link, text: at.text }); return;
+      case 'search': this.openSearch(v); return;
+      case 'hints': this.ctx.send({ t: 'hints', pane }); return;
+      case 'help': this.toggleHelp(); return;
+      case 'open_config': this.ctx.send({ t: 'action', action: 'open-config' }); return;
+    }
+    const a = windowAction(id); // split_right, split_down, new_tab, close
+    if (a) this.ctx.send({ t: 'action', ...a, pane });
+  }
 
   /** abre ou fecha a ajuda (F1) */
   toggleHelp(): void {
@@ -152,6 +180,10 @@ export class Panes {
 
   /** teclado enquanto os hints ou a ajuda estão na tela */
   captureKey(e: KeyboardEvent): boolean {
+    if (this.menu.isOpen) {
+      if (e.type === 'keydown') this.swallow.add(e.code);
+      return this.menu.key(e);
+    }
     if (e.type === 'keyup') {
       if (this.swallow.delete(e.code)) return true;
       return this.hints !== undefined || this.help !== undefined;

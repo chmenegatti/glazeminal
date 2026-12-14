@@ -1,5 +1,6 @@
 // Entrada do front: teclado (com IME e dead keys via textarea), atalhos
 // locais, mouse (relato ou seleção), roda, foco e resize.
+import { rightClickOpensMenu } from './contextmenu';
 import { DEFAULT_KEYS, Keymap } from './keys';
 import type { Renderer } from './renderer';
 
@@ -150,7 +151,13 @@ export interface InputCtx {
   openSearch?(v: PaneView): void;
   /** Ctrl+Shift+arrastar: mover o painel */
   moveStart?(v: PaneView, e: MouseEvent): void;
+  /** botão direito: menu de contexto no ponto (x, y da janela) */
+  contextMenu?(v: PaneView, x: number, y: number, at: MenuAt): void;
 }
+
+/** Onde o menu de contexto foi aberto: célula, link OSC 8 e texto da linha
+ * (para abrir ou copiar o link sob o mouse). */
+export interface MenuAt { col: number; row: number; link: number; text: string }
 
 const FONT_DEFAULT = 14;
 
@@ -325,6 +332,10 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     const c = cell(e);
     const link = r.linkAt(c.col, c.row);
     const openAt = () => send({ t: 'open-at', sel: { op: 'open', col: c.col, row: c.row, mode: 0 }, link, text: r.rowText(c.row) });
+    if (rightClickOpensMenu(e, modes.mouse) && ctx.contextMenu) {
+      ctx.contextMenu(v, e.clientX, e.clientY, { col: c.col, row: c.row, link, text: r.rowText(c.row) });
+      return;
+    }
     const how = ctrlClickOpens(e, modes.mouse, link);
     if (how === 'now') { openAt(); return; }
     toOpen = how === 'release' ? openAt : null;

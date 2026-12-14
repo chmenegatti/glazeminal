@@ -165,7 +165,7 @@ Descartável. Responde: o WebView aguenta?
 - [x] Parser completo (§3.1), tela, scrollback, reflow e tela alternativa.
 - [x] Renderer: atlas de glifos, cores, estilos, cursor, seleção e caracteres largos/emoji.
 - [x] Teclado (incluindo o protocolo do kitty), mouse, clipboard, bracketed paste.
-- [x] Suite: golden + fuzz + `vttest` (menus 1, 2, 3, 6, 8, 11.6) + `esctest2` (526/640) — [docs/conformidade.md](docs/conformidade.md).
+- [x] Suite: golden + fuzz + `vttest` (menus 1, 2, 3, 6, 8, 11.6) + `esctest2` (526/640 na Fase 1; 613/640 na 2d) — [docs/conformidade.md](docs/conformidade.md).
 
 **Seguir se:** vim, neovim, tmux, htop, less, fzf, mc e lazygit funcionam sem artefatos.
 
@@ -175,7 +175,7 @@ Descartável. Responde: o WebView aguenta?
 - [x] Abas, splits estilo Tilix, arrastar/redimensionar, herdar o cwd. Input sincronizado. Plano 2a ([docs/superpowers/plans/2026-12-13-fase2a-paineis.md](docs/superpowers/plans/2026-12-13-fase2a-paineis.md)); aviso de comando longo (#29) foi para o 2c, junto da shell integration.
 - [x] Config TOML com hot reload, temas embutidos, fontes, atalhos. Plano 2b ([docs/superpowers/plans/2026-12-14-fase2b-config.md](docs/superpowers/plans/2026-12-14-fase2b-config.md)); referência em [docs/config.md](docs/config.md). Ligaduras e lista de fontes (`fc-list`) ficam para a Fase 3.
 - [x] Shell integration (bash/zsh/fish), busca no scrollback, hints, hyperlinks. Plano 2c ([docs/superpowers/plans/2026-12-14-fase2c-produtividade.md](docs/superpowers/plans/2026-12-14-fase2c-produtividade.md)), com o aviso de comando longo (#29).
-- [ ] Restauração de sessão (2d, com #75 e #76).
+- [x] Restauração de sessão, conformidade restante (#75, esctest2 613/640) e menores da Fase 1 (#76). Plano 2d ([docs/superpowers/plans/2026-12-14-fase2d.md](docs/superpowers/plans/2026-12-14-fase2d.md)), com o menu de contexto no botão direito.
 
 **Seguir se:** você usa como terminal principal por 2 semanas sem voltar para outro.
 

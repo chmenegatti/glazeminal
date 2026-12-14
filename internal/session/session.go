@@ -46,6 +46,9 @@ type Options struct {
 	OnTitle    func(string)
 	OnClose    func()         // tecla depois que o processo terminou
 	OnExit     func(code int) // o processo terminou (a mensagem já está na tela)
+	// OnCwd recebe o caminho de cada OSC 7 local aceito. Chamado com a
+	// tela travada: quem recebe não pode chamar de volta a sessão.
+	OnCwd func(path string)
 }
 
 type Session struct {
@@ -68,6 +71,8 @@ type Session struct {
 	searchQ      chan func() // buscas em ordem (searchLoop)
 	searchMu     sync.Mutex
 	searchCancel context.CancelFunc
+
+	syncTimer bool // redesenho agendado para o fim do sync output (s.mu)
 
 	kick    chan struct{}
 	replies chan []byte
@@ -116,6 +121,7 @@ func Start(o Options) (*Session, error) {
 	if o.Dir == "" {
 		o.Dir, _ = os.UserHomeDir()
 	}
+	o.Cols, o.Rows = screen.ClampSize(o.Cols, o.Rows)
 	s := &Session{o: o, kick: make(chan struct{}, 1), replies: make(chan []byte, 256),
 		done: make(chan int, 1), stop: make(chan struct{}), searchQ: make(chan func(), 16)}
 	s.out.Store(&o.Out)
@@ -250,12 +256,24 @@ func (s *Session) flushLoop() {
 		}
 		f := s.scr.TakeFrame()
 		if f == nil {
+			if d, ok := s.scr.SyncDeadline(); ok && !s.syncTimer {
+				s.syncTimer = true
+				time.AfterFunc(time.Until(d)+time.Millisecond, func() {
+					s.mu.Lock()
+					s.syncTimer = false
+					s.mu.Unlock()
+					s.poke()
+				})
+			}
 			s.mu.Unlock()
 			continue
 		}
 		s.inflight++
 		s.seq++
 		seq := s.seq
+		// out lido junto com o TakeFrame: um frame tirado antes de um
+		// Reattach vai para o front antigo, nunca na frente do frame cheio
+		out := *s.out.Load()
 		var ctl []byte
 		if m := s.modesNow(); s.sentMods == nil || *s.sentMods != m {
 			s.sentMods = &m
@@ -263,9 +281,9 @@ func (s *Session) flushLoop() {
 		}
 		s.mu.Unlock()
 		if ctl != nil {
-			s.send(ctl)
+			out(ctl)
 		}
-		s.send(bridge.EncodeFrame(s.o.Pane, seq, f))
+		out(bridge.EncodeFrame(s.o.Pane, seq, f))
 	}
 }
 
@@ -285,13 +303,15 @@ func (s *Session) modesNow() modesMsg {
 func (s *Session) Done() <-chan int { return s.done }
 
 // Reattach prepara a sessão para um front novo (recarga da página).
+// A troca de saída e a invalidação acontecem sob s.mu, a mesma trava do
+// TakeFrame no flushLoop: o primeiro frame do front novo é o cheio.
 func (s *Session) Reattach(out func([]byte)) {
-	s.out.Store(&out)
 	s.mu.Lock()
+	s.out.Store(&out)
 	s.inflight = 0
 	s.sentMods = nil
-	s.mu.Unlock()
 	s.scr.Invalidate()
+	s.mu.Unlock()
 	s.poke()
 }
 
@@ -338,8 +358,9 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		}
 	case "resize":
 		if m.Cols > 0 && m.Rows > 0 {
-			s.scr.Resize(m.Cols, m.Rows)
-			pty.Setsize(s.ptmx, &pty.Winsize{Cols: uint16(m.Cols), Rows: uint16(m.Rows)})
+			cols, rows := screen.ClampSize(m.Cols, m.Rows)
+			s.scr.Resize(cols, rows)
+			pty.Setsize(s.ptmx, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
 		}
 	case "scroll":
 		s.scroll(m.Delta)
@@ -352,6 +373,12 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 	case "open-at":
 		if m.Sel != nil {
 			s.openAt(screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}, m.Link, m.Text)
+		}
+	case "copy-link": // menu de contexto: copia o que o Ctrl+clique abriria
+		if m.Sel != nil {
+			if target, ok := s.linkAt(screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}, m.Link, m.Text); ok {
+				s.send(bridge.EncodeControl(map[string]any{"t": "copy", "pane": s.o.Pane, "text": target}))
+			}
 		}
 	case "prompt":
 		// na tela alternativa não há prompts: a tecla do atalho vai ao app
@@ -367,7 +394,9 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		s.scr.SearchClear()
 		s.poke()
 	case "select":
-		if m.Sel != nil {
+		if m.All {
+			s.scr.SelectAll()
+		} else if m.Sel != nil {
 			p := screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}
 			switch m.Sel.Op {
 			case "start":
@@ -415,6 +444,14 @@ func (s *Session) openAt(p screen.Point, link int, row string) {
 		s.open(uri, "url")
 		return
 	}
+	if h, ok := s.hintAt(p, row); ok {
+		s.open(h.Text, h.Kind)
+	}
+}
+
+// hintAt acha a URL ou o caminho existente sob p na linha mandada pelo
+// front (ou na da tela do Go).
+func (s *Session) hintAt(p screen.Point, row string) (hints.Hint, bool) {
 	var line []rune
 	if row != "" {
 		line = []rune(row)
@@ -425,13 +462,34 @@ func (s *Session) openAt(p screen.Point, link int, row string) {
 		if (h.Kind == "url" || h.Kind == "path") && p.Col >= h.Col && p.Col < h.Col+h.Len {
 			if h.Kind == "path" {
 				if _, err := opener.Target(h.Text, h.Kind, s.Cwd()); err != nil {
-					return
+					return hints.Hint{}, false
 				}
 			}
-			s.open(h.Text, h.Kind)
-			return
+			return h, true
 		}
 	}
+	return hints.Hint{}, false
+}
+
+// linkAt devolve o que o Ctrl+clique em p abriria: o link OSC 8, a URL ou
+// o caminho absoluto.
+func (s *Session) linkAt(p screen.Point, link int, row string) (string, bool) {
+	uri, ok := s.scr.LinkByID(link)
+	if !ok && link == 0 {
+		uri, ok = s.scr.LinkAt(p)
+	}
+	if ok {
+		return uri, true
+	}
+	h, ok := s.hintAt(p, row)
+	if !ok {
+		return "", false
+	}
+	if h.Kind == "path" {
+		t, err := opener.Target(h.Text, h.Kind, s.Cwd())
+		return t, err == nil
+	}
+	return h.Text, true
 }
 
 // search: Delta 0 = busca nova com Text; ±1 = próxima mais antiga/nova.
