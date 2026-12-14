@@ -232,3 +232,23 @@ func TestReattachSendsLayoutFirst(t *testing.T) {
 		mu.Unlock()
 	}
 }
+
+// Com sync, a tecla que fecha o painel em foco (processo encerrado) não pode
+// ir para os outros painéis: um Enter ali executaria o que está digitado.
+func TestSyncCloseKeyNotFannedOut(t *testing.T) {
+	w, _, _ := newWS(t, "cat")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil)
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	act(w, "focus", 1, nil)
+	w.Handle(bridge.ClientMsg{T: "key", Pane: 1, Key: &input.Key{Code: "KeyC", Key: "c", Mods: input.Ctrl, Kind: input.Press}})
+	waitFor(t, "fim do 1", func() bool { return strings.Contains(w.session(1).Dump(), "código") })
+	act(w, "sync", 0, nil)
+	w.Handle(bridge.ClientMsg{T: "text", Pane: 1, Text: "vazou"})
+	waitFor(t, "painel 1 fechado", func() bool { return w.session(1) == nil })
+	time.Sleep(100 * time.Millisecond)
+	if strings.Contains(w.session(2).Dump(), "vazou") {
+		t.Fatal("a tecla de fechar foi para o painel 2")
+	}
+}

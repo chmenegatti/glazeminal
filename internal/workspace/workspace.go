@@ -213,6 +213,9 @@ func (w *Workspace) input(m bridge.ClientMsg) {
 		}
 	}
 	w.mu.Unlock()
+	if len(targets) > 0 && targets[0].Exited() {
+		targets = targets[:1] // a tecla só fecha o painel em foco
+	}
 	for i, s := range targets {
 		if i > 0 && s.Exited() {
 			continue
