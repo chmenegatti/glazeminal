@@ -192,11 +192,15 @@ func (w *Workspace) resize(m bridge.ClientMsg) {
 	}
 }
 
-// input manda teclas/texto ao painel e, com sync na aba, aos outros painéis
-// vivos da mesma aba. Painel encerrado só fecha com tecla dirigida a ele.
+// input manda teclas/texto ao painel em foco e, com sync na aba, aos outros
+// painéis vivos da mesma aba. O foco é o do Go, não o m.Pane: o front pode
+// mandar uma tecla antes de receber o layout de uma ação de foco, e a ordem
+// das mensagens no WS é a ordem em que o usuário agiu. Painel encerrado só
+// fecha com tecla dirigida a ele.
 func (w *Workspace) input(m bridge.ClientMsg) {
-	p := layout.PaneID(m.Pane)
 	w.mu.Lock()
+	p := w.lay.Focused()
+	m.Pane = uint32(p)
 	targets := []*session.Session{}
 	if s := w.sess[p]; s != nil {
 		targets = append(targets, s)

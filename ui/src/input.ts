@@ -29,11 +29,49 @@ export function localShortcut(e: KeyboardEvent): Shortcut | null {
   return null;
 }
 
+export interface WindowAction { action: string; dir?: 0 | 1; side?: 0 | 1 | 2 | 3 }
+
+/** Atalhos de janela (padrão do Tilix; configuráveis na Fase 2b). */
+export function actionFor(e: KeyboardEvent): WindowAction | null {
+  const c = e.ctrlKey, s = e.shiftKey, a = e.altKey;
+  if (e.metaKey) return null;
+  if (c && s && !a) {
+    if (e.code === 'KeyT') return { action: 'new-tab' };
+    if (e.code === 'KeyW') return { action: 'close' };
+    if (e.code === 'KeyX') return { action: 'zoom' };
+  }
+  if (c && a && !s) {
+    if (e.code === 'KeyR') return { action: 'split', dir: 0 };
+    if (e.code === 'KeyD') return { action: 'split', dir: 1 };
+    if (e.code === 'KeyS') return { action: 'sync' };
+  }
+  if (a && !c && !s) {
+    const side = ({ ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3 } as const)[e.code as 'ArrowLeft'];
+    if (side !== undefined) return { action: 'neighbor', side };
+  }
+  if (c && !a && !s) {
+    if (e.code === 'PageUp') return { action: 'tab-prev' };
+    if (e.code === 'PageDown') return { action: 'tab-next' };
+  }
+  return null;
+}
+
+/** lado (0 esq, 1 dir, 2 cima, 3 baixo) do retângulo mais perto do ponto;
+ * no empate (centro), o do eixo maior */
+export function dropSide(r: { x: number; y: number; w: number; h: number }, x: number, y: number): 0 | 1 | 2 | 3 {
+  const fx = (x - r.x) / r.w, fy = (y - r.y) / r.h;
+  const dist = [fx, 1 - fx, fy, 1 - fy];
+  const order: (0 | 1 | 2 | 3)[] = r.w >= r.h ? [1, 0, 3, 2] : [3, 2, 1, 0];
+  let best = order[0];
+  for (const s of order) if (dist[s] < dist[best]) best = s;
+  return best;
+}
+
 /** Converte um keydown/keyup na mensagem `key`, ou null se a tecla fica
  * com o textarea (composição, dead key) ou é atalho local. */
 export function keyEventToMsg(e: KeyboardEvent) {
   if (e.isComposing || e.key === 'Dead' || e.key === 'Process' || e.key === 'Unidentified') return null;
-  if (localShortcut(e)) return null;
+  if (localShortcut(e) || actionFor(e)) return null;
   const kind = e.type === 'keyup' ? KIND.release : e.repeat ? KIND.repeat : KIND.press;
   const single = [...e.key].length === 1;
   const text = single && !e.ctrlKey && !e.metaKey && kind !== KIND.release ? e.key : '';
@@ -110,6 +148,8 @@ export interface InputCtx {
   windowKey?(e: KeyboardEvent): boolean;
   /** clique num painel */
   clicked?(v: PaneView): void;
+  /** Ctrl+Shift+arrastar: mover o painel */
+  moveStart?(v: PaneView, e: MouseEvent): void;
 }
 
 const FONT_DEFAULT = 14;
@@ -247,6 +287,7 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     e.preventDefault();
     kb.focus();
     ctx.clicked?.(v);
+    if (e.button === 0 && e.ctrlKey && e.shiftKey && ctx.moveStart) { ctx.moveStart(v, e); return; }
     const c = cell(e);
     if (report(e)) {
       pressed = mouseButton(e.button);

@@ -19,6 +19,9 @@ const ctx: InputCtx = {
   send: (m) => transport.send(m),
   focused: () => panes.focused(),
   setFontSize: (px) => panes.setFont({ ...font, sizePx: px }),
+  windowKey: (e) => panes.windowKey(e),
+  clicked: (v) => panes.clicked(v),
+  moveStart: (v) => panes.moveStart(v),
 };
 const panes = new Panes(tabbar, area, font, ctx, params.get('desync') === '1');
 panes.setKeyboard(attachKeyboard(root, ctx));

@@ -1,7 +1,7 @@
 // Painéis no front: um canvas e um Renderer por painel, posicionados pelo
 // layout que vem do Go, mais barra de abas e divisores arrastáveis.
 import type { DecodedFrame } from './frame';
-import { attachMouse, type InputCtx, type Keyboard, type PaneView } from './input';
+import { actionFor, attachMouse, dropSide, type InputCtx, type Keyboard, type PaneView } from './input';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
@@ -41,6 +41,54 @@ export class Panes {
   }
 
   setKeyboard(kb: Keyboard): void { this.kb = kb; }
+
+  /** atalho de janela → ação no Go. Sem pane: o Go usa o foco dele, que já
+   * inclui ações anteriores cujo layout o front ainda não recebeu. */
+  windowKey(e: KeyboardEvent): boolean {
+    const a = actionFor(e);
+    if (!a) return false;
+    this.ctx.send({ t: 'action', ...a });
+    return true;
+  }
+
+  clicked(v: PaneView): void {
+    if (this.focused() !== v) this.ctx.send({ t: 'action', action: 'focus', pane: v.pane });
+  }
+
+  /** Ctrl+Shift+arrastar um painel: realça o lado do destino e, ao soltar, move */
+  moveStart(v: PaneView): void {
+    const hint = document.createElement('div');
+    hint.className = 'drop';
+    this.area.appendChild(hint);
+    let target: { pane: number; side: 0 | 1 | 2 | 3 } | null = null;
+    const move = (ev: MouseEvent) => {
+      const base = this.area.getBoundingClientRect();
+      const x = ev.clientX - base.left, y = ev.clientY - base.top;
+      target = null;
+      hint.style.display = 'none';
+      for (const [id, e] of this.entries) {
+        if (id === v.pane || e.div.style.visibility !== 'visible') continue;
+        const r = { x: e.div.offsetLeft, y: e.div.offsetTop, w: e.div.offsetWidth, h: e.div.offsetHeight };
+        if (x < r.x || y < r.y || x >= r.x + r.w || y >= r.y + r.h) continue;
+        const side = dropSide(r, x, y);
+        target = { pane: id, side };
+        const half = { ...r };
+        if (side === 0) half.w /= 2;
+        if (side === 1) { half.x += r.w / 2; half.w /= 2; }
+        if (side === 2) half.h /= 2;
+        if (side === 3) { half.y += r.h / 2; half.h /= 2; }
+        Object.assign(hint.style, { display: 'block', left: `${half.x}px`, top: `${half.y}px`, width: `${half.w}px`, height: `${half.h}px` });
+      }
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      hint.remove();
+      if (target) this.ctx.send({ t: 'action', action: 'move', pane: v.pane, target: target.pane, side: target.side });
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  }
 
   /** conexão nova: o próximo layout vazio pede a primeira aba */
   reset(): void {

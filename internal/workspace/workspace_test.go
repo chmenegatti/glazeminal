@@ -117,13 +117,14 @@ func TestExitInBackgroundPane(t *testing.T) {
 	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
 	act(w, "split", 1, nil)
 	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	w.Handle(bridge.ClientMsg{T: "text", Pane: 2, Text: "exit 3\r"}) // foco no 2
 	act(w, "focus", 1, nil)
-	w.Handle(bridge.ClientMsg{T: "text", Pane: 2, Text: "exit 3\r"})
 	waitFor(t, "fim do 2", func() bool { return strings.Contains(w.session(2).Dump(), "código 3") })
 	if strings.Contains(w.session(1).Dump(), "código") {
 		t.Fatal("o painel 1 não terminou")
 	}
 	w.Handle(bridge.ClientMsg{T: "text", Pane: 1, Text: "x"}) // tecla no 1 não fecha nada
+	act(w, "focus", 2, nil)
 	w.Handle(bridge.ClientMsg{T: "key", Pane: 2, Key: &input.Key{Code: "KeyA", Key: "a", Text: "a", Kind: input.Press}})
 	waitFor(t, "layout só com o 1", func() bool {
 		l := k.last().Layout
@@ -154,7 +155,8 @@ func TestSyncInputGoesToTabOnly(t *testing.T) {
 	if d := w.session(3).Dump(); strings.Contains(d, "echo x") || strings.Contains(d, "código") {
 		t.Fatalf("a outra aba recebeu input:\n%s", d)
 	}
-	// painéis mortos: o sync pula; só a tecla no próprio painel o fecha
+	// painéis mortos: o sync pula; só a tecla no próprio painel (em foco) o fecha
+	act(w, "focus", 1, nil)
 	w.Handle(bridge.ClientMsg{T: "paste", Pane: 1, Text: "de novo"})
 	waitFor(t, "painel 1 fechado", func() bool { return w.session(1) == nil })
 	if w.session(2) == nil {
@@ -185,4 +187,20 @@ func TestFramesCarryPane(t *testing.T) {
 		defer k.mu.Unlock()
 		return k.panes[1] > 0 && k.panes[2] > 0
 	})
+}
+
+// O front pode mandar uma tecla com o pane antigo logo depois de uma ação de
+// foco (o layout novo ainda não chegou). O Go é a fonte do foco.
+func TestKeysFollowGoFocus(t *testing.T) {
+	w, _, _ := newWS(t, "cat")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil) // foco no 2
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	act(w, "neighbor", 2, func(m *bridge.ClientMsg) { m.Side = uint8(layout.Left) })
+	w.Handle(bridge.ClientMsg{T: "text", Pane: 2, Text: "para-o-um"})
+	waitFor(t, "texto no 1", func() bool { return strings.Contains(w.session(1).Dump(), "para-o-um") })
+	if strings.Contains(w.session(2).Dump(), "para-o-um") {
+		t.Fatal("texto foi para o painel antigo")
+	}
 }
