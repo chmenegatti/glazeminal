@@ -158,8 +158,18 @@ func New(cols, rows int, o Options) *Screen {
 	return s
 }
 
-func clampSize(cols, rows int) (int, int) {
-	return max(cols, 1), max(rows, 1)
+// Limites de tamanho: no mínimo 2 colunas (cabe um caractere largo) e no
+// máximo 1000×500 (cabe em u16 no frame e no PTY e evita alocação gigante).
+const (
+	MinCols, MaxCols = 2, 1000
+	MinRows, MaxRows = 1, 500
+)
+
+func clampSize(cols, rows int) (int, int) { return ClampSize(cols, rows) }
+
+// ClampSize limita um tamanho pedido pelo front ao que o terminal aceita.
+func ClampSize(cols, rows int) (int, int) {
+	return min(max(cols, MinCols), MaxCols), min(max(rows, MinRows), MaxRows)
 }
 
 // Write alimenta o parser com a saída do PTY. Saída nova volta o
@@ -294,12 +304,10 @@ func (s *Screen) printCell(ch rune, cluster uint32, w int) {
 			l.Cells[s.cur.x] = s.blank()
 			s.mark(s.cur.y)
 			s.wrapLine()
+			l.WidePad = true
 		} else {
 			w = 1 // sem espaço: degrada para largura 1
 		}
-	}
-	if w == 2 && s.cols < 2 {
-		w = 1
 	}
 	l := s.lines[s.cur.y]
 	if s.modes.Insert {
@@ -335,6 +343,7 @@ func (s *Screen) printCell(ch rune, cluster uint32, w int) {
 
 func (s *Screen) wrapLine() {
 	s.lines[s.cur.y].Wrapped = true
+	s.lines[s.cur.y].WidePad = false
 	s.cur.x = 0
 	s.cur.wrapNext = false
 	s.index()
@@ -498,7 +507,7 @@ func (s *Screen) scrollUp(top, bot, n int) {
 			first = s.toScrollback(first)
 		} else {
 			first.clear(0, s.cols, s.cur.pen.BG)
-			first.Wrapped, first.Prompt = false, false
+			first.Wrapped, first.Prompt, first.WidePad = false, false, false
 		}
 		copy(s.lines[top:bot], s.lines[top+1:bot+1])
 		s.lines[bot] = first
@@ -511,7 +520,7 @@ func (s *Screen) scrollDown(top, bot, n int) {
 	for ; n > 0; n-- {
 		last := s.lines[bot]
 		last.clear(0, s.cols, s.cur.pen.BG)
-		last.Wrapped, last.Prompt = false, false
+		last.Wrapped, last.Prompt, last.WidePad = false, false, false
 		copy(s.lines[top+1:bot+1], s.lines[top:bot])
 		s.lines[top] = last
 	}
@@ -547,6 +556,7 @@ func (s *Screen) eraseRect(x0, y0, x1, y1 int) {
 		l.clear(a, b, s.cur.pen.BG)
 		if b == s.cols {
 			l.Wrapped = false
+			l.WidePad = false
 		}
 		s.mark(y)
 	}

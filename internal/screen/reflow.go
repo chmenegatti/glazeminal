@@ -93,7 +93,11 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 				curOff++
 			}
 		}
-		acc = append(acc, l.Cells...)
+		cells := l.Cells
+		if l.Wrapped && l.WidePad && len(cells) > 0 && i != curRow {
+			cells = cells[:len(cells)-1]
+		}
+		acc = append(acc, cells...)
 		if !l.Wrapped || i == len(phys)-1 {
 			n := len(acc)
 			for n > 0 && isBlankCell(&acc[n-1]) {
@@ -129,14 +133,11 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 			}
 			w := 1
 			if c.Attr&WideHead != 0 {
-				w = 2
-				if cols < 2 {
-					w = 1
-					c.Attr &^= WideHead
-				}
+				w = 2 // cols >= MinCols = 2: sempre cabe
 			}
 			if x+w > cols {
 				l.Wrapped = true
+				l.WidePad = x < cols
 				out = append(out, l)
 				l = newLine(cols, 0)
 				x = 0

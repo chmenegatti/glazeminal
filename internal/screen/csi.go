@@ -74,6 +74,7 @@ func (s *Screen) esc(inter []byte, final byte) {
 				l.Cells[x] = Cell{Ch: 'E'}
 			}
 			l.Wrapped = false
+			l.WidePad = false
 		}
 		s.markAll()
 		s.cur.x, s.cur.y = 0, 0
@@ -127,6 +128,7 @@ func (s *Screen) fullReset() {
 	for _, l := range s.lines {
 		l.clear(0, s.cols, 0)
 		l.Wrapped = false
+		l.WidePad = false
 	}
 	s.resetTabs()
 	s.markAll()
@@ -310,6 +312,7 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 		first := s.lines[top]
 		first.clear(0, s.cols, s.cur.pen.BG)
 		first.Wrapped = false
+		first.WidePad = false
 		copy(s.lines[top:bot], s.lines[top+1:bot+1])
 		s.lines[bot] = first
 	}

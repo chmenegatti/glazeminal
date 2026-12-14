@@ -118,6 +118,7 @@ func Start(o Options) (*Session, error) {
 	if o.Dir == "" {
 		o.Dir, _ = os.UserHomeDir()
 	}
+	o.Cols, o.Rows = screen.ClampSize(o.Cols, o.Rows)
 	s := &Session{o: o, kick: make(chan struct{}, 1), replies: make(chan []byte, 256),
 		done: make(chan int, 1), stop: make(chan struct{}), searchQ: make(chan func(), 16)}
 	s.out.Store(&o.Out)
@@ -354,8 +355,9 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		}
 	case "resize":
 		if m.Cols > 0 && m.Rows > 0 {
-			s.scr.Resize(m.Cols, m.Rows)
-			pty.Setsize(s.ptmx, &pty.Winsize{Cols: uint16(m.Cols), Rows: uint16(m.Rows)})
+			cols, rows := screen.ClampSize(m.Cols, m.Rows)
+			s.scr.Resize(cols, rows)
+			pty.Setsize(s.ptmx, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
 		}
 	case "scroll":
 		s.scroll(m.Delta)

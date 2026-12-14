@@ -545,3 +545,15 @@ func TestReattachFirstFrameIsFull(t *testing.T) {
 		}
 	}
 }
+
+func TestResizeClampsPTY(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "read x; stty size; sleep 2"}, Cols: 20, Rows: 3, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Handle(bridge.ClientMsg{T: "resize", Cols: 70000, Rows: 70000})
+	s.write([]byte("\n"))
+	waitFor(t, "stty size", func() bool { return strings.Contains(s.scr.Dump(), "500 1000") })
+}

@@ -60,6 +60,9 @@ type Line struct {
 	Cells   []Cell
 	Wrapped bool // a linha continua na seguinte (auto-wrap)
 	Prompt  bool // aqui começou um prompt (OSC 133;A)
+	// WidePad: a última célula é enchimento (um largo não coube e foi para
+	// a linha seguinte); o reflow a descarta ao juntar as linhas
+	WidePad bool
 }
 
 func newLine(cols int, bg Color) *Line {

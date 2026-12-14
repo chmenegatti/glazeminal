@@ -61,3 +61,40 @@ func TestCombiningFloodIsBounded(t *testing.T) {
 		t.Fatal("o texto depois das marcas some")
 	}
 }
+
+func TestResizeClampsUpper(t *testing.T) {
+	s := New(10, 5, Options{})
+	s.Resize(5000, 5000)
+	if s.cols != 1000 || s.rows != 500 {
+		t.Fatalf("tamanho = %dx%d, queria 1000x500", s.cols, s.rows)
+	}
+	s.Resize(0, 0)
+	if s.cols != 2 || s.rows != 1 {
+		t.Fatalf("tamanho mínimo = %dx%d, queria 2x1", s.cols, s.rows)
+	}
+}
+
+func TestWideSurvivesResizeTo1Col(t *testing.T) {
+	s := New(10, 5, Options{})
+	s.Write([]byte("a界b"))
+	s.Resize(1, 5)
+	s.Resize(10, 5)
+	l := s.lines[s.cur.y]
+	if !strings.HasPrefix(s.Dump(), "a界b") {
+		t.Fatalf("texto mudou: %q", s.Dump())
+	}
+	if l.Cells[1].Attr&WideHead == 0 || l.Cells[2].Attr&WideTail == 0 {
+		t.Fatalf("界 perdeu a largura: %+v %+v", l.Cells[1], l.Cells[2])
+	}
+}
+
+func TestWidePadClearedOnLineReuse(t *testing.T) {
+	// linha com enchimento rola para o histórico e volta reciclada: um
+	// wrap normal nela não pode perder o último caractere no reflow
+	s := New(3, 2, Options{Scrollback: 1})
+	s.Write([]byte("ab界\r\n\r\n\r\nxyzw"))
+	s.Resize(6, 2)
+	if got := s.Dump(); !strings.Contains(got, "xyzw") {
+		t.Fatalf("reflow perdeu caractere: %q", got)
+	}
+}

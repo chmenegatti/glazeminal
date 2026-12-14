@@ -118,6 +118,7 @@ func (s *Screen) enterAlt(clear bool) {
 		for _, l := range s.lines {
 			l.clear(0, s.cols, s.cur.pen.BG)
 			l.Wrapped = false
+			l.WidePad = false
 		}
 	}
 	s.lastOK = false
