@@ -6,7 +6,7 @@ Salvar o arquivo aplica na hora, sem reiniciar nada:
 - **Tema, fonte, cursor e atalhos** mudam em todas as abas e painéis abertos.
 - **Shell e scrollback** valem para painéis novos.
 
-Quase tudo também muda pela tela de preferências (**Ctrl+,** ou "Preferências…" no menu do botão direito): ver [Tela de preferências](#tela-de-preferências).
+Quase tudo também muda pela tela de preferências (**Ctrl+,** ou "Preferências…" no menu do botão direito): ver [Tela de preferências](#tela-de-preferências). Para trocar tema e fonte de uma vez, ver [Perfis](#perfis).
 
 **Erros:**
 - **Erro de sintaxe:** a janela mostra um aviso no canto com a linha e mantém a última configuração boa.
@@ -107,6 +107,7 @@ Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o pa
 | `hints` | Ctrl+Shift+H |
 | `help` | F1 (janela com todos os atalhos em vigor) |
 | `preferences` | Ctrl+, (tela de preferências) |
+| `profile_switch` | Ctrl+Shift+, (lista de troca de perfil) |
 
 No GNOME/Ubuntu, Ctrl+Alt+D é "mostrar área de trabalho" e não chega ao terminal; use Ctrl+Shift+O. Shift+PageUp e Shift+PageDown rolam o histórico e não são configuráveis.
 
@@ -169,3 +170,40 @@ A busca no topo acha campos pelo nome, pela descrição ou pela chave do TOML (`
 O zoom de Ctrl+= / Ctrl+- vale só para a sessão e sobrevive a outras mudanças da tela; só uma mudança de tamanho da fonte volta ao valor do arquivo.
 
 **Ligaduras** (`font.ligatures`, desligadas por padrão): com uma fonte que tem ligaduras (Fira Code, JetBrains Mono, Cascadia Code…), sequências como `->`, `=>` e `!=` viram um símbolo. A grade não muda: cada caractere continua ocupando uma célula. Sob o cursor, na borda da seleção e nos destaques da busca a ligadura aparece desfeita.
+
+## Perfis
+
+Um perfil é um conjunto nomeado de tema, fonte, shell e outras opções que troca de uma vez. Cada perfil é um arquivo em `~/.config/glazeminal/profiles/<nome>.toml`, com as mesmas chaves do `config.toml`, só as que você quiser mudar:
+
+```toml
+shell = "fish"
+cwd = "~/projetos"                     # abas novas abrem aqui
+env = ["EDITOR=nvim", "LANG=pt_BR.UTF-8"]
+scrollback = 50000
+
+[theme]
+name = "dracula"
+
+[font]
+family = "JetBrains Mono"
+size = 15.0
+line_height = 1.2
+ligatures = true
+```
+
+- **Chaves aceitas:** `shell`, `cwd`, `env`, `scrollback`, `theme.name`, `font.family`, `font.size`, `font.line_height` e `font.ligatures`. Outra chave vira aviso e é ignorada.
+- **Precedência:** padrões ← `config.toml` ← perfil ativo. O que o perfil não define vem do `config.toml`.
+- **Perfil ativo:** `profile = "noite"` no topo do `config.toml`; vazio ou ausente = sem perfil. Perfil que não existe ou com erro de sintaxe vira aviso, e vale a config sem perfil.
+- **Nome:** letras (com acento), dígitos, espaço, `-`, `_`, `(` e `)`, até 40 caracteres. "Noite" e "noite" são o mesmo perfil.
+
+**Trocar:** **Ctrl+Shift+,** (ou "Perfil…" no menu do botão direito) abre uma lista com filtro. Setas e Enter trocam, Esc fecha. A troca vale para a janela inteira (e para outras janelas abertas, que leem o mesmo `config.toml`):
+- **Tema e fonte** mudam na hora em todos os painéis. O zoom de Ctrl+= cai se o tamanho da fonte mudar.
+- **Shell, `env` e scrollback** valem para os painéis abertos depois da troca. Os que já estão abertos não mudam.
+- **`cwd`:** aba nova abre nele; dividir um painel continua herdando o diretório do painel focado; o primeiro painel de uma partida sem sessão restaurada também abre nele. Diretório que não existe é ignorado.
+- **`env`** se soma ao ambiente normal. `glazeminal -- comando` na linha de comando continua vencendo o `shell` do perfil.
+
+**Na tela de preferências**, a seção **Perfis** lista os perfis (● marca o ativo) com os botões Novo, Duplicar, Renomear, Apagar e Usar este. O perfil aberto se edita com os mesmos controles de Geral e Aparência; "Herdar" ao lado de um campo apaga a linha do perfil, e vale o `config.toml`. Apagar remove o arquivo (sem lixeira); se era o ativo, a janela volta à config sem perfil.
+
+Em Geral e Aparência, um campo que o perfil ativo define mostra o valor do perfil e a linha "Definido pelo perfil *X*". Editar ali grava no `config.toml`, mas o perfil continua vencendo.
+
+Regras automáticas (trocar de perfil por diretório ou host SSH) e cor da aba por perfil ficam para quando houver perfil por painel (#33).

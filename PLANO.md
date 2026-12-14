@@ -181,8 +181,9 @@ Descartável. Responde: o WebView aguenta?
 
 ### Fase 3 — Configuração visual e perfis (3–4 semanas)
 - [x] Tela de preferências (estrutura, busca, preview ao vivo) com Geral e Aparência, lista de fontes e ligaduras (Fase 3a, [plano](docs/superpowers/plans/2026-12-14-fase3a.md)). Opacidade/blur ficou para um spike (#82; a Glaze não tem janela transparente); estilo das abas fica de fora enquanto houver um só.
-- [ ] Demais telas da §3.3 (perfis na 3b, atalhos e temas na 3c).
-- [ ] Perfis, regras automáticas e import/export de temas.
+- [x] Perfis com troca rápida da janela (Ctrl+Shift+,) e seção Perfis nas preferências (Fase 3b, [plano](docs/superpowers/plans/2026-12-14-fase3b.md)). Regras automáticas por diretório/SSH e cor da aba esperam o perfil por painel (#33).
+- [ ] Demais telas da §3.3 (atalhos e temas na 3c).
+- [ ] Import/export de temas.
 - [ ] Paleta de comandos e blocos por comando.
 
 ### Fase 4 — Mídia (3–4 semanas)
