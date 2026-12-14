@@ -180,3 +180,28 @@ func TestSnapshotJSON(t *testing.T) {
 		}
 	}
 }
+
+// O divisor externo de H(H(1,2),3) é o split entre 1 e 3; o interno, entre 1 e 2.
+func TestSetRatioBetweenPicksCommonSplit(t *testing.T) {
+	l := New()
+	l.NewTab(1)
+	l.Split(1, Horizontal, 3)
+	l.Split(1, Horizontal, 2)
+	if got := shape(l.Tabs[0].Root); got != "H(H(1,2),3)" {
+		t.Fatalf("árvore %s", got)
+	}
+	mustNil(t, l.SetRatioBetween(1, 3, 0.7))
+	if r := l.Tabs[0].Root.Ratio; r != 0.7 {
+		t.Fatalf("split externo = %v", r)
+	}
+	if r := l.Tabs[0].Root.A.Ratio; r != 0.5 {
+		t.Fatalf("split interno mudou: %v", r)
+	}
+	mustNil(t, l.SetRatioBetween(1, 2, 0.95))
+	if r := l.Tabs[0].Root.A.Ratio; r != 0.9 {
+		t.Fatalf("split interno = %v", r)
+	}
+	if err := l.SetRatioBetween(1, 99, 0.5); err == nil {
+		t.Fatal("painel inexistente")
+	}
+}

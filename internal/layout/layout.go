@@ -169,6 +169,37 @@ func (l *Layout) SetRatio(p PaneID, d Dir, ratio float64) error {
 	return nil
 }
 
+// SetRatioBetween ajusta o split que separa a e b (o ancestral comum mais
+// baixo dos dois): é como o front identifica um divisor sem ambiguidade.
+func (l *Layout) SetRatioBetween(a, b PaneID, ratio float64) error {
+	ta, la, _ := l.find(a)
+	tb, lb, _ := l.find(b)
+	if la == nil || lb == nil || ta != tb {
+		return ErrNoPane
+	}
+	var lca *Node
+	var walk func(n *Node) int // quantos de {a, b} estão sob n
+	walk = func(n *Node) int {
+		if n.leaf() {
+			if n == la || n == lb {
+				return 1
+			}
+			return 0
+		}
+		c := walk(n.A) + walk(n.B)
+		if c == 2 && lca == nil {
+			lca = n
+		}
+		return c
+	}
+	walk(l.Tabs[ta].Root)
+	if lca == nil {
+		return ErrNoPane
+	}
+	lca.Ratio = math.Min(math.Max(ratio, minRatio), maxRatio)
+	return nil
+}
+
 // Move tira p e o reinsere ao lado s de target.
 func (l *Layout) Move(p, target PaneID, s Side) error {
 	if p == target {

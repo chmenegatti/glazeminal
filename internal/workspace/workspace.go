@@ -266,8 +266,12 @@ func (w *Workspace) action(m bridge.ClientMsg) {
 			}
 			w.lay.SelectTab((w.lay.Active + d) % n)
 		}
-	case "ratio":
-		w.lay.SetRatio(p, layout.Dir(m.Dir), m.Ratio)
+	case "ratio": // divisor entre pane (1ª folha de A) e target (1ª folha de B)
+		if m.Target != 0 {
+			w.lay.SetRatioBetween(layout.PaneID(m.Pane), layout.PaneID(m.Target), m.Ratio)
+		} else {
+			w.lay.SetRatio(p, layout.Dir(m.Dir), m.Ratio)
+		}
 	case "move":
 		w.lay.Move(p, layout.PaneID(m.Target), layout.Side(m.Side))
 	case "zoom":

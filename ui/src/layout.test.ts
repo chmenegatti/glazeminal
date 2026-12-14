@@ -39,9 +39,17 @@ describe('dividers', () => {
   it('um por split, com o primeiro painel de A', () => {
     const d = dividers(H(P(1), V(P(2), P(3))), area);
     expect(d).toHaveLength(2);
-    expect(d[0]).toMatchObject({ pane: 1, dir: 0, rect: { x: 498, y: 0, w: 4, h: 600 } });
-    expect(d[1]).toMatchObject({ pane: 2, dir: 1 });
+    expect(d[0]).toMatchObject({ pane: 1, other: 2, dir: 0, rect: { x: 498, y: 0, w: 4, h: 600 } });
+    expect(d[1]).toMatchObject({ pane: 2, other: 3, dir: 1 });
     expect(d[1].area).toEqual({ x: 502, y: 0, w: 498, h: 600 });
+  });
+});
+
+describe('dividers aninhados na mesma direção', () => {
+  it('o externo de H(H(1,2),3) separa 1 de 3', () => {
+    const d = dividers(H(H(P(1), P(2)), P(3)), area);
+    expect(d[0]).toMatchObject({ pane: 1, other: 3 });
+    expect(d[1]).toMatchObject({ pane: 1, other: 2 });
   });
 });
 

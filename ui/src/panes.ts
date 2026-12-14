@@ -233,7 +233,7 @@ export class Panes {
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(() => {
           const ratio = ratioAt(d, ev.clientX - base.left, ev.clientY - base.top);
-          this.ctx.send({ t: 'action', action: 'ratio', pane: d.pane, dir: d.dir, ratio });
+          this.ctx.send({ t: 'action', action: 'ratio', pane: d.pane, target: d.other, dir: d.dir, ratio });
         });
       };
       const up = () => {

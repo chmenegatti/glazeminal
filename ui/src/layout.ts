@@ -5,7 +5,8 @@ export interface NodeSnap { pane?: number; dir: 0 | 1; ratio?: number; a?: NodeS
 export interface TabSnap { id: number; root: NodeSnap; focus: number; zoomed: boolean; sync: boolean }
 export interface LayoutSnap { tabs: TabSnap[]; active: number }
 export interface Rect { x: number; y: number; w: number; h: number }
-export interface Divider { pane: number; dir: 0 | 1; rect: Rect; area: Rect }
+/** divisor do split entre pane (1ª folha de A) e other (1ª folha de B) */
+export interface Divider { pane: number; other: number; dir: 0 | 1; rect: Rect; area: Rect }
 
 export const DIVIDER_PX = 4;
 
@@ -54,7 +55,7 @@ export function dividers(root: NodeSnap, area: Rect): Divider[] {
   const walk = (n: NodeSnap, r: Rect) => {
     if (!n.a || !n.b) return;
     const [a, d, b] = cut(n, r);
-    out.push({ pane: firstLeaf(n.a), dir: n.dir, rect: d, area: r });
+    out.push({ pane: firstLeaf(n.a), other: firstLeaf(n.b), dir: n.dir, rect: d, area: r });
     walk(n.a, a);
     walk(n.b, b);
   };
