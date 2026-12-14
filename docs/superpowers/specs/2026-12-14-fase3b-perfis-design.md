@@ -63,7 +63,7 @@ Um arquivo por perfil: `~/.config/glazeminal/profiles/<nome>.toml`, igual a
 - Motivo: o editor cirúrgico da 3a recusa tabelas aninhadas; `[profiles.x]` no
   `config.toml` exigiria ensiná-lo a criar, renomear e apagar tabelas. Arquivo
   por perfil torna duplicar = copiar, renomear = renomear e apagar = remover.
-- Nome válido: letras (com acento), dígitos, espaço, `-` e `_`, 1 a 40
+- Nome válido: letras (com acento), dígitos, espaço, `-`, `_`, `(` e `)`, 1 a 40
   caracteres, sem começar por espaço ou ponto. Comparação sem diferenciar
   maiúsculas (dois perfis "Noite" e "noite" não coexistem).
 
