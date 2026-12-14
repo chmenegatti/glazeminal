@@ -172,3 +172,23 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .pswitch-item.create { color: #9cdcfe; }
 .pswitch-mark { width: 1em; color: #4ec9b0; }
 .pswitch-empty { padding: 6px 8px; color: #999; }
+
+/* seção Perfis das preferências */
+.prefs-prof-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.prefs-prof-item {
+  display: flex; gap: 6px; align-items: center; text-align: left; background: none; color: inherit;
+  border: 0; border-radius: 5px; padding: 5px 8px; font: inherit; cursor: pointer;
+}
+.prefs-prof-item:hover { background: #2a2d2e; }
+.prefs-prof-item.active { background: #04395e; color: #fff; }
+.prefs-prof-mark { width: 1em; color: #4ec9b0; }
+.prefs-prof-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.prefs-prof-bar .prefs-btn { padding: 4px 10px; }
+.prefs-btn:disabled { opacity: .45; cursor: default; }
+.prefs-btn.danger { background: #a1260d; }
+.prefs-prof-ask { display: flex; gap: 6px; align-items: center; width: 100%; }
+.prefs-prof-title { font-size: 14px; margin: 14px 0 4px; border-top: 1px solid #3a3a3a; padding-top: 12px; }
+.prefs-lines { font-family: monospace; resize: vertical; }
+.prefs-input.invalid { border-color: #f14c4c; }
+.prefs-via { color: #9cdcfe; font-size: 12px; margin-top: 2px; }
+.prefs-link { background: none; border: 0; color: #4fc1ff; text-decoration: underline; padding: 0; font: inherit; cursor: pointer; }

@@ -29,8 +29,9 @@ type prefsMsg struct {
 }
 
 type prefsWarning struct {
-	Key  string `json:"key"`
-	Text string `json:"text"`
+	Key     string `json:"key"`
+	Text    string `json:"text"`
+	Profile string `json:"profile,omitempty"` // aviso de um campo de perfil
 }
 
 var (
@@ -94,14 +95,14 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 			err = fmt.Errorf("operação %q desconhecida", m.Op)
 		}
 		if err != nil {
-			warn, selected = &prefsWarning{"profile", err.Error()}, ""
+			warn, selected = &prefsWarning{"profile", err.Error(), ""}, ""
 		}
 	}
 	if m.T == "prefs-set" {
 		var v any
 		if len(m.Value) > 0 {
 			if err := json.Unmarshal(m.Value, &v); err != nil {
-				warn = &prefsWarning{m.Name, err.Error()}
+				warn = &prefsWarning{m.Name, err.Error(), m.Profile}
 			}
 		}
 		if warn == nil {
@@ -114,7 +115,7 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 				text = err.Error()
 			}
 			if text != "" {
-				warn = &prefsWarning{m.Name, text}
+				warn = &prefsWarning{m.Name, text, m.Profile}
 			}
 		}
 	}

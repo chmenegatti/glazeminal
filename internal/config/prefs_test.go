@@ -136,3 +136,25 @@ func TestPrefsProfileSyntaxError(t *testing.T) {
 		t.Fatalf("%+v", st.Profiles)
 	}
 }
+
+func TestProfileKeysMatchUI(t *testing.T) {
+	b, err := os.ReadFile("../../ui/src/prefs.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`PROFILE_KEYS = \[([^\]]*)\]`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("PROFILE_KEYS não encontrado em prefs.ts")
+	}
+	var ui []string
+	for _, k := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(m[1], -1) {
+		ui = append(ui, string(k[1]))
+	}
+	var goKeys []string
+	for _, k := range ProfileKeys {
+		goKeys = append(goKeys, k.Key)
+	}
+	if !slices.Equal(ui, goKeys) {
+		t.Fatalf("PROFILE_KEYS %v ≠ ProfileKeys %v", ui, goKeys)
+	}
+}

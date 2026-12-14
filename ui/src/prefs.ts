@@ -8,7 +8,8 @@ export type Control =
   | { kind: 'toggle' }
   | { kind: 'choice'; options: [value: string, label: string][] }
   | { kind: 'theme' }
-  | { kind: 'font' };
+  | { kind: 'font' }
+  | { kind: 'lines' }; // área de texto, uma entrada por linha
 
 export type SectionId = 'geral' | 'aparencia' | 'perfis';
 
@@ -21,7 +22,7 @@ export interface FieldSpec {
   newPanesOnly?: boolean;
 }
 
-export const SECTIONS: [id: SectionId, label: string][] = [['geral', 'Geral'], ['aparencia', 'Aparência']];
+export const SECTIONS: [id: SectionId, label: string][] = [['geral', 'Geral'], ['aparencia', 'Aparência'], ['perfis', 'Perfis']];
 
 /** Os campos, na ordem de config.PrefKeys no Go. */
 export const FIELDS: FieldSpec[] = [
@@ -78,4 +79,43 @@ export function coerce(spec: FieldSpec, raw: string | boolean): string | number 
  * menos que o font.size do arquivo tenha mudado */
 export function keepZoom(prevBase: number, newBase: number, current: number): number {
   return prevBase === newBase ? current : newBase;
+}
+
+/** Chaves de um perfil, na ordem de config.ProfileKeys no Go. */
+export const PROFILE_KEYS = ['shell', 'cwd', 'env', 'scrollback', 'theme.name', 'font.family', 'font.size', 'font.line_height', 'font.ligatures'];
+
+/** campos que só existem no perfil */
+const PROFILE_ONLY: Record<string, FieldSpec> = {
+  cwd: { section: 'perfis', key: 'cwd', label: 'Diretório', desc: 'Diretório das abas novas. Aceita ~.', control: { kind: 'text' }, newPanesOnly: true },
+  env: { section: 'perfis', key: 'env', label: 'Variáveis de ambiente', desc: 'Uma por linha: NOME=valor.', control: { kind: 'lines' }, newPanesOnly: true },
+};
+
+/** Os campos do editor de perfil: os da tela reaproveitados, mais cwd e env. */
+export const PROFILE_FIELDS: FieldSpec[] = PROFILE_KEYS.map((k) => {
+  const f = FIELDS.find((x) => x.key === k) ?? PROFILE_ONLY[k];
+  return { ...f, section: 'perfis' };
+});
+
+/** env digitado (uma variável por linha) → lista, ou null se alguma linha
+ * não tem a forma NOME=valor */
+export function parseEnv(text: string): string[] | null {
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    if (t.indexOf('=') <= 0) return null;
+    out.push(t);
+  }
+  return out;
+}
+
+export function formatEnv(v: string[]): string {
+  return v.join('\n');
+}
+
+/** mesmas regras de config.ValidProfileName */
+export function validProfileName(s: string): boolean {
+  const n = [...s].length;
+  if (n === 0 || n > 40 || s[0] === ' ' || s[0] === '.') return false;
+  return /^[\p{L}\p{N} \-_()]+$/u.test(s);
 }

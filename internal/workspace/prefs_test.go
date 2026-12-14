@@ -205,3 +205,32 @@ func TestPrefsSetProfile(t *testing.T) {
 		t.Fatalf("perfil: %q", b)
 	}
 }
+
+func TestPrefsSetProfileWarningNamesProfile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "profiles", "a.toml"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var raw []string
+	w := New(Options{Cmd: []string{"sh"}, Dir: "/", OnQuit: func() {}, ConfigDir: dir, Out: func(b []byte) {
+		if b[0] == 'C' && strings.Contains(string(b), `"t":"prefs"`) {
+			mu.Lock()
+			raw = append(raw, string(b[1:]))
+			mu.Unlock()
+		}
+	}})
+	t.Cleanup(w.Close)
+	m := setMsg("font.size", "99")
+	m.Profile = "a"
+	w.Handle(m)
+	waitFor(t, "resposta", func() bool { mu.Lock(); defer mu.Unlock(); return len(raw) == 1 })
+	mu.Lock()
+	defer mu.Unlock()
+	if !strings.Contains(raw[0], `"warning":{"key":"font.size","text":`) || !strings.Contains(raw[0], `"profile":"a"}`) {
+		t.Fatalf("%s", raw[0])
+	}
+}
