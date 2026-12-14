@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/input"
 	"github.com/chmenegatti/glazeminal/internal/layout"
 )
@@ -272,5 +273,69 @@ func TestPaneFocusChangeReportsFocus(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if strings.Contains(w.session(2).Dump(), "^[[I") {
 		t.Fatal("FocusIn com a janela sem foco")
+	}
+}
+
+func dracula(t *testing.T) config.Loaded {
+	t.Helper()
+	th, _ := config.Themes("")
+	c := config.Default()
+	c.Theme.Name = "dracula"
+	return config.Loaded{Config: c, Theme: th["dracula"]}
+}
+
+// frameBG lê o BG da paleta de um frame v2 que traz paleta (0 se não traz).
+func frameBG(b []byte) (uint32, bool) {
+	if b[0] != 'F' || b[19]&1 == 0 {
+		return 0, false
+	}
+	return binary.LittleEndian.Uint32(b[30+257*4:]), true
+}
+
+func TestApplyReachesPanesAndFront(t *testing.T) {
+	var mu sync.Mutex
+	bg := map[uint32]uint32{}
+	configs := 0
+	w := New(Options{Cmd: []string{"sh"}, Dir: "/", Out: func(b []byte) {
+		mu.Lock()
+		defer mu.Unlock()
+		if v, ok := frameBG(b); ok {
+			bg[binary.LittleEndian.Uint32(b[2:])] = v
+		}
+		if b[0] == 'C' && strings.Contains(string(b), `"t":"config"`) {
+			configs++
+		}
+	}})
+	t.Cleanup(w.Close)
+	go func() {
+		for range 200 {
+			for _, p := range w.paneIDs() {
+				w.Handle(bridge.ClientMsg{T: "ack", Pane: uint32(p), N: 2})
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}()
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil)
+	waitFor(t, "painel 2", func() bool { return w.session(2) != nil })
+	w.Apply(dracula(t))
+	waitFor(t, "BG do Dracula nos dois", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return bg[1] == 0x282a36 && bg[2] == 0x282a36 && configs > 0
+	})
+}
+
+func TestNewPaneUsesConfigShell(t *testing.T) {
+	w, _, _ := newWS(t) // sem -- cmd: vale o shell da config
+	l := dracula(t)
+	l.Config.Shell = []string{"sh", "-c", "echo shell-da-config; exec cat"}
+	w.Apply(l)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	waitFor(t, "shell da config", func() bool { return strings.Contains(w.session(1).Dump(), "shell-da-config") })
+	if bg := w.session(1).Palette().BG; bg != 0x282a36 {
+		t.Fatalf("painel novo nasceu sem o tema: %06x", bg)
 	}
 }

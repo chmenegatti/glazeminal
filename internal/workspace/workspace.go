@@ -13,7 +13,9 @@ import (
 	"sync/atomic"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/layout"
+	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/chmenegatti/glazeminal/internal/session"
 )
 
@@ -37,6 +39,8 @@ type Workspace struct {
 	next   layout.PaneID
 	quit   bool
 	winTit string
+
+	cfg *config.Loaded // nil = padrões (sem config.toml)
 
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn
@@ -79,11 +83,20 @@ func (w *Workspace) paneIDs() []layout.PaneID {
 func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error) {
 	w.next++
 	id := w.next
-	s, err := session.Start(session.Options{
+	so := session.Options{
 		Cmd: w.o.Cmd, Dir: dir, Cols: cols, Rows: rows, Pane: uint32(id), Out: w.send,
 		OnTitle: func(t string) { w.setTitle(id, t) },
 		OnClose: func() { w.closePane(id) },
-	})
+	}
+	if c := w.cfg; c != nil {
+		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade
+			so.Cmd = c.Config.Shell
+		}
+		so.Scrollback = c.Config.Scrollback
+		p := c.Theme.Palette()
+		so.Palette, so.Cursor, so.Blink = &p, cursorStyle(c.Config.Cursor.Style), c.Config.Cursor.Blink
+	}
+	s, err := session.Start(so)
 	if err != nil {
 		return 0, err
 	}
@@ -309,12 +322,61 @@ func (w *Workspace) action(m bridge.ClientMsg) {
 	w.publish()
 }
 
+func cursorStyle(s string) screen.CursorStyle {
+	switch s {
+	case "underline":
+		return screen.CursorUnderline
+	case "bar":
+		return screen.CursorBar
+	}
+	return screen.CursorBlock
+}
+
+// configMsg é o controle {t:"config"}: o que o front aplica sozinho.
+type configMsg struct {
+	T         string                 `json:"t"`
+	Font      config.Font            `json:"font"`
+	Cursor    config.Cursor          `json:"cursor"`
+	Keys      map[string]config.Keys `json:"keys"`
+	Selection uint32                 `json:"selection"`
+}
+
+func (w *Workspace) sendConfig() {
+	w.mu.Lock()
+	c := w.cfg
+	w.mu.Unlock()
+	if c == nil {
+		return
+	}
+	w.send(bridge.EncodeControl(configMsg{T: "config", Font: c.Config.Font, Cursor: c.Config.Cursor,
+		Keys: c.Config.Keys, Selection: c.Theme.SelBG}))
+}
+
+// Apply troca a config: tema e cursor em todos os painéis (cores que um
+// app definiu ficam), shell e scrollback para os painéis novos, e manda ao
+// front fonte, cursor e atalhos.
+func (w *Workspace) Apply(l config.Loaded) {
+	w.mu.Lock()
+	w.cfg = &l
+	ss := make([]*session.Session, 0, len(w.sess))
+	for _, s := range w.sess {
+		ss = append(ss, s)
+	}
+	w.mu.Unlock()
+	p := l.Theme.Palette()
+	for _, s := range ss {
+		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
+	}
+	w.sendConfig()
+}
+
 // Reattach liga um front novo (recarga da página) às mesmas sessões. O
 // layout vai antes: o front descarta frames de painéis que ainda não
 // conhece, e só depois as sessões reenviam a tela inteira. Um frame antigo
 // que escape antes do layout é descartado e coberto pelo reenvio.
 func (w *Workspace) Reattach(out func([]byte)) {
 	w.out.Store(&out)
+	w.sendConfig()
 	w.publish()
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))

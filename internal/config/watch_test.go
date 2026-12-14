@@ -94,24 +94,24 @@ func TestWatchReloadsOnWrite(t *testing.T) {
 func TestWatchCreatesDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "glazeminal")
 	ev := startWatch(t, dir)
-	write(t, filepath.Join(dir, "config.toml"), "scrollback = 7\n")
-	ev.wait(t, "scrollback 7", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 7 })
+	write(t, filepath.Join(dir, "config.toml"), "scrollback = 700\n")
+	ev.wait(t, "scrollback 700", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 700 })
 }
 
 func TestWatchSurvivesRenameSave(t *testing.T) {
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "config.toml")
-	write(t, cfg, "scrollback = 1\n")
+	write(t, cfg, "scrollback = 101\n")
 	ev := startWatch(t, dir)
-	write(t, cfg+".tmp", "scrollback = 2\n")
+	write(t, cfg+".tmp", "scrollback = 102\n")
 	if err := os.Rename(cfg+".tmp", cfg); err != nil {
 		t.Fatal(err)
 	}
-	ev.wait(t, "rename", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 2 })
+	ev.wait(t, "rename", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 102 })
 	os.Remove(cfg)
 	ev.wait(t, "apagado = padrão", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == Default().Scrollback })
-	write(t, cfg, "scrollback = 3\n")
-	ev.wait(t, "recriado", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 3 })
+	write(t, cfg, "scrollback = 103\n")
+	ev.wait(t, "recriado", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 103 })
 }
 
 func TestWatchSyntaxErrorThenFix(t *testing.T) {

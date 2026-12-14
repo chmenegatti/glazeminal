@@ -117,8 +117,11 @@ func (s *Screen) fullReset() {
 	s.top, s.bot = 0, s.rows-1
 	s.leaveAlt()
 	s.modes = defaultModes()
+	s.modes.CursorStyle, s.modes.CursorBlink = s.baseCursor, s.baseBlink
+	s.appCursor = false
 	s.kitty = [2][]uint8{}
-	s.palette = DefaultPalette()
+	s.palette = s.base
+	s.appSet = [259]bool{}
 	s.paletteChanged = true
 	for _, l := range s.lines {
 		l.clear(0, s.cols, 0)

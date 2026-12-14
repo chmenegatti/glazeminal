@@ -23,7 +23,11 @@ type Options struct {
 	Cmd        []string // vazio = $SHELL -l
 	Dir        string   // vazio = $HOME
 	Cols, Rows int
-	Pane       uint32       // id do painel nos frames (frame v2)
+	Pane       uint32          // id do painel nos frames (frame v2)
+	Scrollback int             // 0 = padrão do screen
+	Palette    *screen.Palette // tema; nil = paleta padrão
+	Cursor     screen.CursorStyle
+	Blink      bool
 	Out        func([]byte) // frames e controles prontos para o front
 	OnTitle    func(string)
 	OnClose    func()         // tecla depois que o processo terminou
@@ -95,8 +99,12 @@ func Start(o Options) (*Session, error) {
 			default:
 			}
 		},
-		Event: s.onEvent,
+		Event:      s.onEvent,
+		Scrollback: o.Scrollback,
 	})
+	if o.Palette != nil {
+		s.scr.SetBase(*o.Palette, o.Cursor, o.Blink)
+	}
 	s.cmd = exec.Command(o.Cmd[0], o.Cmd[1:]...)
 	s.cmd.Dir = o.Dir
 	s.cmd.Env = childEnv()
@@ -360,3 +368,12 @@ func (s *Session) Exited() bool {
 	defer s.mu.Unlock()
 	return s.exited
 }
+
+// SetBase aplica tema e cursor da config (ver screen.SetBase).
+func (s *Session) SetBase(p screen.Palette, style screen.CursorStyle, blink bool) {
+	s.scr.SetBase(p, style, blink)
+	s.poke()
+}
+
+// Palette é a paleta atual da tela.
+func (s *Session) Palette() screen.Palette { return s.scr.Palette() }

@@ -165,8 +165,8 @@ func Parse(data []byte) (Config, []string, error) {
 		c.Shell = strings.Fields(c.ShellLine)
 	}
 	if v := f.Scrollback; v != nil {
-		if *v < 0 || *v > 1_000_000 {
-			w("config.toml: scrollback = %d fora de 0–1000000; usando %d", *v, c.Scrollback)
+		if *v < 100 || *v > 1_000_000 {
+			w("config.toml: scrollback = %d fora de 100–1000000; usando %d", *v, c.Scrollback)
 		} else {
 			c.Scrollback = *v
 		}
