@@ -204,3 +204,31 @@ func TestKeysFollowGoFocus(t *testing.T) {
 		t.Fatal("texto foi para o painel antigo")
 	}
 }
+
+// Recarga da página: o front novo só desenha painéis que conhece, então o
+// layout tem que chegar antes dos frames completos de cada painel.
+func TestReattachSendsLayoutFirst(t *testing.T) {
+	w, _, _ := newWS(t, "sh")
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	for p := uint32(1); p < 6; p++ {
+		act(w, "split", p, nil)
+	}
+	waitFor(t, "painel 6", func() bool { return w.session(6) != nil })
+	time.Sleep(200 * time.Millisecond)
+	for range 200 {
+		var mu sync.Mutex
+		var kinds []byte
+		w.Reattach(func(b []byte) { mu.Lock(); kinds = append(kinds, b[0]); mu.Unlock() })
+		for _, p := range w.paneIDs() {
+			w.Handle(bridge.ClientMsg{T: "ack", Pane: uint32(p), N: 2})
+		}
+		time.Sleep(5 * time.Millisecond)
+		mu.Lock()
+		if len(kinds) == 0 || kinds[0] != 'C' {
+			mu.Unlock()
+			t.Fatalf("primeira mensagem depois do Reattach: %q", kinds)
+		}
+		mu.Unlock()
+	}
+}

@@ -287,9 +287,13 @@ func (w *Workspace) action(m bridge.ClientMsg) {
 	w.publish()
 }
 
-// Reattach liga um front novo (recarga da página) às mesmas sessões.
+// Reattach liga um front novo (recarga da página) às mesmas sessões. O
+// layout vai antes: o front descarta frames de painéis que ainda não
+// conhece, e só depois as sessões reenviam a tela inteira. Um frame antigo
+// que escape antes do layout é descartado e coberto pelo reenvio.
 func (w *Workspace) Reattach(out func([]byte)) {
 	w.out.Store(&out)
+	w.publish()
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))
 	for _, s := range w.sess {
@@ -299,7 +303,6 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	for _, s := range ss {
 		s.Reattach(w.send)
 	}
-	w.publish()
 }
 
 // Close encerra todas as sessões.
