@@ -348,7 +348,7 @@ func TestOpenMessage(t *testing.T) {
 	s.Handle(bridge.ClientMsg{T: "open", Text: "https://a.b", Kind: "url"})
 	s.Handle(bridge.ClientMsg{T: "open", Text: "a.txt", Kind: "path"})
 	s.Handle(bridge.ClientMsg{T: "open", Text: "javascript:x", Kind: "url"})
-	want := []string{"https://a.b", "file://" + filepath.Join(dir, "a.txt")}
+	want := []string{"https://a.b", filepath.Join(dir, "a.txt")}
 	if got := o.all(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v", got)
 	}
