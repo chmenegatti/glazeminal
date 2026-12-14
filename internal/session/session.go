@@ -69,6 +69,8 @@ type Session struct {
 	searchMu     sync.Mutex
 	searchCancel context.CancelFunc
 
+	syncTimer bool // redesenho agendado para o fim do sync output (s.mu)
+
 	kick    chan struct{}
 	replies chan []byte
 	done    chan int
@@ -250,6 +252,15 @@ func (s *Session) flushLoop() {
 		}
 		f := s.scr.TakeFrame()
 		if f == nil {
+			if d, ok := s.scr.SyncDeadline(); ok && !s.syncTimer {
+				s.syncTimer = true
+				time.AfterFunc(time.Until(d)+time.Millisecond, func() {
+					s.mu.Lock()
+					s.syncTimer = false
+					s.mu.Unlock()
+					s.poke()
+				})
+			}
 			s.mu.Unlock()
 			continue
 		}

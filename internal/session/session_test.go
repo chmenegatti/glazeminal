@@ -477,3 +477,21 @@ func TestPromptKeyForwardedInAltScreen(t *testing.T) {
 	s.Handle(bridge.ClientMsg{T: "prompt", Delta: -1, Key: &input.Key{Code: "ArrowUp", Key: "ArrowUp", Mods: 5, Kind: input.Press}})
 	waitFor(t, "tecla no app", func() bool { return strings.Contains(s.scr.Dump(), "1b 5b 31 3b 36 41") })
 }
+
+func TestSyncTimeoutFlushesWhenQuiet(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033[?2026hX'; sleep 3`}, Cols: 20, Rows: 3, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "X na tela", func() bool { return strings.HasPrefix(s.scr.Dump(), "X") })
+	c0 := k.count()
+	deadline := time.Now().Add(time.Second)
+	for k.count() == c0 {
+		if time.Now().After(deadline) {
+			t.Fatal("sync output expirou mas nenhum frame saiu com o app quieto")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

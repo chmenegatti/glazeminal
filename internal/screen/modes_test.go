@@ -249,3 +249,20 @@ func TestAltScreenClearsSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestSyncDeadline(t *testing.T) {
+	now := time.Unix(1000, 0)
+	s := New(10, 3, Options{Now: func() time.Time { return now }})
+	if _, ok := s.SyncDeadline(); ok {
+		t.Fatal("sem 2026 não deveria haver prazo")
+	}
+	s.Write([]byte("\x1b[?2026h"))
+	d, ok := s.SyncDeadline()
+	if !ok || !d.Equal(now.Add(150*time.Millisecond)) {
+		t.Fatalf("prazo = %v, %v", d, ok)
+	}
+	s.Write([]byte("\x1b[?2026l"))
+	if _, ok := s.SyncDeadline(); ok {
+		t.Fatal("2026 desligado ainda tem prazo")
+	}
+}

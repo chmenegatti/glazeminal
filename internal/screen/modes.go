@@ -75,6 +75,18 @@ func (s *Screen) syncActive() bool {
 	return s.modes.SyncOutput
 }
 
+// SyncDeadline diz quando o sync output (2026) ligado expira; false se
+// estiver desligado. Quem manda frames agenda um redesenho para esse
+// instante, senão um app que liga o 2026 e fica quieto congela a tela.
+func (s *Screen) SyncDeadline() (time.Time, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.syncActive() {
+		return time.Time{}, false
+	}
+	return s.syncStart.Add(syncTimeout), true
+}
+
 // --- tela alternativa ---
 
 func (s *Screen) altIdx() int {
