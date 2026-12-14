@@ -48,7 +48,9 @@ func Fallback() Loaded {
 
 // Watch vigia dir e dir/themes (criando-os se preciso) e chama onChange
 // com a config relida a cada mudança, agrupando rajadas em 100 ms. Vigiar
-// o diretório, e não o arquivo, pega editores que salvam por rename.
+// o diretório, e não o arquivo, pega editores que salvam por rename. Só
+// config.toml e themes/*.toml contam (o .swp do vim não recarrega nada), e
+// se eles forem symlinks (dotfiles) o diretório do alvo também é vigiado.
 // ready (opcional) fecha quando a vigilância começou.
 func Watch(ctx context.Context, dir string, onChange func(Loaded, error), ready chan<- struct{}) error {
 	themes := filepath.Join(dir, "themes")
@@ -65,6 +67,33 @@ func Watch(ctx context.Context, dir string, onChange func(Loaded, error), ready 
 			return err
 		}
 	}
+	watched := map[string]bool{dir: true, themes: true}
+	targets := map[string]bool{} // alvos de symlinks que contam
+	follow := func() {
+		links := []string{filepath.Join(dir, "config.toml")}
+		ts, _ := filepath.Glob(filepath.Join(themes, "*.toml"))
+		links = append(links, ts...)
+		for _, l := range links {
+			real, err := filepath.EvalSymlinks(l)
+			if err != nil || real == l {
+				continue
+			}
+			targets[real] = true
+			if d := filepath.Dir(real); !watched[d] && w.Add(d) == nil {
+				watched[d] = true
+			}
+		}
+	}
+	relevant := func(name string) bool {
+		switch filepath.Dir(name) {
+		case dir:
+			return filepath.Base(name) == "config.toml"
+		case themes:
+			return filepath.Ext(name) == ".toml"
+		}
+		return targets[name]
+	}
+	follow()
 	if ready != nil {
 		close(ready)
 	}
@@ -74,17 +103,20 @@ func Watch(ctx context.Context, dir string, onChange func(Loaded, error), ready 
 		select {
 		case <-ctx.Done():
 			return nil
-		case _, ok := <-w.Events:
+		case e, ok := <-w.Events:
 			if !ok {
 				return nil
 			}
-			timer.Reset(100 * time.Millisecond)
+			if relevant(e.Name) {
+				timer.Reset(100 * time.Millisecond)
+			}
 		case err, ok := <-w.Errors:
 			if !ok {
 				return nil
 			}
 			onChange(Loaded{}, fmt.Errorf("vigiando a config: %v", err))
 		case <-timer.C:
+			follow() // symlink novo ou trocado
 			onChange(Load(dir))
 		}
 	}

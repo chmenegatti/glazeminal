@@ -133,3 +133,44 @@ func TestWatchThemeFileChange(t *testing.T) {
 	writeTheme(t, themes, "meu.toml", "foreground = \"#ffffff\"\nbackground = \"#000002\"\n"+ansi16)
 	ev.wait(t, "tema novo", func(l Loaded, err error) bool { return err == nil && l.Theme.BG == 2 })
 }
+
+// dotfiles (stow, chezmoi): config.toml é symlink para outro diretório; o
+// editor grava no alvo, e o reload tem que acontecer mesmo assim.
+func TestWatchFollowsSymlinkedConfig(t *testing.T) {
+	dir, dots := t.TempDir(), t.TempDir()
+	target := filepath.Join(dots, "config.toml")
+	write(t, target, "scrollback = 101\n")
+	if err := os.Symlink(target, filepath.Join(dir, "config.toml")); err != nil {
+		t.Fatal(err)
+	}
+	themeTarget := filepath.Join(dots, "meu.toml")
+	writeTheme(t, dots, "meu.toml", "foreground = \"#ffffff\"\nbackground = \"#000001\"\n"+ansi16)
+	os.MkdirAll(filepath.Join(dir, "themes"), 0o755)
+	if err := os.Symlink(themeTarget, filepath.Join(dir, "themes", "meu.toml")); err != nil {
+		t.Fatal(err)
+	}
+	ev := startWatch(t, dir)
+	write(t, target+".tmp", "scrollback = 102\n[theme]\nname = \"meu\"\n")
+	if err := os.Rename(target+".tmp", target); err != nil { // vim/VS Code gravam por rename
+		t.Fatal(err)
+	}
+	ev.wait(t, "reload pelo alvo do symlink", func(l Loaded, err error) bool { return err == nil && l.Config.Scrollback == 102 })
+	writeTheme(t, dots, "meu.toml", "foreground = \"#ffffff\"\nbackground = \"#000002\"\n"+ansi16)
+	ev.wait(t, "tema pelo alvo do symlink", func(l Loaded, err error) bool { return err == nil && l.Theme.BG == 2 })
+}
+
+// O vim grava .config.toml.swp a cada poucos segundos enquanto edita: isso
+// não pode recarregar (desfaria o zoom de fonte e reabriria o aviso).
+func TestWatchIgnoresOtherFiles(t *testing.T) {
+	dir := t.TempDir()
+	ev := startWatch(t, dir)
+	write(t, filepath.Join(dir, ".config.toml.swp"), "lixo")
+	write(t, filepath.Join(dir, "themes", "notas.txt"), "lixo")
+	time.Sleep(400 * time.Millisecond)
+	ev.mu.Lock()
+	n := len(ev.list)
+	ev.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("%d reloads por arquivos que não são config", n)
+	}
+}
