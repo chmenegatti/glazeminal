@@ -4,7 +4,7 @@ import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
 import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type PaneView } from './input';
 import { Keymap } from './keys';
-import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect } from './layout';
+import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
 
@@ -16,12 +16,13 @@ interface Entry {
   rect: string;
 }
 
-export interface LayoutMsg { layout: LayoutSnap; titles: Record<string, string> }
+export interface LayoutMsg { layout: LayoutSnap; titles: Record<string, string>; activity?: number[] }
 
 export class Panes {
   private entries = new Map<number, Entry>();
   private snap: LayoutSnap = { tabs: [], active: 0 };
   private titles: Record<string, string> = {};
+  private activity = new Set<number>();
   private divs: HTMLDivElement[] = [];
   private kb?: Keyboard;
   private resizeTimer = 0;
@@ -166,6 +167,7 @@ export class Panes {
   layout(m: LayoutMsg): void {
     this.snap = m.layout;
     this.titles = m.titles ?? {};
+    this.activity = new Set(m.activity ?? []);
     const alive = new Set<number>();
     const walk = (n: { pane?: number; a?: unknown; b?: unknown }) => {
       if (n.a) { walk(n.a as typeof n); walk(n.b as typeof n); } else if (n.pane) alive.add(n.pane);
@@ -286,7 +288,8 @@ export class Panes {
     bar.replaceChildren();
     this.snap.tabs.forEach((t, i) => {
       const b = document.createElement('div');
-      b.className = 'tab' + (i === this.snap.active ? ' active' : '');
+      const busy = leavesOf(t.root).some((p) => this.activity.has(p));
+      b.className = 'tab' + (i === this.snap.active ? ' active' : '') + (busy ? ' activity' : '');
       const label = document.createElement('span');
       label.textContent = this.titles[String(t.focus)] || 'Shell';
       b.title = label.textContent;
@@ -295,10 +298,7 @@ export class Panes {
       x.title = 'Fechar aba';
       x.addEventListener('mousedown', (e) => e.stopPropagation());
       x.addEventListener('click', () => {
-        const leaves: number[] = [];
-        const walk = (n: typeof t.root) => { if (n.a && n.b) { walk(n.a); walk(n.b); } else if (n.pane) leaves.push(n.pane); };
-        walk(t.root);
-        for (const p of leaves) this.ctx.send({ t: 'action', action: 'close', pane: p });
+        for (const p of leavesOf(t.root)) this.ctx.send({ t: 'action', action: 'close', pane: p });
       });
       b.append(label, x);
       b.addEventListener('mousedown', () => this.ctx.send({ t: 'action', action: 'tab', tab: i }));

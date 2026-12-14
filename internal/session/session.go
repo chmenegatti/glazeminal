@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/input"
@@ -20,9 +21,12 @@ import (
 const maxInflight = 2
 
 type Options struct {
-	Cmd        []string // vazio = $SHELL -l
-	Dir        string   // vazio = $HOME
-	Env        []string // ambiente base do filho; nil = o do processo
+	Cmd []string // vazio = $SHELL -l
+	Dir string   // vazio = $HOME
+	Env []string // ambiente base do filho; nil = o do processo
+	// OnCommand: comando terminou (OSC 133;D) depois de um 133;C, com a
+	// duração entre os dois. Chamado fora da trava da tela.
+	OnCommand  func(exit int, d time.Duration)
 	Cols, Rows int
 	Pane       uint32          // id do painel nos frames (frame v2)
 	Scrollback int             // 0 = padrão do screen
@@ -49,6 +53,8 @@ type Session struct {
 
 	out  atomic.Pointer[func([]byte)]
 	osc7 atomic.Pointer[string] // último OSC 7 local (ver cwd.go) // troca no Reattach; lido sem trava
+
+	cmdStart time.Time // último OSC 133;C (só a goroutine de leitura mexe)
 
 	kick    chan struct{}
 	replies chan []byte
@@ -160,6 +166,13 @@ func (s *Session) onEvent(e screen.Event) {
 		}
 	case screen.EvCwd:
 		s.noteCwd(ev)
+	case screen.EvCommandStart:
+		s.cmdStart = time.Now()
+	case screen.EvCommandEnd:
+		if !s.cmdStart.IsZero() && s.o.OnCommand != nil {
+			go s.o.OnCommand(ev.Exit, time.Since(s.cmdStart))
+		}
+		s.cmdStart = time.Time{}
 	case screen.EvBell:
 		s.send(bridge.EncodeControl(map[string]any{"t": "bell", "pane": s.o.Pane}))
 	case screen.EvClipboard:

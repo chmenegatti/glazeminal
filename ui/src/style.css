@@ -33,3 +33,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
   background: #3a2d12; color: #f5d491; border: 1px solid #a37b1f; border-radius: 6px; z-index: 10;
   font: 12px/1.45 system-ui, sans-serif; white-space: pre-wrap; box-shadow: 0 4px 16px rgba(0,0,0,.4);
   cursor: pointer; }
+
+/* comando longo terminou num painel desta aba (fora de vista) */
+.tab.activity span::before { content: '●'; color: #e5c07b; margin-right: 5px; }

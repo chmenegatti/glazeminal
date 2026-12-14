@@ -3,6 +3,8 @@ package workspace
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -393,4 +395,101 @@ func TestConfigShellInjected(t *testing.T) {
 	if got := w.session(2).Cmd(); !reflect.DeepEqual(got, []string{"bash", "-l"}) {
 		t.Fatalf("desligado: cmd = %v", got)
 	}
+}
+
+// comando simulado: marca início, dorme e marca fim com o código dado
+func longCmd(sleep string, code int) []string {
+	return []string{"sh", "-c", fmt.Sprintf(`printf '\033]133;C\007'; sleep %s; printf '\033]133;D;%d\007'; sleep 30`, sleep, code)}
+}
+
+type notes struct {
+	mu   sync.Mutex
+	list []string
+	err  error
+}
+
+func (n *notes) send(title, body string) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.list = append(n.list, title+"|"+body)
+	return n.err
+}
+
+func (n *notes) count() int { n.mu.Lock(); defer n.mu.Unlock(); return len(n.list) }
+
+func notifyWS(t *testing.T, n *notes, cmd []string) (*Workspace, *sink) {
+	t.Helper()
+	w, k, _ := newWS(t, cmd...)
+	w.o.Notify = n.send
+	l := config.Fallback()
+	l.Config.NotifyAfter = 1
+	w.Apply(l)
+	return w, k
+}
+
+func TestLongCommandInBackgroundNotifies(t *testing.T) {
+	n := &notes{}
+	w, k := notifyWS(t, n, longCmd("1.3", 4))
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil) // foco vai ao painel 2
+	waitFor(t, "notificação", func() bool { return n.count() == 1 })
+	if !strings.Contains(n.list[0], "saída 4") {
+		t.Fatalf("corpo: %q", n.list[0])
+	}
+	waitFor(t, "activity no layout", func() bool { return reflect.DeepEqual(k.last().Activity, []layout.PaneID{1}) })
+	time.Sleep(500 * time.Millisecond)
+	if n.count() != 1 {
+		t.Fatalf("%d notificações (o painel 2 tem foco)", n.count())
+	}
+}
+
+func TestShortCommandDoesNotNotify(t *testing.T) {
+	n := &notes{}
+	w, _ := notifyWS(t, n, longCmd("0.1", 0))
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil)
+	time.Sleep(1500 * time.Millisecond)
+	if n.count() != 0 {
+		t.Fatalf("%v", n.list)
+	}
+}
+
+func TestFocusedCommandDoesNotNotify(t *testing.T) {
+	n := &notes{}
+	w, _ := notifyWS(t, n, longCmd("1.2", 0))
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	time.Sleep(1800 * time.Millisecond)
+	if n.count() != 0 {
+		t.Fatalf("%v", n.list)
+	}
+}
+
+func TestUnfocusedWindowNotifies(t *testing.T) {
+	n := &notes{}
+	w, _ := notifyWS(t, n, longCmd("1.2", 0))
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	w.Handle(bridge.ClientMsg{T: "focus", In: false})
+	waitFor(t, "notificação", func() bool { return n.count() == 1 })
+}
+
+func TestActivityClearedOnFocus(t *testing.T) {
+	n := &notes{}
+	w, k := notifyWS(t, n, longCmd("1.2", 0))
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	act(w, "split", 1, nil)
+	waitFor(t, "activity", func() bool { return len(k.last().Activity) == 1 })
+	act(w, "focus", 1, nil)
+	waitFor(t, "activity limpa", func() bool { return len(k.last().Activity) == 0 })
+}
+
+func TestNotifyErrorIgnored(t *testing.T) {
+	n := &notes{err: errors.New("sem barramento")}
+	w, _ := notifyWS(t, n, longCmd("1.2", 0))
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	w.Handle(bridge.ClientMsg{T: "focus", In: false})
+	waitFor(t, "notificação", func() bool { return n.count() == 1 })
+	w.Handle(bridge.ClientMsg{T: "text", Pane: 1, Text: "x"}) // não trava
 }

@@ -75,3 +75,9 @@ export function ratioAt(d: Divider, x: number, y: number): number {
   const r = d.dir === 0 ? (x - d.area.x) / (d.area.w - DIVIDER_PX) : (y - d.area.y) / (d.area.h - DIVIDER_PX);
   return Math.min(0.9, Math.max(0.1, r));
 }
+
+/** painéis da árvore, da esquerda/cima para a direita/baixo */
+export function leavesOf(n: NodeSnap): number[] {
+  if (n.a && n.b) return [...leavesOf(n.a), ...leavesOf(n.b)];
+  return n.pane ? [n.pane] : [];
+}

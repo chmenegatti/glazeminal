@@ -21,10 +21,12 @@ type Config struct {
 	Scrollback int
 	// ShellIntegration injeta OSC 133/7 em bash, zsh e fish
 	ShellIntegration bool
-	Font             Font
-	Theme            ThemeRef
-	Cursor           Cursor
-	Keys             map[string]Keys // ação → teclas normalizadas
+	// NotifyAfter: segundos de comando para avisar ao terminar fora de vista (0 = nunca)
+	NotifyAfter int
+	Font        Font
+	Theme       ThemeRef
+	Cursor      Cursor
+	Keys        map[string]Keys // ação → teclas normalizadas
 }
 
 type Font struct {
@@ -80,7 +82,7 @@ var Actions = []string{
 
 func Default() Config {
 	return Config{
-		Scrollback: 10_000, ShellIntegration: true,
+		Scrollback: 10_000, ShellIntegration: true, NotifyAfter: 10,
 		Font:   Font{Size: 14, LineHeight: 1.2},
 		Theme:  ThemeRef{Name: "glazeminal"},
 		Cursor: Cursor{Style: "block", Blink: true},
@@ -124,6 +126,7 @@ type file struct {
 	Shell      *string `toml:"shell"`
 	Scrollback *int    `toml:"scrollback"`
 	ShellInt   *bool   `toml:"shell_integration"`
+	NotifyAft  *int    `toml:"notify_after"`
 	Font       struct {
 		Family     *string  `toml:"family"`
 		Size       *float64 `toml:"size"`
@@ -164,6 +167,13 @@ func Parse(data []byte) (Config, []string, error) {
 			w("config.toml: scrollback = %d fora de 100–1000000; usando %d", *v, c.Scrollback)
 		} else {
 			c.Scrollback = *v
+		}
+	}
+	if v := f.NotifyAft; v != nil {
+		if *v < 0 || *v > 86400 {
+			w("config.toml: notify_after = %d fora de 0–86400; usando %d", *v, c.NotifyAfter)
+		} else {
+			c.NotifyAfter = *v
 		}
 	}
 	if v := f.ShellInt; v != nil {
