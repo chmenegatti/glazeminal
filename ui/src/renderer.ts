@@ -366,6 +366,11 @@ export class Renderer {
   }
 
   /** sublinha as células do link id (0 = nenhum), com Ctrl sobre ele */
+  /** há células selecionadas na tela (o menu de contexto habilita Copiar) */
+  hasSelection(): boolean {
+    return this.gsel.some((b) => b !== 0);
+  }
+
   setHoverLink(id: number): void {
     if (id === this.hoverLink) return;
     const old = this.hoverLink;

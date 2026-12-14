@@ -157,3 +157,30 @@ func TestTakeFrameSyncOutput(t *testing.T) {
 		t.Fatal("ao sair do sync, frame com tudo")
 	}
 }
+
+func TestSelectAll(t *testing.T) {
+	s := New(20, 10, Options{})
+	for i := 1; i <= 30; i++ {
+		fmt.Fprintf(s, "linha%02d", i)
+		if i < 30 {
+			s.Write([]byte("\r\n"))
+		}
+	}
+	s.SelectAll()
+	got := s.SelectionText()
+	if !strings.HasPrefix(got, "linha01\n") || !strings.HasSuffix(got, "linha30") {
+		t.Fatalf("selecionar tudo: %q", got)
+	}
+	if n := strings.Count(got, "\n"); n != 29 {
+		t.Fatalf("%d quebras, queria 29", n)
+	}
+}
+
+func TestSelectAllAltScreenOnlyScreen(t *testing.T) {
+	s := New(20, 3, Options{})
+	s.Write([]byte("a\r\nb\r\nc\r\nd\x1b[?1049h\x1b[HALT"))
+	s.SelectAll()
+	if got := s.SelectionText(); got != "ALT" {
+		t.Fatalf("na tela alternativa: %q", got)
+	}
+}

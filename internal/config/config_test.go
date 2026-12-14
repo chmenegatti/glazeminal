@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"strings"
@@ -194,5 +195,34 @@ func TestRestoreDefault(t *testing.T) {
 	c, _ := mustParse(t, "restore_session = false\n")
 	if c.RestoreSession {
 		t.Fatal("false não aplicou")
+	}
+}
+
+func TestEnsureFileCreatesCommentedDefaults(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "glazeminal")
+	p, err := EnsureFile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p != filepath.Join(dir, "config.toml") {
+		t.Fatalf("caminho = %q", p)
+	}
+	fi, err := os.Stat(p)
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("arquivo: %v %v", fi, err)
+	}
+	l, err := Load(dir)
+	if err != nil {
+		t.Fatalf("arquivo criado não carrega: %v", err)
+	}
+	if !reflect.DeepEqual(l.Config, Default()) {
+		t.Fatalf("padrões diferentes:\n%+v\n%+v", l.Config, Default())
+	}
+	os.WriteFile(p, []byte("scrollback = 500\n"), 0o600)
+	if _, err := EnsureFile(dir); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != "scrollback = 500\n" {
+		t.Fatalf("sobrescreveu o arquivo editado: %q", b)
 	}
 }

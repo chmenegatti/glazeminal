@@ -75,6 +75,12 @@ const ACTIONS: Record<string, WindowAction | Shortcut> = {
   prompt_next: 'promptNext',
 };
 
+/** Ação de janela de um nome do [keys] (split_right → split dir 0), ou null. */
+export function windowAction(name: string): WindowAction | null {
+  const a = ACTIONS[name];
+  return a && typeof a !== 'string' ? a : null;
+}
+
 export class Keymap {
   private byChord = new Map<string, WindowAction | Shortcut>();
 

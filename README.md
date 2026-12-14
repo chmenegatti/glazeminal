@@ -24,6 +24,7 @@
 | Ctrl+Shift+↑ / Ctrl+Shift+↓ | Prompt anterior / próximo |
 | Ctrl+Shift+H | Hints: letra abre URL/caminho, Shift+letra copia (também hashes e IPs) |
 | Ctrl+clique | Abrir link (OSC 8 ou URL no texto) |
+| Botão direito | Menu: copiar, colar, selecionar tudo, abrir/copiar link, dividir, nova aba, fechar, buscar, hints, abrir a configuração, ajuda (Shift+botão direito em vim/htop) |
 
 Configuração em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
 

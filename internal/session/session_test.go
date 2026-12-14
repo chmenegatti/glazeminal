@@ -557,3 +557,41 @@ func TestResizeClampsPTY(t *testing.T) {
 	s.write([]byte("\n"))
 	waitFor(t, "stty size", func() bool { return strings.Contains(s.scr.Dump(), "500 1000") })
 }
+
+func TestSelectAllMsg(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf 'um\\r\\ndois'; sleep 3"}, Cols: 20, Rows: 3, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "dois") })
+	s.Handle(bridge.ClientMsg{T: "select", All: true})
+	if got := s.scr.SelectionText(); got != "um\ndois" {
+		t.Fatalf("seleção = %q", got)
+	}
+}
+
+func TestCopyLinkMsg(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033]8;;https://x.test/a\033\\link\033]8;;\033\\ https://y.test/b'; sleep 3`}, Cols: 40, Rows: 3, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "y.test") })
+	copied := func() string {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		for i := len(k.ctl) - 1; i >= 0; i-- {
+			if strings.Contains(k.ctl[i], `"t":"copy"`) {
+				return k.ctl[i]
+			}
+		}
+		return ""
+	}
+	s.Handle(bridge.ClientMsg{T: "copy-link", Sel: &bridge.SelMsg{Op: "open", Col: 1, Row: 0}})
+	waitFor(t, "link OSC 8 copiado", func() bool { return strings.Contains(copied(), "https://x.test/a") })
+	s.Handle(bridge.ClientMsg{T: "copy-link", Sel: &bridge.SelMsg{Op: "open", Col: 10, Row: 0}})
+	waitFor(t, "URL solta copiada", func() bool { return strings.Contains(copied(), "https://y.test/b") })
+}

@@ -227,3 +227,25 @@ func TestRestoreDisabled(t *testing.T) {
 		t.Fatalf("com restore_session = false gravou/apagou: %v", log)
 	}
 }
+
+func TestOpenConfigAction(t *testing.T) {
+	cfgHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfgHome)
+	opened := make(chan string, 1)
+	k := &sink{panes: map[uint32]int{}}
+	w := New(Options{Cmd: []string{"sh"}, Dir: "/", Out: k.out, OnQuit: func() {},
+		Open: func(p string) error { opened <- p; return nil }})
+	t.Cleanup(w.Close)
+	act(w, "open-config", 0, nil)
+	select {
+	case p := <-opened:
+		if p != filepath.Join(cfgHome, "glazeminal", "config.toml") {
+			t.Fatalf("abriu %q", p)
+		}
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("config.toml não foi criado: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("open-config não abriu nada")
+	}
+}

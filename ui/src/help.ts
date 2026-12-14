@@ -57,6 +57,8 @@ const SECTIONS: [string, Spec[]][] = [
     ['Selecionar bloco retangular', ['Alt+arrastar']],
     ['Selecionar em programa que usa o mouse (vim, htop)', ['Shift+arrastar']],
     ['Colar a seleção', ['botão do meio']],
+    ['Menu: copiar, colar, links, dividir, abas, configuração', ['botão direito']],
+    ['Menu em programa que usa o mouse (vim, htop)', ['Shift+botão direito']],
     ['Rolar o histórico', ['roda']],
   ]],
   ['Na busca', [

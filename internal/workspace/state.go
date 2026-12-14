@@ -7,6 +7,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/layout"
 	"github.com/chmenegatti/glazeminal/internal/session"
 )
@@ -135,4 +137,16 @@ func (w *Workspace) restore(cols, rows int) bool {
 	}
 	w.lay = lay
 	return true
+}
+
+// openConfig abre o config.toml no editor (criado com os padrões
+// comentados se ainda não existir); a tela de preferências vem na Fase 3.
+func (w *Workspace) openConfig() {
+	p, err := config.EnsureFile(config.Dir())
+	if err == nil && w.o.Open != nil {
+		err = w.o.Open(p)
+	}
+	if err != nil {
+		w.send(bridge.EncodeControl(map[string]string{"t": "notice", "text": "abrir a configuração: " + err.Error()}))
+	}
 }

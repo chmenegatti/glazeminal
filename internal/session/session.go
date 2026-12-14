@@ -374,6 +374,12 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		if m.Sel != nil {
 			s.openAt(screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}, m.Link, m.Text)
 		}
+	case "copy-link": // menu de contexto: copia o que o Ctrl+clique abriria
+		if m.Sel != nil {
+			if target, ok := s.linkAt(screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}, m.Link, m.Text); ok {
+				s.send(bridge.EncodeControl(map[string]any{"t": "copy", "pane": s.o.Pane, "text": target}))
+			}
+		}
 	case "prompt":
 		// na tela alternativa não há prompts: a tecla do atalho vai ao app
 		if s.scr.Modes().AltScreen {
@@ -388,7 +394,9 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		s.scr.SearchClear()
 		s.poke()
 	case "select":
-		if m.Sel != nil {
+		if m.All {
+			s.scr.SelectAll()
+		} else if m.Sel != nil {
 			p := screen.Point{Col: m.Sel.Col, Row: m.Sel.Row}
 			switch m.Sel.Op {
 			case "start":
@@ -436,6 +444,14 @@ func (s *Session) openAt(p screen.Point, link int, row string) {
 		s.open(uri, "url")
 		return
 	}
+	if h, ok := s.hintAt(p, row); ok {
+		s.open(h.Text, h.Kind)
+	}
+}
+
+// hintAt acha a URL ou o caminho existente sob p na linha mandada pelo
+// front (ou na da tela do Go).
+func (s *Session) hintAt(p screen.Point, row string) (hints.Hint, bool) {
 	var line []rune
 	if row != "" {
 		line = []rune(row)
@@ -446,13 +462,34 @@ func (s *Session) openAt(p screen.Point, link int, row string) {
 		if (h.Kind == "url" || h.Kind == "path") && p.Col >= h.Col && p.Col < h.Col+h.Len {
 			if h.Kind == "path" {
 				if _, err := opener.Target(h.Text, h.Kind, s.Cwd()); err != nil {
-					return
+					return hints.Hint{}, false
 				}
 			}
-			s.open(h.Text, h.Kind)
-			return
+			return h, true
 		}
 	}
+	return hints.Hint{}, false
+}
+
+// linkAt devolve o que o Ctrl+clique em p abriria: o link OSC 8, a URL ou
+// o caminho absoluto.
+func (s *Session) linkAt(p screen.Point, link int, row string) (string, bool) {
+	uri, ok := s.scr.LinkByID(link)
+	if !ok && link == 0 {
+		uri, ok = s.scr.LinkAt(p)
+	}
+	if ok {
+		return uri, true
+	}
+	h, ok := s.hintAt(p, row)
+	if !ok {
+		return "", false
+	}
+	if h.Kind == "path" {
+		t, err := opener.Target(h.Text, h.Kind, s.Cwd())
+		return t, err == nil
+	}
+	return h.Text, true
 }
 
 // search: Delta 0 = busca nova com Text; ±1 = próxima mais antiga/nova.

@@ -340,6 +340,10 @@ func (w *Workspace) action(m bridge.ClientMsg) {
 	}
 	var closeID layout.PaneID
 	switch m.Action {
+	case "open-config":
+		w.mu.Unlock()
+		w.openConfig()
+		return
 	case "new-tab", "split":
 		dir, size := w.o.Dir, [2]int{80, 24}
 		if s := w.sess[p]; s != nil {
