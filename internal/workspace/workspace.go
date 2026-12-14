@@ -142,7 +142,9 @@ func (w *Workspace) closePane(id layout.PaneID) {
 
 // publish manda o layout, atualiza o título da janela e avisa a troca de
 // painel em foco (FocusOut/FocusIn para apps com DECSET 1004).
-func (w *Workspace) publish() {
+func (w *Workspace) publish() { w.publishTo(w.send) }
+
+func (w *Workspace) publishTo(send func([]byte)) {
 	w.mu.Lock()
 	var lost, gained *session.Session
 	if f := w.lay.Focused(); f != w.paneFocus {
@@ -169,7 +171,7 @@ func (w *Workspace) publish() {
 	if gained != nil {
 		gained.Handle(bridge.ClientMsg{T: "focus", In: true})
 	}
-	w.send(bridge.EncodeControl(msg))
+	send(bridge.EncodeControl(msg))
 	if changed && w.o.OnTitle != nil {
 		w.o.OnTitle(title)
 	}
@@ -343,14 +345,16 @@ type configMsg struct {
 	BG        uint32                 `json:"background"`
 }
 
-func (w *Workspace) sendConfig() {
+func (w *Workspace) sendConfig() { w.sendConfigTo(w.send) }
+
+func (w *Workspace) sendConfigTo(send func([]byte)) {
 	w.mu.Lock()
 	c := w.cfg
 	w.mu.Unlock()
 	if c == nil {
 		return
 	}
-	w.send(bridge.EncodeControl(configMsg{T: "config", Font: c.Config.Font, Cursor: c.Config.Cursor,
+	send(bridge.EncodeControl(configMsg{T: "config", Font: c.Config.Font, Cursor: c.Config.Cursor,
 		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG}))
 }
 
@@ -385,15 +389,20 @@ func (w *Workspace) Notice(text string) {
 // conhece, e só depois as sessões reenviam a tela inteira. Um frame antigo
 // que escape antes do layout é descartado e coberto pelo reenvio.
 func (w *Workspace) Reattach(out func([]byte)) {
-	w.out.Store(&out)
-	w.sendConfig()
+	// Enquanto config, aviso e layout vão direto ao front novo, o que os
+	// painéis emitirem é descartado: cada um reenvia o frame completo no
+	// s.Reattach abaixo. Assim nenhum frame chega antes do layout.
+	discard := func([]byte) {}
+	w.out.Store(&discard)
+	w.sendConfigTo(out)
 	w.mu.Lock()
 	n := w.notice
 	w.mu.Unlock()
 	if n != "" {
-		w.send(bridge.EncodeControl(map[string]string{"t": "notice", "text": n}))
+		out(bridge.EncodeControl(map[string]string{"t": "notice", "text": n}))
 	}
-	w.publish()
+	w.publishTo(out)
+	w.out.Store(&out)
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))
 	for _, s := range w.sess {

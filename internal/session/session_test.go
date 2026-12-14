@@ -62,9 +62,8 @@ func TestEchoRoundTrip(t *testing.T) {
 		s.Handle(bridge.ClientMsg{T: "ack", N: 2})
 		return strings.HasPrefix(s.scr.Dump(), "a")
 	})
-	if k.count() == 0 {
-		t.Fatal("nenhum frame emitido")
-	}
+	// o frame sai assíncrono, depois do eco já estar na tela
+	waitFor(t, "frame emitido", func() bool { return k.count() > 0 })
 }
 
 func TestExitMessage(t *testing.T) {

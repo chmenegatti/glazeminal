@@ -49,7 +49,8 @@ func TestCombiningFloodIsBounded(t *testing.T) {
 	in := "a" + strings.Repeat("́", 20000) + "b"
 	start := time.Now()
 	s.Write([]byte(in))
-	if d := time.Since(start); d > 500*time.Millisecond {
+	// folga para o CI com -race; o custo quadrático passaria de minutos
+	if d := time.Since(start); d > 2*time.Second {
 		t.Fatalf("20 mil marcas levaram %v", d)
 	}
 	c := s.lines[0].Cells[0]
