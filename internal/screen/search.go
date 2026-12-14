@@ -59,7 +59,8 @@ func (s *Screen) runSearch() {
 		if text.Len() == 0 {
 			return
 		}
-		str := text.String()
+		// as células vazias do fim da linha não são texto ($ casa antes delas)
+		str := strings.TrimRight(text.String(), " ")
 		for _, m := range s.srch.re.FindAllStringIndex(str, -1) {
 			if m[0] == m[1] || len(s.srch.matches) >= MaxMatches {
 				continue

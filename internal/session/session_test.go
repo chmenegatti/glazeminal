@@ -287,3 +287,18 @@ func (k *sink) hasControl(parts ...string) bool {
 	}
 	return false
 }
+
+func TestPromptJumpMessage(t *testing.T) {
+	k := newSink()
+	script := `for i in 1 2; do printf '\033]133;A\007$ x\n'; seq 40; done; sleep 30`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", script}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return s.scr.PromptCount() == 2 && s.scr.ScrollbackLen() > 70 })
+	s.Handle(bridge.ClientMsg{T: "prompt", Delta: -1})
+	if s.scr.Viewport() == 0 {
+		t.Fatal("não rolou até o prompt")
+	}
+}

@@ -7,6 +7,7 @@ import { Keymap } from './keys';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
+import { SearchBar, type SearchResult } from './search';
 
 interface Entry {
   view: PaneView;
@@ -14,6 +15,7 @@ interface Entry {
   detach: () => void;
   grid: string;
   rect: string;
+  search?: SearchBar;
 }
 
 export interface LayoutMsg { layout: LayoutSnap; titles: Record<string, string>; activity?: number[] }
@@ -128,9 +130,20 @@ export class Panes {
     else this.ctx.send({ t: 'ack', pane: f.pane, n: 1 }); // painel que o front ainda não conhece
   }
 
+  /** abre (ou foca) a barra de busca do painel */
+  openSearch(v: PaneView): void {
+    const e = this.entries.get(v.pane);
+    if (!e) return;
+    e.search ??= new SearchBar(e.div, (m) => this.ctx.send({ ...m, pane: v.pane }), () => this.kb?.focus());
+    e.search.open();
+  }
+
   control(c: Control): void {
     const e = this.entries.get(Number(c.pane));
     switch (c.t) {
+      case 'search':
+        e?.search?.result(c as unknown as SearchResult);
+        break;
       case 'modes':
         if (!e) return;
         e.view.modes.mouse = Boolean(c.mouse);

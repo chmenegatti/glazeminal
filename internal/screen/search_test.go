@@ -129,3 +129,12 @@ func TestSearchCapped(t *testing.T) {
 		t.Fatalf("count %d", n)
 	}
 }
+
+// $ casa no fim do texto, não depois das células vazias da linha.
+func TestSearchAnchorsIgnoreTrailingBlanks(t *testing.T) {
+	s := New(20, 5, Options{})
+	s.Write([]byte("21\r\n2x2\r\n29"))
+	if n := s.Search(regexp.MustCompile("^2.$")); n != 2 {
+		t.Fatalf("count %d", n)
+	}
+}

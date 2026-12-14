@@ -26,6 +26,7 @@ const ctx: InputCtx = {
   clicked: (v) => panes.clicked(v),
   windowFocus: (on) => panes.setWindowFocus(on),
   moveStart: (v) => panes.moveStart(v),
+  openSearch: (v) => panes.openSearch(v),
 };
 const currentFont = (): FontSpec => (panes.config ? fontSpec(panes.config) : font);
 const panes = new Panes(tabbar, area, font, ctx, params.get('desync') === '1');

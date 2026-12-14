@@ -12,7 +12,8 @@ export function modsOf(e: ModKeys, caps = false, num = false): number {
     (caps ? 64 : 0) | (num ? 128 : 0);
 }
 
-export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset';
+export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset' |
+  'search' | 'promptPrev' | 'promptNext';
 
 let keymap = new Keymap(DEFAULT_KEYS);
 
@@ -131,6 +132,8 @@ export interface InputCtx {
   clicked?(v: PaneView): void;
   /** a janela ganhou/perdeu o foco do teclado */
   windowFocus?(on: boolean): void;
+  /** abre a barra de busca do painel */
+  openSearch?(v: PaneView): void;
   /** Ctrl+Shift+arrastar: mover o painel */
   moveStart?(v: PaneView, e: MouseEvent): void;
 }
@@ -193,6 +196,9 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'fontUp': fontSize = Math.min(72, fontSize + 1); ctx.setFontSize(fontSize); break;
       case 'fontDown': fontSize = Math.max(6, fontSize - 1); ctx.setFontSize(fontSize); break;
       case 'fontReset': fontSize = fontBase; ctx.setFontSize(fontSize); break;
+      case 'search': if (v) ctx.openSearch?.(v); break;
+      case 'promptPrev': toPane({ t: 'prompt', delta: -1 }); break;
+      case 'promptNext': toPane({ t: 'prompt', delta: 1 }); break;
     }
   };
 

@@ -14,7 +14,19 @@ export interface FontSpec {
 const A = {
   bold: 1, dim: 2, italic: 4, blink: 8, inverse: 16, invisible: 32, strike: 64, overline: 128,
   wideHead: 256, wideTail: 512, ulShift: 10, ulMask: 7 << 10,
+  match: 1 << 13, matchCurrent: 1 << 14,
 };
+
+function mixRGB(a: number, b: number, t: number): number {
+  const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s;
+  return (ch(16) | ch(8) | ch(0)) >>> 0;
+}
+
+/** cores do destaque da busca: amarelo do tema (40% sobre o fundo) e o
+ * amarelo brilhante para a ocorrência atual */
+export function matchColors(p: Uint32Array): { match: number; current: number } {
+  return { match: mixRGB(p[257], p[3], 0.4), current: p[11] };
+}
 
 const hexCache = new Map<number, string>();
 function css(rgb: number): string {
@@ -50,6 +62,7 @@ export class Renderer {
   private gsel = new Uint8Array(0);
   private clusters = new Map<number, string>();
   private palette = defaultPalette();
+  private matchCol = matchColors(this.palette);
   private reverse = false;
   private cur = { x: 0, y: 0, visible: true, blink: true, style: 0 as 0 | 1 | 2 };
   private blinkOn = true;
@@ -181,6 +194,7 @@ export class Renderer {
     if (f.palette) {
       const bgChanged = f.palette[257] !== this.palette[257];
       this.palette = f.palette;
+      this.matchCol = matchColors(f.palette);
       this.glyphs.clear();
       if (bgChanged) this.resizeCanvas(); // repinta a sobra abaixo/à direita do grid
       for (let y = 0; y < this.rows; y++) this.dirty.add(y);
@@ -253,6 +267,9 @@ export class Renderer {
     let fg = this.color(this.gfg[i], true);
     let bg = this.color(this.gbg[i], false);
     if (this.gattr[i] & A.inverse) [fg, bg] = [bg, fg];
+    const at = this.gattr[i];
+    if (at & A.matchCurrent) [fg, bg] = [this.palette[257], this.matchCol.current];
+    else if (at & A.match) bg = this.matchCol.match;
     if (this.gsel[i]) bg = this.selectionBG;
     return { fg, bg };
   }

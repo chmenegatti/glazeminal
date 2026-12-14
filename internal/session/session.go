@@ -328,6 +328,9 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 	case "search":
 		s.search(m)
 		s.poke()
+	case "prompt":
+		s.scr.JumpPrompt(m.Delta)
+		s.poke()
 	case "search-clear":
 		s.scr.SearchClear()
 		s.poke()
