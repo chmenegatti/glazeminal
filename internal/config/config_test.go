@@ -180,3 +180,9 @@ func TestHintsDefaultAvoidsIBus(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestHelpDefaultF1(t *testing.T) {
+	if got := Default().Keys["help"]; fmt.Sprint(got) != "[f1]" {
+		t.Fatalf("%v", got)
+	}
+}
