@@ -72,10 +72,11 @@ type Workspace struct {
 	winFocus  bool          // a janela tem o foco do teclado
 	paneFocus layout.PaneID // painel que recebeu o último FocusIn
 
-	cwds    map[layout.PaneID]string // último cwd conhecido (vale com o shell morto)
-	saveT   *time.Timer              // gravação pendente (debounce)
-	removed bool                     // o usuário fechou o último painel: não grava mais
-	stMu    sync.Mutex               // serializa gravar e apagar o arquivo
+	cwds        map[layout.PaneID]string // último cwd conhecido (vale com o shell morto)
+	saveT       *time.Timer              // gravação pendente (debounce)
+	savePending bool                     // saveT armado e ainda não disparou
+	removed     bool                     // o usuário fechou o último painel: não grava mais
+	stMu        sync.Mutex               // serializa gravar e apagar o arquivo
 }
 
 // layoutMsg é o controle {t:"layout"} mandado ao front.
@@ -162,7 +163,7 @@ func (w *Workspace) setTitle(id layout.PaneID, t string) {
 	w.mu.Lock()
 	w.titles[id] = t
 	w.mu.Unlock()
-	w.publish()
+	w.publishTo(w.send) // título não entra na sessão salva: não agenda gravação
 }
 
 // closePane mata a sessão e tira o painel do layout.

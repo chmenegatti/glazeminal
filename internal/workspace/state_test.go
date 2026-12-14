@@ -249,3 +249,35 @@ func TestOpenConfigAction(t *testing.T) {
 		t.Fatal("open-config não abriu nada")
 	}
 }
+
+func TestSaveNotPostponedByFrequentPublishes(t *testing.T) {
+	st := &memStore{}
+	w, _ := newWSState(t, st, nil)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitFor(t, "painel 1", func() bool { return w.session(1) != nil })
+	stop, done := make(chan struct{}), make(chan struct{})
+	defer func() { close(stop); <-done }()
+	tick := saveDelay / 3
+	go func() { // título mudando mais rápido que o debounce
+		defer close(done)
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			case <-time.After(tick):
+				w.setTitle(1, fmt.Sprint("t", i))
+				w.noteCwd(1, "/")
+			}
+		}
+	}()
+	deadline := time.Now().Add(10 * saveDelay)
+	for {
+		if s, _ := st.snapshot(); s != nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("gravação adiada para sempre por publicações seguidas")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

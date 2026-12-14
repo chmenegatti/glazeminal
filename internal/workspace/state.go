@@ -31,12 +31,16 @@ func (w *Workspace) noteCwd(id layout.PaneID, p string) {
 	w.scheduleSave()
 }
 
+// scheduleSave agenda uma gravação saveDelay depois da primeira mudança.
+// Mudanças seguintes não adiam o timer pendente: um título ou OSC 7 que
+// muda o tempo todo não pode impedir a gravação.
 func (w *Workspace) scheduleSave() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if !w.restoreOn() || w.removed || w.quit {
+	if !w.restoreOn() || w.removed || w.quit || w.savePending {
 		return
 	}
+	w.savePending = true
 	if w.saveT == nil {
 		w.saveT = time.AfterFunc(saveDelay, w.saveNow)
 	} else {
@@ -50,6 +54,7 @@ func (w *Workspace) saveNow() {
 	w.stMu.Lock()
 	defer w.stMu.Unlock()
 	w.mu.Lock()
+	w.savePending = false // mudanças daqui em diante agendam outra
 	if !w.restoreOn() || w.removed || len(w.lay.Tabs) == 0 {
 		w.mu.Unlock()
 		return
