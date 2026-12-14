@@ -186,3 +186,13 @@ func TestHelpDefaultF1(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestRestoreDefault(t *testing.T) {
+	if !Default().RestoreSession {
+		t.Fatal("restore_session deveria vir ligado")
+	}
+	c, _ := mustParse(t, "restore_session = false\n")
+	if c.RestoreSession {
+		t.Fatal("false não aplicou")
+	}
+}

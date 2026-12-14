@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"log"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/notify"
 	"github.com/chmenegatti/glazeminal/internal/opener"
+	"github.com/chmenegatti/glazeminal/internal/state"
 	"github.com/chmenegatti/glazeminal/internal/workspace"
 	"github.com/chmenegatti/glazeminal/ui"
 	"github.com/crgimenes/glaze"
@@ -34,11 +36,13 @@ func Assets() fs.FS {
 
 // Serve sobe a ponte com o workspace de painéis, sem janela (a janela, ou
 // tools/webrun para testar num navegador).
-func Serve(ctx context.Context, cmd []string, onTitle func(string), onQuit func()) (*bridge.Server, *workspace.Workspace, error) {
+// st guarda a sessão entre aberturas (nil = sem restauração).
+func Serve(ctx context.Context, cmd []string, st workspace.StateStore, onTitle func(string), onQuit func()) (*bridge.Server, *workspace.Workspace, error) {
 	ws := workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
 		Notify: notify.Send, Open: opener.Open,
+		State: st,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
@@ -97,7 +101,7 @@ func Run(opts Options) error {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	srv, ws, err := Serve(ctx, opts.Cmd,
+	srv, ws, err := Serve(ctx, opts.Cmd, openState(opts.Cmd),
 		func(t string) { w.Dispatch(func() { w.SetTitle(t) }) },
 		func() { w.Dispatch(w.Terminate) })
 	if err != nil {
@@ -127,4 +131,23 @@ func configErrorNotice(err error, hadGood bool) string {
 		return err.Error() + "\n(mantida a configuração anterior)"
 	}
 	return err.Error() + "\n(usando os padrões)"
+}
+
+// openState abre o arquivo da sessão para a restauração. Com -- cmd não há
+// sessão a restaurar nem a gravar; outra instância aberta fica com o lock e
+// esta segue sem restauração. O lock é solto quando o processo termina.
+func openState(cmd []string) workspace.StateStore {
+	if len(cmd) > 0 {
+		return nil
+	}
+	st, err := state.Open(state.Dir())
+	if err != nil {
+		if errors.Is(err, state.ErrLocked) {
+			log.Printf("glazeminal: outra janela restaura a sessão; esta abre sem restaurar")
+		} else {
+			log.Printf("glazeminal: sessão: %v", err)
+		}
+		return nil
+	}
+	return st
 }

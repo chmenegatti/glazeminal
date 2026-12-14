@@ -19,6 +19,9 @@ func (s *Session) noteCwd(ev screen.EvCwd) {
 	}
 	p := ev.Path
 	s.osc7.Store(&p)
+	if s.o.OnCwd != nil {
+		s.o.OnCwd(p)
+	}
 }
 
 // Cwd é o diretório para abrir um painel "no mesmo lugar": o último OSC 7

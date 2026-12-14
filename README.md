@@ -4,7 +4,7 @@
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fases 2a (abas e splits), 2b (configuração) e 2c (shell integration, busca, hints, links) prontas; 2d (restauração de sessão) a seguir. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
+**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fases 2a (abas e splits), 2b (configuração) e 2c (shell integration, busca, hints, links) e 2d (restauração de sessão, conformidade) prontas. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
 
 **Atalhos padrão** (todos configuráveis; ver [docs/config.md](docs/config.md))
 
@@ -32,6 +32,8 @@ Instalar no menu do usuário, com ícone: `make install-desktop` (binário em `~
 Shell integration automática para bash, zsh e fish (sem mexer nos seus arquivos): marca onde cada prompt e comando começa, e um comando que demora 10 s ou mais e termina fora de vista gera notificação do desktop e um ponto na aba.
 
 Novo painel ou aba abre no diretório do painel em foco (OSC 7 ou o processo em primeiro plano).
+
+Fechar a janela e abrir de novo restaura as abas, os splits e o diretório de cada painel (`restore_session`); sair do último shell começa limpo na próxima vez.
 
 **Notas**
 - Glaze: pure-Go port do webview/webview via purego; WKWebView (macOS), WebKitGTK (Linux), WebView2 (Windows). Projeto de fev/2026, 1 mantenedor.

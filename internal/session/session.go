@@ -46,6 +46,9 @@ type Options struct {
 	OnTitle    func(string)
 	OnClose    func()         // tecla depois que o processo terminou
 	OnExit     func(code int) // o processo terminou (a mensagem já está na tela)
+	// OnCwd recebe o caminho de cada OSC 7 local aceito. Chamado com a
+	// tela travada: quem recebe não pode chamar de volta a sessão.
+	OnCwd func(path string)
 }
 
 type Session struct {
