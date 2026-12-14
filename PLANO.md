@@ -172,7 +172,7 @@ Descartável. Responde: o WebView aguenta?
 **Estado (2026-12-13):** núcleo implementado na branch `fase1-nucleo-vt`. vim, neovim, less, fzf, tmux, htop, mc e lazygit passam. vttest ok em 80 colunas; esctest2 com 526/640. Parser a 792 MB/s; flood de 100 MB drena em ~1 s, sem desenho acima de 18 ms. **Critério atendido**; a latência por câmera (#16) fica como medição de acompanhamento. Detalhes em [docs/conformidade.md](docs/conformidade.md).
 
 ### Fase 2 — Uso diário (3–4 semanas)
-- [ ] Abas, splits estilo Tilix, arrastar/redimensionar, herdar o cwd.
+- [x] Abas, splits estilo Tilix, arrastar/redimensionar, herdar o cwd. Input sincronizado. Plano 2a ([docs/superpowers/plans/2026-12-13-fase2a-paineis.md](docs/superpowers/plans/2026-12-13-fase2a-paineis.md)); aviso de comando longo (#29) foi para o 2c, junto da shell integration.
 - [ ] Config TOML com hot reload, temas embutidos, fontes, atalhos.
 - [ ] Shell integration (bash/zsh/fish), busca no scrollback, hints, hyperlinks.
 - [ ] Restauração de sessão.

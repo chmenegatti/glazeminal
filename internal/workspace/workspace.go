@@ -1,0 +1,340 @@
+// Package workspace junta a árvore de layout e as sessões: cria e fecha
+// painéis, aplica as ações do front, roteia as mensagens para o painel
+// certo e publica o layout.
+//
+// Regra de travas: w.mu nunca fica preso enquanto se chama uma sessão
+// (Handle, Dump, Resize…). As sessões chamam de volta (título, fim, tecla
+// depois do fim) com a tela delas travada, e essas chamadas pegam w.mu.
+package workspace
+
+import (
+	"log"
+	"sync"
+	"sync/atomic"
+
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/layout"
+	"github.com/chmenegatti/glazeminal/internal/session"
+)
+
+type Options struct {
+	Cmd     []string // vazio = $SHELL -l
+	Dir     string   // cwd do primeiro painel; vazio = $HOME
+	Out     func([]byte)
+	OnTitle func(string) // título do painel em foco (janela)
+	OnQuit  func()       // o último painel fechou
+}
+
+type Workspace struct {
+	o   Options
+	out atomic.Pointer[func([]byte)]
+
+	mu     sync.Mutex
+	lay    *layout.Layout
+	sess   map[layout.PaneID]*session.Session
+	titles map[layout.PaneID]string
+	sizes  map[layout.PaneID][2]int
+	next   layout.PaneID
+	quit   bool
+	winTit string
+
+	winFocus  bool          // a janela tem o foco do teclado
+	paneFocus layout.PaneID // painel que recebeu o último FocusIn
+}
+
+// layoutMsg é o controle {t:"layout"} mandado ao front.
+type layoutMsg struct {
+	T      string                   `json:"t"`
+	Layout layout.Snapshot          `json:"layout"`
+	Titles map[layout.PaneID]string `json:"titles"`
+}
+
+func New(o Options) *Workspace {
+	w := &Workspace{o: o, lay: layout.New(), sess: map[layout.PaneID]*session.Session{},
+		titles: map[layout.PaneID]string{}, sizes: map[layout.PaneID][2]int{}, winFocus: true}
+	w.out.Store(&o.Out)
+	return w
+}
+
+func (w *Workspace) send(b []byte) { (*w.out.Load())(b) }
+
+func (w *Workspace) session(p layout.PaneID) *session.Session {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.sess[p]
+}
+
+func (w *Workspace) paneIDs() []layout.PaneID {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	ids := make([]layout.PaneID, 0, len(w.sess))
+	for id := range w.sess {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// startPane cria a sessão de um painel novo (chamado com w.mu preso: Start
+// não chama de volta de forma síncrona).
+func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error) {
+	w.next++
+	id := w.next
+	s, err := session.Start(session.Options{
+		Cmd: w.o.Cmd, Dir: dir, Cols: cols, Rows: rows, Pane: uint32(id), Out: w.send,
+		OnTitle: func(t string) { w.setTitle(id, t) },
+		OnClose: func() { w.closePane(id) },
+	})
+	if err != nil {
+		return 0, err
+	}
+	w.sess[id] = s
+	w.sizes[id] = [2]int{cols, rows}
+	return id, nil
+}
+
+func (w *Workspace) setTitle(id layout.PaneID, t string) {
+	w.mu.Lock()
+	w.titles[id] = t
+	w.mu.Unlock()
+	w.publish()
+}
+
+// closePane mata a sessão e tira o painel do layout.
+func (w *Workspace) closePane(id layout.PaneID) {
+	w.mu.Lock()
+	s := w.sess[id]
+	if s == nil {
+		w.mu.Unlock()
+		return
+	}
+	delete(w.sess, id)
+	delete(w.titles, id)
+	delete(w.sizes, id)
+	w.lay.Close(id)
+	last := len(w.sess) == 0 && !w.quit
+	if last {
+		w.quit = true
+	}
+	w.mu.Unlock()
+	s.Close()
+	if last {
+		if w.o.OnQuit != nil {
+			w.o.OnQuit()
+		}
+		return
+	}
+	w.publish()
+}
+
+// publish manda o layout, atualiza o título da janela e avisa a troca de
+// painel em foco (FocusOut/FocusIn para apps com DECSET 1004).
+func (w *Workspace) publish() {
+	w.mu.Lock()
+	var lost, gained *session.Session
+	if f := w.lay.Focused(); f != w.paneFocus {
+		lost, gained = w.sess[w.paneFocus], w.sess[f]
+		w.paneFocus = f
+		if !w.winFocus {
+			lost, gained = nil, nil
+		}
+	}
+	msg := layoutMsg{T: "layout", Layout: w.lay.Snapshot(), Titles: map[layout.PaneID]string{}}
+	for k, v := range w.titles {
+		msg.Titles[k] = v
+	}
+	title := w.titles[w.lay.Focused()]
+	if title == "" {
+		title = "Glazeminal"
+	}
+	changed := title != w.winTit
+	w.winTit = title
+	w.mu.Unlock()
+	if lost != nil {
+		lost.Handle(bridge.ClientMsg{T: "focus", In: false})
+	}
+	if gained != nil {
+		gained.Handle(bridge.ClientMsg{T: "focus", In: true})
+	}
+	w.send(bridge.EncodeControl(msg))
+	if changed && w.o.OnTitle != nil {
+		w.o.OnTitle(title)
+	}
+}
+
+// Handle trata uma mensagem do front.
+func (w *Workspace) Handle(m bridge.ClientMsg) {
+	switch m.T {
+	case "resize":
+		w.resize(m)
+	case "action":
+		w.action(m)
+	case "key", "text", "paste":
+		w.input(m)
+	case "focus": // foco da janela: vai para o painel em foco
+		w.mu.Lock()
+		w.winFocus = m.In
+		s := w.sess[w.lay.Focused()]
+		w.mu.Unlock()
+		if s != nil {
+			s.Handle(m)
+		}
+	default: // ack, mouse, scroll, select, copy
+		if s := w.session(layout.PaneID(m.Pane)); s != nil {
+			s.Handle(m)
+		}
+	}
+}
+
+func (w *Workspace) resize(m bridge.ClientMsg) {
+	w.mu.Lock()
+	if len(w.sess) == 0 && !w.quit && len(w.lay.Tabs) == 0 {
+		id, err := w.startPane(w.o.Dir, m.Cols, m.Rows)
+		if err == nil {
+			w.lay.NewTab(id)
+		}
+		w.mu.Unlock()
+		if err != nil {
+			log.Printf("glazeminal: %v", err)
+			w.send(bridge.EncodeControl(map[string]string{"t": "error", "text": err.Error()}))
+			return
+		}
+		w.publish()
+		return
+	}
+	s := w.sess[layout.PaneID(m.Pane)]
+	if s != nil && m.Cols > 0 && m.Rows > 0 {
+		w.sizes[layout.PaneID(m.Pane)] = [2]int{m.Cols, m.Rows}
+	}
+	w.mu.Unlock()
+	if s != nil {
+		s.Handle(m)
+	}
+}
+
+// input manda teclas/texto ao painel em foco e, com sync na aba, aos outros
+// painéis vivos da mesma aba. O foco é o do Go, não o m.Pane: o front pode
+// mandar uma tecla antes de receber o layout de uma ação de foco, e a ordem
+// das mensagens no WS é a ordem em que o usuário agiu. Painel encerrado só
+// fecha com tecla dirigida a ele.
+func (w *Workspace) input(m bridge.ClientMsg) {
+	w.mu.Lock()
+	p := w.lay.Focused()
+	m.Pane = uint32(p)
+	targets := []*session.Session{}
+	if s := w.sess[p]; s != nil {
+		targets = append(targets, s)
+	}
+	if ti := w.lay.TabOf(p); ti >= 0 && w.lay.Tabs[ti].Sync {
+		for _, o := range w.lay.Panes(ti) {
+			if s := w.sess[o]; o != p && s != nil {
+				targets = append(targets, s)
+			}
+		}
+	}
+	w.mu.Unlock()
+	if len(targets) > 0 && targets[0].Exited() {
+		targets = targets[:1] // a tecla só fecha o painel em foco
+	}
+	for i, s := range targets {
+		if i > 0 && s.Exited() {
+			continue
+		}
+		s.Handle(m)
+	}
+}
+
+func (w *Workspace) action(m bridge.ClientMsg) {
+	p := layout.PaneID(m.Pane)
+	w.mu.Lock()
+	if p == 0 || w.sess[p] == nil {
+		p = w.lay.Focused()
+	}
+	var closeID layout.PaneID
+	switch m.Action {
+	case "new-tab", "split":
+		dir, size := w.o.Dir, [2]int{80, 24}
+		if s := w.sess[p]; s != nil {
+			dir, size = "", w.sizes[p]
+			w.mu.Unlock()
+			dir = s.Cwd() // fora da trava: lê o PTY
+			w.mu.Lock()
+		}
+		id, err := w.startPane(dir, size[0], size[1])
+		if err != nil {
+			w.mu.Unlock()
+			log.Printf("glazeminal: %v", err)
+			return
+		}
+		if m.Action == "new-tab" || w.lay.TabOf(p) < 0 {
+			w.lay.NewTab(id)
+		} else {
+			w.lay.Split(p, layout.Dir(m.Dir), id)
+		}
+	case "close":
+		closeID = p
+	case "focus":
+		w.lay.Focus(p)
+	case "neighbor":
+		if n, ok := w.lay.Neighbor(w.lay.Focused(), layout.Side(m.Side)); ok {
+			w.lay.Focus(n)
+		}
+	case "tab":
+		w.lay.SelectTab(m.Tab)
+	case "tab-next", "tab-prev":
+		if n := len(w.lay.Tabs); n > 0 {
+			d := 1
+			if m.Action == "tab-prev" {
+				d = n - 1
+			}
+			w.lay.SelectTab((w.lay.Active + d) % n)
+		}
+	case "ratio": // divisor entre pane (1ª folha de A) e target (1ª folha de B)
+		if m.Target != 0 {
+			w.lay.SetRatioBetween(layout.PaneID(m.Pane), layout.PaneID(m.Target), m.Ratio)
+		} else {
+			w.lay.SetRatio(p, layout.Dir(m.Dir), m.Ratio)
+		}
+	case "move":
+		w.lay.Move(p, layout.PaneID(m.Target), layout.Side(m.Side))
+	case "zoom":
+		w.lay.ToggleZoom()
+	case "sync":
+		w.lay.ToggleSync()
+	}
+	w.mu.Unlock()
+	if closeID != 0 {
+		w.closePane(closeID)
+		return
+	}
+	w.publish()
+}
+
+// Reattach liga um front novo (recarga da página) às mesmas sessões. O
+// layout vai antes: o front descarta frames de painéis que ainda não
+// conhece, e só depois as sessões reenviam a tela inteira. Um frame antigo
+// que escape antes do layout é descartado e coberto pelo reenvio.
+func (w *Workspace) Reattach(out func([]byte)) {
+	w.out.Store(&out)
+	w.publish()
+	w.mu.Lock()
+	ss := make([]*session.Session, 0, len(w.sess))
+	for _, s := range w.sess {
+		ss = append(ss, s)
+	}
+	w.mu.Unlock()
+	for _, s := range ss {
+		s.Reattach(w.send)
+	}
+}
+
+// Close encerra todas as sessões.
+func (w *Workspace) Close() {
+	w.mu.Lock()
+	ss := w.sess
+	w.sess = map[layout.PaneID]*session.Session{}
+	w.quit = true
+	w.mu.Unlock()
+	for _, s := range ss {
+		s.Close()
+	}
+}

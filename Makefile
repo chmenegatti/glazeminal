@@ -1,6 +1,7 @@
 BIN := bin/glazeminal
 
-.PHONY: ui build test dev clean
+.PHONY: ui build test dev clean icons install-desktop
+ICON_SIZES := 16 32 48 64 128 256 512
 
 ui:
 	cd ui && pnpm install --frozen-lockfile && pnpm build
@@ -15,6 +16,26 @@ test:
 
 dev: build
 	./$(BIN) -debug
+
+# Regera os PNGs a partir do SVG (Chrome headless: o renderer SVG do
+# ImageMagick não entende os gradientes).
+icons:
+	printf '<html><body style="margin:0"><img src="file://%s/assets/icons/glazeminal.svg" width=512 height=512></body></html>' "$(CURDIR)" > /tmp/glazeminal-icon.html
+	google-chrome --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000 \
+		--window-size=512,512 --screenshot=/tmp/glazeminal-icon.png file:///tmp/glazeminal-icon.html
+	for s in $(ICON_SIZES); do \
+		magick /tmp/glazeminal-icon.png -filter Lanczos -resize $${s}x$${s} assets/icons/glazeminal-$$s.png; done
+
+# Instala binário, ícones e atalho no menu do usuário (~/.local).
+install-desktop: build
+	install -Dm755 $(BIN) $(HOME)/.local/bin/glazeminal
+	for s in $(ICON_SIZES); do \
+		install -Dm644 assets/icons/glazeminal-$$s.png \
+			$(HOME)/.local/share/icons/hicolor/$${s}x$${s}/apps/glazeminal.png; done
+	install -Dm644 assets/icons/glazeminal.svg $(HOME)/.local/share/icons/hicolor/scalable/apps/glazeminal.svg
+	install -Dm644 assets/glazeminal.desktop $(HOME)/.local/share/applications/glazeminal.desktop
+	-gtk-update-icon-cache -q $(HOME)/.local/share/icons/hicolor
+	-update-desktop-database -q $(HOME)/.local/share/applications
 
 clean:
 	rm -rf bin ui/dist/assets ui/dist/index.html

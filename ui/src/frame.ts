@@ -1,4 +1,4 @@
-// Decodificador do frame binário v1 (ver internal/bridge/protocol.go).
+// Decodificador do frame binário v2 (ver internal/bridge/protocol.go).
 
 export interface FrameLine {
   y: number;
@@ -13,6 +13,7 @@ export interface FrameLine {
 }
 
 export interface DecodedFrame {
+  pane: number;
   seq: number;
   cols: number;
   rows: number;
@@ -27,8 +28,8 @@ export interface DecodedFrame {
   lines: FrameLine[];
 }
 
-export const PROTOCOL_VERSION = 1;
-const HEADER = 26;
+export const PROTOCOL_VERSION = 2;
+const HEADER = 30;
 const CELL = 20;
 const PALETTE = 259;
 const utf8 = new TextDecoder();
@@ -38,22 +39,23 @@ export function decodeFrame(buf: ArrayBuffer): DecodedFrame {
   if (dv.getUint8(0) !== 0x46) throw new Error('não é um frame');
   const ver = dv.getUint8(1);
   if (ver !== PROTOCOL_VERSION) throw new Error(`versão de protocolo ${ver} não suportada`);
-  const cols = dv.getUint16(6, true);
-  const curByte = dv.getUint8(14);
-  const flags = dv.getUint8(15);
+  const cols = dv.getUint16(10, true);
+  const curByte = dv.getUint8(18);
+  const flags = dv.getUint8(19);
   const f: DecodedFrame = {
-    seq: dv.getUint32(2, true),
+    pane: dv.getUint32(2, true),
+    seq: dv.getUint32(6, true),
     cols,
-    rows: dv.getUint16(8, true),
-    cx: dv.getUint16(10, true),
-    cy: dv.getUint16(12, true),
+    rows: dv.getUint16(12, true),
+    cx: dv.getUint16(14, true),
+    cy: dv.getUint16(16, true),
     cursor: { visible: (curByte & 1) !== 0, blink: (curByte & 2) !== 0, style: ((curByte >> 2) & 3) as 0 | 1 | 2 },
     reverse: (flags & 4) !== 0,
-    viewport: dv.getUint32(16, true),
-    sblen: dv.getUint32(20, true),
+    viewport: dv.getUint32(20, true),
+    sblen: dv.getUint32(24, true),
     lines: [],
   };
-  const nrows = dv.getUint16(24, true);
+  const nrows = dv.getUint16(28, true);
   let o = HEADER;
   if (flags & 1) {
     f.palette = new Uint32Array(PALETTE);

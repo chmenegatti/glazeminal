@@ -103,6 +103,20 @@ Critério "nenhum rAF > 50 ms": ✔. Drenagem dentro da faixa do spike (canvas 0
 
 `-perf` registra no stderr, a cada segundo, o maior tempo de desenho e a maior espera entre um frame chegar e ser desenhado.
 
+### Flood com vários painéis (Fase 2a)
+
+Arquivo de 100 MB (base64), `time cat`.
+
+| Ambiente | Drenagem |
+|----------|----------|
+| Janela Glaze 1000×700, painel único (3 execuções) | 0,92 / 0,92 / 0,94 s |
+| Chrome via `tools/webrun`, 2560 px, painel único | 1,42 / 1,49 s |
+| Chrome via `tools/webrun`, 2560 px, 3 painéis (flood num deles) | 1,62 / 1,64 s |
+
+Sem regressão na janela em relação à Fase 1. Com outros painéis abertos o flood fica ~10% mais lento.
+
+`tools/webrun` sobe o Glazeminal sem janela e imprime a URL; serve para testar o front num navegador comum (DevTools, automação), já que o Wayland bloqueia injeção de teclado na janela.
+
 ## Latência por câmera (#16)
 
 Procedimento para o dono do projeto:

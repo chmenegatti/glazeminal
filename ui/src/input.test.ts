@@ -101,3 +101,48 @@ describe('PasteGuard (clique do meio)', () => {
     expect(g.allowNative(2000)).toBe(true);
   });
 });
+
+import { actionFor, dropSide } from './input';
+
+describe('actionFor (atalhos do Tilix)', () => {
+  const cases: [KE, object][] = [
+    [{ code: 'KeyT', ctrlKey: true, shiftKey: true }, { action: 'new-tab' }],
+    [{ code: 'KeyW', ctrlKey: true, shiftKey: true }, { action: 'close' }],
+    [{ code: 'KeyR', ctrlKey: true, altKey: true }, { action: 'split', dir: 0 }],
+    [{ code: 'KeyD', ctrlKey: true, altKey: true }, { action: 'split', dir: 1 }],
+    [{ code: 'ArrowLeft', altKey: true }, { action: 'neighbor', side: 0 }],
+    [{ code: 'ArrowRight', altKey: true }, { action: 'neighbor', side: 1 }],
+    [{ code: 'ArrowUp', altKey: true }, { action: 'neighbor', side: 2 }],
+    [{ code: 'ArrowDown', altKey: true }, { action: 'neighbor', side: 3 }],
+    [{ code: 'KeyX', ctrlKey: true, shiftKey: true }, { action: 'zoom' }],
+    [{ code: 'PageUp', ctrlKey: true }, { action: 'tab-prev' }],
+    [{ code: 'PageDown', ctrlKey: true }, { action: 'tab-next' }],
+    [{ code: 'KeyS', ctrlKey: true, altKey: true }, { action: 'sync' }],
+  ];
+  for (const [k, want] of cases) {
+    it(JSON.stringify(k), () => expect(actionFor(ev(k))).toEqual(want));
+  }
+  it('teclas comuns não são atalho', () => {
+    expect(actionFor(ev({ code: 'KeyT', ctrlKey: true }))).toBeNull();
+    expect(actionFor(ev({ code: 'ArrowLeft' }))).toBeNull();
+    expect(actionFor(ev({ code: 'ArrowLeft', altKey: true, shiftKey: true }))).toBeNull();
+  });
+  it('atalho não vira tecla para o PTY', () => {
+    expect(keyEventToMsg(ev({ code: 'KeyT', key: 'T', ctrlKey: true, shiftKey: true }))).toBeNull();
+    expect(keyEventToMsg(ev({ code: 'ArrowLeft', key: 'ArrowLeft', altKey: true }))).toBeNull();
+  });
+});
+
+describe('dropSide', () => {
+  const r = { x: 0, y: 0, w: 400, h: 200 };
+  it('lado mais próximo', () => {
+    expect(dropSide(r, 10, 100)).toBe(0);
+    expect(dropSide(r, 390, 100)).toBe(1);
+    expect(dropSide(r, 200, 5)).toBe(2);
+    expect(dropSide(r, 200, 195)).toBe(3);
+  });
+  it('centro escolhe o lado do eixo maior', () => {
+    expect(dropSide(r, 200, 100)).toBe(1);
+    expect(dropSide({ x: 0, y: 0, w: 100, h: 300 }, 50, 150)).toBe(3);
+  });
+});

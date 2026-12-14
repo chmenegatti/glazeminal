@@ -23,9 +23,11 @@ type Options struct {
 	Cmd        []string // vazio = $SHELL -l
 	Dir        string   // vazio = $HOME
 	Cols, Rows int
+	Pane       uint32       // id do painel nos frames (frame v2)
 	Out        func([]byte) // frames e controles prontos para o front
 	OnTitle    func(string)
-	OnClose    func() // tecla depois que o processo terminou
+	OnClose    func()         // tecla depois que o processo terminou
+	OnExit     func(code int) // o processo terminou (a mensagem já está na tela)
 }
 
 type Session struct {
@@ -40,7 +42,8 @@ type Session struct {
 	exited   bool
 	sentMods *modesMsg
 
-	out atomic.Pointer[func([]byte)] // troca no Reattach; lido sem trava
+	out  atomic.Pointer[func([]byte)]
+	osc7 atomic.Pointer[string] // último OSC 7 local (ver cwd.go) // troca no Reattach; lido sem trava
 
 	kick    chan struct{}
 	replies chan []byte
@@ -115,11 +118,16 @@ func Start(o Options) (*Session, error) {
 				code = -1
 			}
 		}
-		s.scr.Write(fmt.Appendf(nil, "\r\n\x1b[0m[processo terminou com código %d — pressione uma tecla para fechar]", code))
+		// marca antes de escrever: quem vê a mensagem e aperta uma tecla
+		// precisa encontrar a sessão já encerrada (senão a tecla vai ao PTY)
 		s.mu.Lock()
 		s.exited = true
 		s.mu.Unlock()
+		s.scr.Write(fmt.Appendf(nil, "\r\n\x1b[0m[processo terminou com código %d — pressione uma tecla para fechar]", code))
 		s.poke()
+		if s.o.OnExit != nil {
+			s.o.OnExit(code)
+		}
 		s.done <- code
 	}()
 	return s, nil
@@ -132,11 +140,13 @@ func (s *Session) onEvent(e screen.Event) {
 		if s.o.OnTitle != nil {
 			s.o.OnTitle(ev.Title)
 		}
+	case screen.EvCwd:
+		s.noteCwd(ev)
 	case screen.EvBell:
-		s.send(bridge.EncodeControl(map[string]string{"t": "bell"}))
+		s.send(bridge.EncodeControl(map[string]any{"t": "bell", "pane": s.o.Pane}))
 	case screen.EvClipboard:
-		s.send(bridge.EncodeControl(map[string]string{
-			"t": "clipboard", "data": base64.StdEncoding.EncodeToString(ev.Data)}))
+		s.send(bridge.EncodeControl(map[string]any{
+			"t": "clipboard", "pane": s.o.Pane, "data": base64.StdEncoding.EncodeToString(ev.Data)}))
 	}
 }
 
@@ -205,7 +215,7 @@ func (s *Session) flushLoop() {
 		if ctl != nil {
 			s.send(ctl)
 		}
-		s.send(bridge.EncodeFrame(seq, f))
+		s.send(bridge.EncodeFrame(s.o.Pane, seq, f))
 	}
 }
 
@@ -213,11 +223,12 @@ func (s *Session) flushLoop() {
 // relatar o mouse ou selecionar.
 type modesMsg struct {
 	T     string `json:"t"`
+	Pane  uint32 `json:"pane"`
 	Mouse bool   `json:"mouse"`
 }
 
 func (s *Session) modesNow() modesMsg {
-	return modesMsg{T: "modes", Mouse: s.scr.Modes().Mouse != screen.MouseOff}
+	return modesMsg{T: "modes", Pane: s.o.Pane, Mouse: s.scr.Modes().Mouse != screen.MouseOff}
 }
 
 // Done entrega o código de saída quando o processo termina.
@@ -295,7 +306,7 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 			}
 		}
 	case "copy":
-		s.send(bridge.EncodeControl(map[string]string{"t": "copy", "text": s.scr.SelectionText()}))
+		s.send(bridge.EncodeControl(map[string]any{"t": "copy", "pane": s.o.Pane, "text": s.scr.SelectionText()}))
 	case "ack":
 		s.mu.Lock()
 		s.inflight = max(s.inflight-m.N, 0)
@@ -338,4 +349,14 @@ func (s *Session) Close() {
 		s.cmd.Process.Kill()
 	}
 	s.ptmx.Close()
+}
+
+// Dump devolve o texto da tela (testes e, depois, ferramentas MCP).
+func (s *Session) Dump() string { return s.scr.Dump() }
+
+// Exited diz se o processo já terminou.
+func (s *Session) Exited() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.exited
 }
