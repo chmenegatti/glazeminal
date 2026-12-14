@@ -30,6 +30,10 @@ const template = `# Configuração do Glazeminal. Descomente e mude o que quiser
 # "Restauração de sessão").
 # restore_session = true
 
+# Perfil ativo: profiles/<nome>.toml sobrepõe tema, fonte, shell e
+# histórico (Ctrl+Shift+, troca). Vazio = sem perfil.
+# profile = ""
+
 # [font]
 # family = ""                # vazio = pilha padrão (JetBrains Mono, Nerd Fonts, DejaVu Sans Mono…)
 # size = 14                  # 6–72; Ctrl+= / Ctrl+- / Ctrl+0 partem daqui
