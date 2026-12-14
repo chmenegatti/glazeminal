@@ -11,22 +11,22 @@ import (
 )
 
 const (
-	ProtocolVersion = 1
-	HeaderBytes     = 26
+	ProtocolVersion = 2
+	HeaderBytes     = 30
 	CellBytes       = 20
 	paletteEntries  = 259
 )
 
-// Frame binário v1, little endian:
+// Frame binário v2, little endian (v2 = v1 com o pane depois da versão):
 //
-//	'F' u8 | ver u8 | seq u32 | cols u16 | rows u16 | cx u16 | cy u16
+//	'F' u8 | ver u8 | pane u32 | seq u32 | cols u16 | rows u16 | cx u16 | cy u16
 //	cursor u8 (bit0 visível, bit1 pisca, bits2-3 estilo)
 //	flags u8 (bit0 paleta, bit1 título, bit2 vídeo reverso)
 //	viewport u32 | sblen u32 | nrows u16
 //	[paleta: 259 × u32 (256, fg, bg, cursor)] [título: u16 len + UTF-8]
 //	nrows × ( y u16 | nclusters u16 | nclusters × (x u16 | len u16 | UTF-8) | cols × célula )
 //	célula (20 bytes): ch u32 (bit31 = selecionada) | fg u32 | bg u32 | ul u32 | attr u16 | link u16
-func EncodeFrame(seq uint32, f *screen.Frame) []byte {
+func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 	size := HeaderBytes
 	if f.Palette != nil {
 		size += paletteEntries * 4
@@ -43,6 +43,7 @@ func EncodeFrame(seq uint32, f *screen.Frame) []byte {
 	b := make([]byte, 0, size)
 	le := binary.LittleEndian
 	b = append(b, 'F', ProtocolVersion)
+	b = le.AppendUint32(b, pane)
 	b = le.AppendUint32(b, seq)
 	b = le.AppendUint16(b, uint16(f.Cols))
 	b = le.AppendUint16(b, uint16(f.Rows))
@@ -124,9 +125,11 @@ func EncodeControl(v any) []byte {
 	return append([]byte{'C'}, j...)
 }
 
-// ClientMsg é uma mensagem do front. T: key|text|paste|mouse|resize|scroll|ack|select|copy|focus|close.
+// ClientMsg é uma mensagem do front. T: key|text|paste|mouse|resize|scroll|
+// ack|select|copy|focus|action|perf. Pane diz a qual painel se refere.
 type ClientMsg struct {
 	T     string       `json:"t"`
+	Pane  uint32       `json:"pane"`
 	Key   *input.Key   `json:"key,omitempty"`
 	Mouse *input.Mouse `json:"mouse,omitempty"`
 	Text  string       `json:"text,omitempty"`
@@ -136,6 +139,14 @@ type ClientMsg struct {
 	N     int          `json:"n,omitempty"`
 	Sel   *SelMsg      `json:"sel,omitempty"`
 	In    bool         `json:"in,omitempty"`
+
+	// t:"action"
+	Action string  `json:"action,omitempty"`
+	Dir    uint8   `json:"dir,omitempty"`
+	Ratio  float64 `json:"ratio,omitempty"`
+	Target uint32  `json:"target,omitempty"`
+	Side   uint8   `json:"side,omitempty"`
+	Tab    int     `json:"tab,omitempty"`
 }
 
 // SelMsg: Op start|extend|clear; Mode = screen.SelMode.

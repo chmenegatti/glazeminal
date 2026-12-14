@@ -16,7 +16,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-var update = flag.Bool("update", false, "regrava testdata/frame_v1.bin")
+var update = flag.Bool("update", false, "regrava testdata/frame_v2.bin")
 
 func sampleFrame() *screen.Frame {
 	pal := screen.DefaultPalette()
@@ -40,25 +40,28 @@ func sampleFrame() *screen.Frame {
 }
 
 func TestEncodeFrameLayout(t *testing.T) {
-	b := EncodeFrame(7, sampleFrame())
+	b := EncodeFrame(9, 7, sampleFrame())
 	le := binary.LittleEndian
 	if b[0] != 'F' || b[1] != ProtocolVersion {
 		t.Fatalf("cabeçalho: %q %d", b[0], b[1])
 	}
-	if le.Uint32(b[2:]) != 7 || le.Uint16(b[6:]) != 3 || le.Uint16(b[8:]) != 2 ||
-		le.Uint16(b[10:]) != 1 || le.Uint16(b[12:]) != 0 {
+	if b[1] != 2 || le.Uint32(b[2:]) != 9 {
+		t.Fatal("versão 2 com pane 9 logo depois")
+	}
+	if le.Uint32(b[6:]) != 7 || le.Uint16(b[10:]) != 3 || le.Uint16(b[12:]) != 2 ||
+		le.Uint16(b[14:]) != 1 || le.Uint16(b[16:]) != 0 {
 		t.Fatal("seq/cols/rows/cursor")
 	}
-	if b[14] != 0b1011 { // visível, pisca, estilo 2 (barra)
-		t.Fatalf("cursor byte = %08b", b[14])
+	if b[18] != 0b1011 { // visível, pisca, estilo 2 (barra)
+		t.Fatalf("cursor byte = %08b", b[18])
 	}
-	if b[15] != 0b011 { // paleta + título
-		t.Fatalf("flags = %08b", b[15])
+	if b[19] != 0b011 { // paleta + título
+		t.Fatalf("flags = %08b", b[19])
 	}
-	if le.Uint32(b[16:]) != 5 || le.Uint32(b[20:]) != 70000 || le.Uint16(b[24:]) != 1 {
+	if le.Uint32(b[20:]) != 5 || le.Uint32(b[24:]) != 70000 || le.Uint16(b[28:]) != 1 {
 		t.Fatal("viewport/sblen/nrows")
 	}
-	o := 26
+	o := 30
 	if le.Uint32(b[o+4*1:]) != 0xcd3131 || le.Uint32(b[o+256*4:]) != 0xd4d4d4 {
 		t.Fatal("paleta")
 	}
@@ -92,16 +95,16 @@ func TestEncodeFrameLayout(t *testing.T) {
 }
 
 func TestEncodeFrameGolden(t *testing.T) {
-	b := EncodeFrame(7, sampleFrame())
+	b := EncodeFrame(9, 7, sampleFrame())
 	if *update {
-		os.WriteFile("testdata/frame_v1.bin", b, 0o644)
+		os.WriteFile("testdata/frame_v2.bin", b, 0o644)
 	}
-	want, err := os.ReadFile("testdata/frame_v1.bin")
+	want, err := os.ReadFile("testdata/frame_v2.bin")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(b, want) {
-		t.Fatal("frame v1 mudou: o formato é contrato com o front (rode -update só se for intencional)")
+		t.Fatal("frame v2 mudou: o formato é contrato com o front (rode -update só se for intencional)")
 	}
 }
 
@@ -175,7 +178,7 @@ func TestRoundTrip(t *testing.T) {
 			return
 		}
 		got <- m
-		c.Send(EncodeFrame(1, sampleFrame()))
+		c.Send(EncodeFrame(0, 1, sampleFrame()))
 		c.Recv() // espera o cliente fechar
 	})
 	defer srv.Close()
@@ -207,7 +210,7 @@ func TestEncodeFrameClampsLongStrings(t *testing.T) {
 	f := sampleFrame()
 	long := strings.Repeat("x", 70000)
 	f.Title = &long
-	b := EncodeFrame(1, f)
+	b := EncodeFrame(0, 1, f)
 	o := HeaderBytes + 259*4
 	n := int(binary.LittleEndian.Uint16(b[o:]))
 	if n != 65535 || string(b[o+2:o+2+n]) != long[:n] {

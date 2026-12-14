@@ -3,13 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decodeFrame } from './frame';
 
-const bin = readFileSync(fileURLToPath(new URL('../../internal/bridge/testdata/frame_v1.bin', import.meta.url)));
+const bin = readFileSync(fileURLToPath(new URL('../../internal/bridge/testdata/frame_v2.bin', import.meta.url)));
 const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
 
-describe('decodeFrame (contrato com internal/bridge, frame v1)', () => {
+describe('decodeFrame (contrato com internal/bridge, frame v2)', () => {
   const f = decodeFrame(buf);
 
   it('lê o cabeçalho', () => {
+    expect(f.pane).toBe(9);
     expect(f.seq).toBe(7);
     expect([f.cols, f.rows, f.cx, f.cy]).toEqual([3, 2, 1, 0]);
     expect(f.cursor).toEqual({ visible: true, blink: true, style: 2 });
@@ -38,5 +39,14 @@ describe('decodeFrame (contrato com internal/bridge, frame v1)', () => {
     expect(l.ul[2]).toBe(0x010000c8);
     expect(l.attr[2]).toBe(1 | (3 << 10));
     expect(l.link[2]).toBe(2);
+  });
+});
+
+describe('versão de protocolo', () => {
+  it('recusa frame v1', () => {
+    const b = new Uint8Array(40);
+    b[0] = 0x46;
+    b[1] = 1;
+    expect(() => decodeFrame(b.buffer)).toThrow('versão de protocolo 1 não suportada');
   });
 });

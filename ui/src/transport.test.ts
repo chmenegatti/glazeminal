@@ -3,7 +3,9 @@ import { route } from './transport';
 
 describe('route', () => {
   it('frame corrompido não derruba: avisa onBadFrame para o ack seguir', () => {
-    const buf = new Uint8Array([0x46, 1, 0, 0, 0, 0, 3, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0]).buffer;
+    const b = new Uint8Array(30); // v2 válido no cabeçalho, mas declara 9 linhas que não vêm
+    b[0] = 0x46; b[1] = 2; b[10] = 3; b[12] = 2; b[28] = 9;
+    const buf = b.buffer;
     let bad = 0;
     let frames = 0;
     route(buf, { onFrame: () => frames++, onBadFrame: () => bad++ });

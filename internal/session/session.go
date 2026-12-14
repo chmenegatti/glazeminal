@@ -23,6 +23,7 @@ type Options struct {
 	Cmd        []string // vazio = $SHELL -l
 	Dir        string   // vazio = $HOME
 	Cols, Rows int
+	Pane       uint32       // id do painel nos frames (frame v2)
 	Out        func([]byte) // frames e controles prontos para o front
 	OnTitle    func(string)
 	OnClose    func() // tecla depois que o processo terminou
@@ -205,7 +206,7 @@ func (s *Session) flushLoop() {
 		if ctl != nil {
 			s.send(ctl)
 		}
-		s.send(bridge.EncodeFrame(seq, f))
+		s.send(bridge.EncodeFrame(s.o.Pane, seq, f))
 	}
 }
 
