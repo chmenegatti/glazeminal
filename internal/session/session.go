@@ -26,7 +26,8 @@ type Options struct {
 	Pane       uint32       // id do painel nos frames (frame v2)
 	Out        func([]byte) // frames e controles prontos para o front
 	OnTitle    func(string)
-	OnClose    func() // tecla depois que o processo terminou
+	OnClose    func()         // tecla depois que o processo terminou
+	OnExit     func(code int) // o processo terminou (a mensagem já está na tela)
 }
 
 type Session struct {
@@ -41,7 +42,8 @@ type Session struct {
 	exited   bool
 	sentMods *modesMsg
 
-	out atomic.Pointer[func([]byte)] // troca no Reattach; lido sem trava
+	out  atomic.Pointer[func([]byte)]
+	osc7 atomic.Pointer[string] // último OSC 7 local (ver cwd.go) // troca no Reattach; lido sem trava
 
 	kick    chan struct{}
 	replies chan []byte
@@ -121,6 +123,9 @@ func Start(o Options) (*Session, error) {
 		s.exited = true
 		s.mu.Unlock()
 		s.poke()
+		if s.o.OnExit != nil {
+			s.o.OnExit(code)
+		}
 		s.done <- code
 	}()
 	return s, nil
@@ -133,6 +138,8 @@ func (s *Session) onEvent(e screen.Event) {
 		if s.o.OnTitle != nil {
 			s.o.OnTitle(ev.Title)
 		}
+	case screen.EvCwd:
+		s.noteCwd(ev)
 	case screen.EvBell:
 		s.send(bridge.EncodeControl(map[string]string{"t": "bell"}))
 	case screen.EvClipboard:
