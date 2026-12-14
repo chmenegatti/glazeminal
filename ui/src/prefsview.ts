@@ -5,12 +5,14 @@
 import { chordOf } from './keys';
 import { coerce, FIELDS, filterFields, SECTIONS, type FieldSpec, type SectionId } from './prefs';
 
-interface PrefField { key: string; inFile: boolean; file?: unknown; effective: unknown; default: unknown; warning?: string }
+interface PrefField { key: string; inFile: boolean; file?: unknown; effective: unknown; default: unknown; warning?: string; profile?: string }
+export interface ProfileState { name: string; fields: PrefField[]; error?: string }
 interface ThemeInfo { name: string; fg: number; bg: number; ansi: number[] }
 export interface PrefsMsg {
-  state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string };
+  state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string; profile?: string; profiles?: ProfileState[] };
   fonts: { mono: string[] | null; all: string[] | null; ok: boolean };
   warning?: { key: string; text: string };
+  selected?: string;
 }
 
 const hex = (n: number) => `#${(n >>> 0).toString(16).padStart(6, '0').slice(-6)}`;
@@ -51,8 +53,9 @@ export class PrefsView {
   }
   private lastFocus?: HTMLElement;
 
-  open(): void {
-    if (this.el) { this.search?.focus(); return; }
+  open(section?: SectionId): void {
+    if (section) this.section = section;
+    if (this.el) { if (section) { if (this.search) this.search.value = ''; this.render(); } this.search?.focus(); return; }
     const el = h('div', 'prefs');
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'Preferências');

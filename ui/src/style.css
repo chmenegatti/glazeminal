@@ -154,3 +154,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .prefs-error pre { white-space: pre-wrap; background: #1e1e1e; padding: 8px; border-radius: 6px; color: #f48771; }
 .prefs-btn { background: #0e639c; color: #fff; border: 0; border-radius: 6px; padding: 6px 14px; font: inherit; cursor: pointer; }
 .prefs-empty { color: #8a8a8a; }
+
+/* lista de troca de perfil (Ctrl+Shift+,) */
+.pswitch {
+  position: fixed; top: 48px; left: 50%; transform: translateX(-50%); z-index: 26; width: min(360px, 90vw);
+  background: #252526; color: #d4d4d4; border: 1px solid #454545; border-radius: 8px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .5); font: 13px/1.45 system-ui, sans-serif; padding: 8px;
+}
+.pswitch-q {
+  width: 100%; box-sizing: border-box; background: #1e1e1e; color: #d4d4d4; border: 1px solid #454545;
+  border-radius: 6px; padding: 6px 8px; font: inherit;
+}
+.pswitch-q:focus { outline: none; border-color: #0e639c; }
+.pswitch-list { margin-top: 6px; max-height: 50vh; overflow-y: auto; }
+.pswitch-item { display: flex; gap: 6px; align-items: center; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+.pswitch-item.sel { background: #04395e; color: #fff; }
+.pswitch-item.create { color: #9cdcfe; }
+.pswitch-mark { width: 1em; color: #4ec9b0; }
+.pswitch-empty { padding: 6px 8px; color: #999; }

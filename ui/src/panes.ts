@@ -8,6 +8,8 @@ import { ContextMenu, menuItems, urlAt } from './contextmenu';
 import { HelpOverlay } from './help';
 import { keepZoom } from './prefs';
 import { PrefsView, type PrefsMsg } from './prefsview';
+import { ProfileSwitchView } from './profileswitchview';
+import type { SectionId } from './prefs';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
@@ -144,18 +146,30 @@ export class Panes {
   private menu = new ContextMenu();
   private prefs = new PrefsView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus());
 
+  private switcher = new ProfileSwitchView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus(),
+    (s) => this.openPrefs(s));
+
   /** Ctrl+, : abre a tela de preferências (ou traz o foco de volta a ela) */
-  openPrefs(): void {
+  openPrefs(section?: SectionId): void {
     this.help?.destroy();
     this.help = undefined;
-    this.prefs.open();
+    this.switcher.close();
+    this.prefs.open(section);
   }
 
-  /** foco ao voltar à janela com a tela de preferências aberta */
-  modalFocus(): HTMLElement | null { return this.prefs.focusTarget(); }
+  /** Ctrl+Shift+, : lista de troca de perfil (fecha as preferências) */
+  openProfiles(): void {
+    this.help?.destroy();
+    this.help = undefined;
+    this.prefs.close();
+    this.switcher.open();
+  }
 
-  /** config recarregada ou aviso novo: a tela relê o estado */
-  refreshPrefs(): void { this.prefs.refresh(); }
+  /** foco ao voltar à janela com uma camada (preferências, perfis) aberta */
+  modalFocus(): HTMLElement | null { return this.prefs.focusTarget() ?? this.switcher.focusTarget(); }
+
+  /** config recarregada ou aviso novo: as camadas releem o estado */
+  refreshPrefs(): void { this.prefs.refresh(); this.switcher.refresh(); }
 
   /** botão direito no painel v: menu no ponto (x, y) */
   contextMenu(v: PaneView, x: number, y: number, at: MenuAt): void {
@@ -178,6 +192,7 @@ export class Panes {
       case 'hints': this.ctx.send({ t: 'hints', pane }); return;
       case 'help': this.toggleHelp(); return;
       case 'preferences': this.openPrefs(); return;
+      case 'profile_switch': this.openProfiles(); return;
       case 'open_config': this.ctx.send({ t: 'action', action: 'open-config' }); return;
     }
     const a = windowAction(id); // split_right, split_down, new_tab, close
@@ -200,6 +215,10 @@ export class Panes {
     if (this.prefs.isOpen) {
       if (e.type === 'keydown') this.swallow.add(e.code);
       return this.prefs.key(e);
+    }
+    if (this.switcher.isOpen) {
+      if (e.type === 'keydown') this.swallow.add(e.code);
+      return this.switcher.key(e);
     }
     if (this.menu.isOpen) {
       if (e.type === 'keydown') this.swallow.add(e.code);
@@ -248,6 +267,7 @@ export class Panes {
     switch (c.t) {
       case 'prefs':
         this.prefs.update(c as unknown as PrefsMsg);
+        this.switcher.update(c as unknown as PrefsMsg);
         break;
       case 'search':
         e?.search?.result(c as unknown as SearchResult);

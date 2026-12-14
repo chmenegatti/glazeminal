@@ -10,7 +10,7 @@ export type Control =
   | { kind: 'theme' }
   | { kind: 'font' };
 
-export type SectionId = 'geral' | 'aparencia';
+export type SectionId = 'geral' | 'aparencia' | 'perfis';
 
 export interface FieldSpec {
   key: string;
