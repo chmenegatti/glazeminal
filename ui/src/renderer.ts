@@ -60,6 +60,8 @@ export class Renderer {
   private gul = new Uint32Array(0);
   private gattr = new Uint16Array(0);
   private gsel = new Uint8Array(0);
+  private glink = new Uint16Array(0);
+  private hoverLink = 0;
   private clusters = new Map<number, string>();
   private palette = defaultPalette();
   private matchCol = matchColors(this.palette);
@@ -149,6 +151,7 @@ export class Renderer {
     this.gul = new Uint32Array(n);
     this.gattr = new Uint16Array(n);
     this.gsel = new Uint8Array(n);
+    this.glink = new Uint16Array(n);
     this.clusters.clear();
     this.resizeCanvas();
   }
@@ -211,6 +214,7 @@ export class Renderer {
       this.gul.set(l.ul, o);
       this.gattr.set(l.attr, o);
       this.gsel.set(l.selected, o);
+      this.glink.set(l.link, o);
       for (let x = 0; x < this.cols; x++) this.clusters.delete(o + x);
       for (const [x, s] of l.clusters) this.clusters.set(o + x, s);
       this.dirty.add(l.y);
@@ -343,10 +347,30 @@ export class Renderer {
     }
   }
 
+  /** id do hyperlink OSC 8 da célula (0 = nenhum) */
+  linkAt(col: number, row: number): number {
+    if (col < 0 || row < 0 || col >= this.cols || row >= this.rows) return 0;
+    return this.glink[row * this.cols + col];
+  }
+
+  /** sublinha as células do link id (0 = nenhum), com Ctrl sobre ele */
+  setHoverLink(id: number): void {
+    if (id === this.hoverLink) return;
+    const old = this.hoverLink;
+    this.hoverLink = id;
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        const l = this.glink[y * this.cols + x];
+        if (l !== 0 && (l === old || l === id)) { this.dirty.add(y); break; }
+      }
+    }
+    this.schedule();
+  }
+
   private drawDecorations(i: number, x: number, py: number, span: number, fg: number): void {
     const a = this.gattr[i], ctx = this.ctx, cw = this.cw, ch = this.ch;
     const x0 = x * cw, w = span * cw;
-    const ul = (a & A.ulMask) >> A.ulShift;
+    const ul = (a & A.ulMask) >> A.ulShift || (this.hoverLink !== 0 && this.glink[i] === this.hoverLink ? 1 : 0);
     if (ul) {
       const c = this.gul[i] ? this.color(this.gul[i], true) : fg;
       ctx.fillStyle = css(c);

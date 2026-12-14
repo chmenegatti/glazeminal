@@ -62,6 +62,13 @@ export function keyEventToMsg(e: KeyboardEvent) {
 }
 
 /** botão do DOM (0 esq, 1 meio, 2 dir) → protocolo; outros = nenhum */
+/** Ctrl+clique abre o link da célula. Com o mouse pedido pelo app, só
+ * intercepta célula com hyperlink OSC 8 (linkId != 0); o resto vai ao app. */
+export function ctrlClickOpens(e: { button: number; ctrlKey: boolean; shiftKey: boolean }, appMouse: boolean, linkId: number): boolean {
+  if (e.button !== 0 || !e.ctrlKey || e.shiftKey) return false;
+  return !appMouse || linkId !== 0;
+}
+
 export function mouseButton(b: number): number {
   return b >= 0 && b <= 2 ? b : -1;
 }
@@ -285,6 +292,10 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     ctx.clicked?.(v);
     if (e.button === 0 && e.ctrlKey && e.shiftKey && ctx.moveStart) { ctx.moveStart(v, e); return; }
     const c = cell(e);
+    if (ctrlClickOpens(e, modes.mouse, r.linkAt(c.col, c.row))) {
+      send({ t: 'open-at', sel: { op: 'open', col: c.col, row: c.row, mode: 0 } });
+      return;
+    }
     if (report(e)) {
       pressed = mouseButton(e.button);
       send({ t: 'mouse', mouse: { ...c, button: pressed, action: 1, mods: modsOf(e) } });
@@ -298,6 +309,15 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     selecting = mode !== 0 || e.altKey;
     pending = mode === 0 && !e.altKey ? c : null;
   }, opt);
+
+  // Ctrl sobre um hyperlink OSC 8: sublinha o link e mostra a mãozinha
+  canvas.addEventListener('mousemove', (e) => {
+    const c = cell(e);
+    const id = e.ctrlKey && !e.shiftKey ? r.linkAt(c.col, c.row) : 0;
+    r.setHoverLink(id);
+    canvas.style.cursor = id ? 'pointer' : modes.mouse ? 'default' : 'text';
+  }, opt);
+  canvas.addEventListener('mouseleave', () => r.setHoverLink(0), opt);
 
   window.addEventListener('mousemove', (e) => {
     const owns = pressed >= 0 || selecting || pending !== null || e.target === canvas;

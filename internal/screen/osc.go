@@ -109,6 +109,20 @@ func (s *Screen) Link(id uint16) (string, bool) {
 	return s.links[id-1], true
 }
 
+// LinkAt devolve a URI do hyperlink (OSC 8) da célula visível p.
+func (s *Screen) LinkAt(p Point) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p.Row < 0 || p.Row >= s.rows || p.Col < 0 || p.Col >= s.cols {
+		return "", false
+	}
+	id := s.visibleLine(p.Row).Cells[p.Col].Link
+	if id == 0 || int(id) > len(s.links) {
+		return "", false
+	}
+	return s.links[id-1], true
+}
+
 func parseColor(spec string) (uint32, bool) {
 	switch {
 	case strings.HasPrefix(spec, "rgb:"):

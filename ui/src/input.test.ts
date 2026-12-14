@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyEventToMsg, localShortcut, mouseButton, modsOf } from './input';
+import { keyEventToMsg, localShortcut, mouseButton, modsOf, ctrlClickOpens } from './input';
 
 type KE = Partial<KeyboardEvent>;
 const ev = (o: KE) => ({ type: 'keydown', repeat: false, isComposing: false, ctrlKey: false, shiftKey: false,
@@ -144,5 +144,21 @@ describe('dropSide', () => {
   it('centro escolhe o lado do eixo maior', () => {
     expect(dropSide(r, 200, 100)).toBe(1);
     expect(dropSide({ x: 0, y: 0, w: 100, h: 300 }, 50, 150)).toBe(3);
+  });
+});
+
+describe('ctrlClickOpens', () => {
+  const ev = (o: Partial<{ button: number; ctrlKey: boolean; shiftKey: boolean }>) => ({ button: 0, ctrlKey: true, shiftKey: false, ...o });
+  it('Ctrl+clique abre', () => {
+    expect(ctrlClickOpens(ev({}), false, 0)).toBe(true);
+  });
+  it('com mouse do app, só abre link OSC 8', () => {
+    expect(ctrlClickOpens(ev({}), true, 0)).toBe(false);
+    expect(ctrlClickOpens(ev({}), true, 3)).toBe(true);
+  });
+  it('sem Ctrl, com Shift ou outro botão não abre', () => {
+    expect(ctrlClickOpens(ev({ ctrlKey: false }), false, 3)).toBe(false);
+    expect(ctrlClickOpens(ev({ shiftKey: true }), false, 3)).toBe(false);
+    expect(ctrlClickOpens(ev({ button: 2 }), false, 3)).toBe(false);
   });
 });

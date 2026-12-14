@@ -336,6 +336,10 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		s.send(bridge.EncodeControl(map[string]any{"t": "hints", "pane": s.o.Pane, "hints": hints.Find(s.scr.VisibleRunes())}))
 	case "open":
 		s.open(m.Text, m.Kind)
+	case "open-at":
+		if m.Sel != nil {
+			s.openAt(screen.Point{Col: m.Sel.Col, Row: m.Sel.Row})
+		}
 	case "prompt":
 		s.scr.JumpPrompt(m.Delta)
 		s.poke()
@@ -375,6 +379,25 @@ func (s *Session) open(text, kind string) {
 	}
 	if err != nil {
 		s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": err.Error()}))
+	}
+}
+
+// openAt abre o hyperlink OSC 8 da célula, ou a URL/caminho de texto que
+// passa por ela; sem nada ali, não faz nada.
+func (s *Session) openAt(p screen.Point) {
+	if uri, ok := s.scr.LinkAt(p); ok {
+		s.open(uri, "url")
+		return
+	}
+	rows := s.scr.VisibleRunes()
+	if p.Row < 0 || p.Row >= len(rows) {
+		return
+	}
+	for _, h := range hints.Find(rows[p.Row : p.Row+1]) {
+		if (h.Kind == "url" || h.Kind == "path") && p.Col >= h.Col && p.Col < h.Col+h.Len {
+			s.open(h.Text, h.Kind)
+			return
+		}
 	}
 }
 

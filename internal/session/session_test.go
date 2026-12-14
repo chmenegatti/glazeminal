@@ -354,3 +354,41 @@ func TestOpenMessage(t *testing.T) {
 	}
 	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "javascript:x") })
 }
+
+func openAtSession(t *testing.T, printf string) (*Session, *sink, *opens) {
+	t.Helper()
+	k, o := newSink(), &opens{}
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf '" + printf + "'; sleep 30"}, Cols: 40, Rows: 5, Out: k.out, Open: o.open})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "fim") })
+	return s, k, o
+}
+
+func TestOpenAtUsesOSC8(t *testing.T) {
+	s, _, o := openAtSession(t, `\033]8;;https://a.b\007link\033]8;;\007 fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 2, Row: 0}})
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://a.b"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestOpenAtPlainURL(t *testing.T) {
+	s, _, o := openAtSession(t, `ver https://c.d/e fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 6, Row: 0}})
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 1, Row: 0}}) // "ver": nada
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://c.d/e"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestOpenAtRejectsUnsafeLink(t *testing.T) {
+	s, k, o := openAtSession(t, `\033]8;;javascript:alert(1)\007clique\033]8;;\007 fim`)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Col: 1, Row: 0}})
+	if len(o.all()) != 0 {
+		t.Fatal("abriu link perigoso")
+	}
+	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "javascript") })
+}

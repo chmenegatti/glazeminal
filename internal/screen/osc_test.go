@@ -109,3 +109,17 @@ func TestLongTitleIsCapped(t *testing.T) {
 		t.Fatalf("título com %d bytes", len(*f.Title))
 	}
 }
+
+func TestLinkAt(t *testing.T) {
+	s := New(20, 3, Options{})
+	s.Write([]byte("x\x1b]8;;https://a.b\x07link\x1b]8;;\x07 y"))
+	if u, ok := s.LinkAt(Point{Col: 1, Row: 0}); !ok || u != "https://a.b" {
+		t.Fatalf("%q %v", u, ok)
+	}
+	if _, ok := s.LinkAt(Point{Col: 6, Row: 0}); ok {
+		t.Fatal("fora do link")
+	}
+	if _, ok := s.LinkAt(Point{Col: 99, Row: 9}); ok {
+		t.Fatal("fora da tela")
+	}
+}
