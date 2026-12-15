@@ -1,4 +1,4 @@
-// Decodificador do frame binário v2 (ver internal/bridge/protocol.go).
+// Decodificador do frame binário v3 (ver internal/bridge/protocol.go).
 
 export interface FrameLine {
   y: number;
@@ -10,6 +10,10 @@ export interface FrameLine {
   link: Uint16Array;
   selected: Uint8Array;
   clusters: Map<number, string>;
+  /** bits 0-1: estado do comando no prompt (0 nenhum, 1 sem comando, 2 rodando, 3 terminou); bit 2: início da saída */
+  mark: number;
+  /** código de saída (com estado 3) */
+  exit: number;
 }
 
 export interface DecodedFrame {
@@ -21,6 +25,8 @@ export interface DecodedFrame {
   cy: number;
   cursor: { visible: boolean; blink: boolean; style: 0 | 1 | 2 };
   reverse: boolean;
+  /** a shell integration já mandou marcas neste painel */
+  marks: boolean;
   viewport: number;
   sblen: number;
   palette?: Uint32Array;
@@ -28,7 +34,7 @@ export interface DecodedFrame {
   lines: FrameLine[];
 }
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 const HEADER = 30;
 const CELL = 20;
 const PALETTE = 259;
@@ -51,6 +57,7 @@ export function decodeFrame(buf: ArrayBuffer): DecodedFrame {
     cy: dv.getUint16(16, true),
     cursor: { visible: (curByte & 1) !== 0, blink: (curByte & 2) !== 0, style: ((curByte >> 2) & 3) as 0 | 1 | 2 },
     reverse: (flags & 4) !== 0,
+    marks: (flags & 8) !== 0,
     viewport: dv.getUint32(20, true),
     sblen: dv.getUint32(24, true),
     lines: [],
@@ -69,7 +76,9 @@ export function decodeFrame(buf: ArrayBuffer): DecodedFrame {
   for (let r = 0; r < nrows; r++) {
     const y = dv.getUint16(o, true);
     const ncl = dv.getUint16(o + 2, true);
-    o += 4;
+    const mark = dv.getUint8(o + 4);
+    const exit = dv.getUint8(o + 5);
+    o += 6;
     const clusters = new Map<number, string>();
     for (let k = 0; k < ncl; k++) {
       const x = dv.getUint16(o, true);
@@ -87,6 +96,8 @@ export function decodeFrame(buf: ArrayBuffer): DecodedFrame {
       link: new Uint16Array(cols),
       selected: new Uint8Array(cols),
       clusters,
+      mark,
+      exit,
     };
     for (let x = 0; x < cols; x++, o += CELL) {
       const ch = dv.getUint32(o, true);

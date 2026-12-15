@@ -17,7 +17,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-var update = flag.Bool("update", false, "regrava testdata/frame_v2.bin")
+var update = flag.Bool("update", false, "regrava testdata/frame_v3.bin")
 
 func sampleFrame() *screen.Frame {
 	pal := screen.DefaultPalette()
@@ -34,9 +34,9 @@ func sampleFrame() *screen.Frame {
 		Viewport: 5, ScrollbackLen: 70000,
 		Lines: []screen.FrameRow{{
 			Y: 1, Cells: cells, Clusters: map[int]string{1: "é"},
-			Selected: []bool{false, true, false},
+			Selected: []bool{false, true, false}, Mark: 6, Exit: 2,
 		}},
-		Palette: &pal, Title: &title,
+		Palette: &pal, Title: &title, Marks: true,
 	}
 }
 
@@ -46,8 +46,8 @@ func TestEncodeFrameLayout(t *testing.T) {
 	if b[0] != 'F' || b[1] != ProtocolVersion {
 		t.Fatalf("cabeçalho: %q %d", b[0], b[1])
 	}
-	if b[1] != 2 || le.Uint32(b[2:]) != 9 {
-		t.Fatal("versão 2 com pane 9 logo depois")
+	if b[1] != 3 || le.Uint32(b[2:]) != 9 {
+		t.Fatal("versão 3 com pane 9 logo depois")
 	}
 	if le.Uint32(b[6:]) != 7 || le.Uint16(b[10:]) != 3 || le.Uint16(b[12:]) != 2 ||
 		le.Uint16(b[14:]) != 1 || le.Uint16(b[16:]) != 0 {
@@ -56,7 +56,7 @@ func TestEncodeFrameLayout(t *testing.T) {
 	if b[18] != 0b1011 { // visível, pisca, estilo 2 (barra)
 		t.Fatalf("cursor byte = %08b", b[18])
 	}
-	if b[19] != 0b011 { // paleta + título
+	if b[19] != 0b1011 { // paleta + título + marcas
 		t.Fatalf("flags = %08b", b[19])
 	}
 	if le.Uint32(b[20:]) != 5 || le.Uint32(b[24:]) != 70000 || le.Uint16(b[28:]) != 1 {
@@ -72,10 +72,10 @@ func TestEncodeFrameLayout(t *testing.T) {
 		t.Fatal("título")
 	}
 	o += 2 + tl
-	if le.Uint16(b[o:]) != 1 || le.Uint16(b[o+2:]) != 1 {
-		t.Fatal("y / nclusters")
+	if le.Uint16(b[o:]) != 1 || le.Uint16(b[o+2:]) != 1 || b[o+4] != 6 || b[o+5] != 2 {
+		t.Fatal("y / nclusters / marca / código")
 	}
-	o += 4
+	o += 6
 	if le.Uint16(b[o:]) != 1 || string(b[o+4:o+4+int(le.Uint16(b[o+2:]))]) != "é" {
 		t.Fatal("cluster")
 	}
@@ -98,14 +98,14 @@ func TestEncodeFrameLayout(t *testing.T) {
 func TestEncodeFrameGolden(t *testing.T) {
 	b := EncodeFrame(9, 7, sampleFrame())
 	if *update {
-		os.WriteFile("testdata/frame_v2.bin", b, 0o644)
+		os.WriteFile("testdata/frame_v3.bin", b, 0o644)
 	}
-	want, err := os.ReadFile("testdata/frame_v2.bin")
+	want, err := os.ReadFile("testdata/frame_v3.bin")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(b, want) {
-		t.Fatal("frame v2 mudou: o formato é contrato com o front (rode -update só se for intencional)")
+		t.Fatal("frame v3 mudou: o formato é contrato com o front (rode -update só se for intencional)")
 	}
 }
 
