@@ -59,6 +59,8 @@ type PrefsState struct {
 	// Configured é o profile escrito no config.toml, mesmo sumido ou quebrado
 	Configured string         `json:"configured"`
 	Profiles   []ProfileState `json:"profiles"`
+	// Keys são os atalhos, na ordem de Actions
+	Keys []KeyState `json:"keys"`
 }
 
 // prefValues são os valores das chaves da tela numa Config.
@@ -75,7 +77,7 @@ func prefValues(c Config) map[string]any {
 // Prefs lê dir/config.toml e dir/themes e monta o estado da tela.
 func Prefs(dir string) PrefsState {
 	p := filepath.Join(dir, "config.toml")
-	st := PrefsState{Path: p, Fields: []PrefField{}, Profiles: []ProfileState{}}
+	st := PrefsState{Path: p, Fields: []PrefField{}, Profiles: []ProfileState{}, Keys: []KeyState{}}
 	themes, _ := Themes(filepath.Join(dir, "themes"))
 	mine := userThemes(filepath.Join(dir, "themes"))
 	for name, th := range themes {
@@ -137,6 +139,7 @@ func Prefs(dir string) PrefsState {
 		}
 		st.Fields = append(st.Fields, f)
 	}
+	st.Keys = keyStates(c, raw, wmap)
 	for _, name := range ListProfiles(dir) {
 		st.Profiles = append(st.Profiles, profileState(dir, name, c, base))
 	}
