@@ -138,3 +138,27 @@ func TestImportBOM(t *testing.T) {
 		t.Fatalf("err=%v bg=%#x", err, th.BG)
 	}
 }
+
+// settings.json do Windows Terminal é JSONC: comentários e vírgula no fim
+func TestImportWTJSONC(t *testing.T) {
+	src := `// Este arquivo foi gerado
+{
+    "$schema": "https://aka.ms/terminal-profiles-schema", // esquema
+    /* perfis */
+    "schemes": [
+        {
+            "name": "Dracula", "background": "#282a36", "foreground": "#f8f8f2",
+            "black": "#21222c", "red": "#ff5555", "green": "#50fa7b", "yellow": "#f1fa8c",
+            "blue": "#bd93f9", "purple": "#ff79c6", "cyan": "#8be9fd", "white": "#f8f8f2",
+            "brightBlack": "#6272a4", "brightRed": "#ff6e6e", "brightGreen": "#69ff94",
+            "brightYellow": "#ffffa5", "brightBlue": "#d6acff", "brightPurple": "#ff92df",
+            "brightCyan": "#a4ffff", "brightWhite": "#ffffff", // fim
+        },
+    ],
+    "url": "http://exemplo/a//b"
+}`
+	name, th, err := ImportTheme([]byte(src), "")
+	if err != nil || name != "Dracula" || th.BG != 0x282a36 || th.ANSI[15] != 0xffffff {
+		t.Fatalf("name=%q err=%v bg=%#x", name, err, th.BG)
+	}
+}

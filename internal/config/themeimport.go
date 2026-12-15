@@ -40,6 +40,11 @@ func ImportTheme(data []byte, filename string) (string, Theme, error) {
 	}
 	s := strings.ReplaceAll(strings.TrimPrefix(string(data), "\xef\xbb\xbf"), "\r\n", "\n")
 	t := strings.TrimSpace(s)
+	if strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "/*") {
+		if j := strings.TrimSpace(stripJSONC(t)); !reAlacritty.MatchString(t) && (strings.HasPrefix(j, "{") || strings.HasPrefix(j, "[")) {
+			t = j // settings.json do Windows Terminal é JSONC
+		}
+	}
 	var p partial
 	var err error
 	switch {
@@ -250,6 +255,82 @@ func importJSON(s string) (partial, error) {
 		return importGogh(kv), nil
 	}
 	return partial{}, errors.New("formato não reconhecido")
+}
+
+// stripJSONC tira comentários (// e /* */) e vírgulas antes de } ou ]
+// fora de strings, para o encoding/json aceitar JSONC. Duas passadas
+// lineares: comentários, depois vírgulas.
+func stripJSONC(s string) string {
+	return dropTrailingCommas(dropJSONComments(s))
+}
+
+// dropJSONComments tira // e /* */ fora de strings.
+func dropJSONComments(s string) string {
+	var b strings.Builder
+	inStr, esc := false, false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if inStr {
+			b.WriteByte(c)
+			switch {
+			case esc:
+				esc = false
+			case c == '\\':
+				esc = true
+			case c == '"':
+				inStr = false
+			}
+			continue
+		}
+		switch {
+		case c == '/' && i+1 < len(s) && s[i+1] == '/':
+			for i+1 < len(s) && s[i+1] != '\n' {
+				i++
+			}
+		case c == '/' && i+1 < len(s) && s[i+1] == '*':
+			end := strings.Index(s[i+2:], "*/")
+			if end < 0 {
+				return b.String()
+			}
+			i += end + 3
+		default:
+			inStr = c == '"'
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+func dropTrailingCommas(s string) string {
+	var b strings.Builder
+	inStr, esc := false, false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if inStr {
+			switch {
+			case esc:
+				esc = false
+			case c == '\\':
+				esc = true
+			case c == '"':
+				inStr = false
+			}
+			b.WriteByte(c)
+			continue
+		}
+		if c == ',' {
+			j := i + 1
+			for j < len(s) && strings.IndexByte(" \t\r\n", s[j]) >= 0 {
+				j++
+			}
+			if j < len(s) && (s[j] == '}' || s[j] == ']') {
+				continue
+			}
+		}
+		inStr = c == '"'
+		b.WriteByte(c)
+	}
+	return b.String()
 }
 
 // --- Alacritty (TOML)
