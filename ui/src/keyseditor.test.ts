@@ -8,14 +8,18 @@ const state = (over: Record<string, string[]> = {}, inFile: string[] = []): KeyS
   }));
 
 describe('keyGroups', () => {
-  it('segue a ajuda e cobre as 25 ações', () => {
+  it('segue a ajuda e cobre as 26 ações', () => {
     const g = keyGroups(state());
     expect(g[0].title).toBe('Abas e painéis');
     expect(g[0].rows[0]).toMatchObject({ action: 'new_tab', label: 'Nova aba' });
     const rows = g.flatMap((x) => x.rows);
-    expect(rows).toHaveLength(25);
+    expect(rows).toHaveLength(26);
     expect(rows.every((r) => typeof r.action === 'string')).toBe(true);
     expect(g.every((x) => x.rows.length > 0)).toBe(true);
+  });
+  it('paleta de comandos fica no grupo Ajuda', () => {
+    const g = keyGroups(state());
+    expect(g.find((x) => x.rows.some((r) => r.action === 'command_palette'))?.title).toBe('Ajuda');
   });
   it('ação fora da ajuda vai em Outras', () => {
     const g = keyGroups([...state(), { action: 'nova_coisa', keys: [], default: [], inFile: false }]);

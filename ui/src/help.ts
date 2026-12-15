@@ -72,6 +72,7 @@ export const HELP_SECTIONS: [string, Spec[]][] = [
     ['Cancelar', ['Esc']],
   ]],
   ['Ajuda', [
+    ['Paleta de comandos', 'command_palette'],
     ['Mostrar ou fechar esta ajuda', 'help'],
     ['Preferências', 'preferences'],
     ['Trocar perfil', 'profile_switch'],

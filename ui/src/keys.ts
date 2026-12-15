@@ -6,6 +6,7 @@ import type { Shortcut, WindowAction } from './input';
  * (TestDefaultKeysMatchUI confere). */
 export const DEFAULT_KEYS: Record<string, string[]> = {
   close: ['ctrl+shift+w'],
+  command_palette: ['ctrl+shift+p'],
   copy: ['ctrl+shift+c'],
   focus_down: ['alt+down'],
   focus_left: ['alt+left'],
@@ -77,6 +78,7 @@ const ACTIONS: Record<string, WindowAction | Shortcut> = {
   preferences: 'preferences',
   profile_switch: 'profileSwitch',
   theme_switch: 'themeSwitch',
+  command_palette: 'commandPalette',
   prompt_prev: 'promptPrev',
   prompt_next: 'promptNext',
 };

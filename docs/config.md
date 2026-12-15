@@ -123,6 +123,7 @@ Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o pa
 | `preferences` | Ctrl+, (tela de preferências) |
 | `profile_switch` | Ctrl+Shift+, (lista de troca de perfil) |
 | `theme_switch` | Ctrl+Shift+. (lista de troca de tema com prévia) |
+| `command_palette` | Ctrl+Shift+P (paleta de comandos: ações, temas, perfis e seções das preferências) |
 
 No GNOME/Ubuntu, Ctrl+Alt+D é "mostrar área de trabalho" e não chega ao terminal; use Ctrl+Shift+O. Shift+PageUp e Shift+PageDown rolam o histórico e não são configuráveis.
 
