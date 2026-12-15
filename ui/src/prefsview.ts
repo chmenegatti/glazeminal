@@ -2,12 +2,12 @@
 // vista para o preview), seções, busca e um controle por campo. Cada
 // mudança vai ao Go (prefs-set), que grava o config.toml; o hot reload
 // aplica e a tela relê o estado (prefs-get).
+import type { ThemeInfo } from './themeswitch';
 import { chordOf } from './keys';
 import { coerce, FIELDS, filterFields, formatEnv, parseEnv, PROFILE_FIELDS, SECTIONS, validProfileName, type FieldSpec, type SectionId } from './prefs';
 
 interface PrefField { key: string; inFile: boolean; file?: unknown; effective: unknown; default: unknown; warning?: string; profile?: string }
 export interface ProfileState { name: string; fields: PrefField[]; error?: string }
-interface ThemeInfo { name: string; fg: number; bg: number; ansi: number[] }
 export interface PrefsMsg {
   state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string; profile?: string; configured?: string; profiles?: ProfileState[] };
   fonts: { mono: string[] | null; all: string[] | null; ok: boolean };

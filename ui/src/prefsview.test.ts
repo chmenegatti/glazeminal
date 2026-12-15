@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrefsView, type PrefsMsg } from './prefsview';
 
-const th = (name: string) => ({ name, fg: 0xffffff, bg: 0, ansi: [] });
+const th = (name: string) => ({ name, title: name, fg: 0xffffff, bg: 0, cursor: 0, selection: 0, ansi: [], user: false });
 
 const msg: PrefsMsg = {
   state: {

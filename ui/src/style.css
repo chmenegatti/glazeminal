@@ -205,3 +205,24 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 /* lista de troca de tema: amostra nas cores do tema */
 .tswitch-swatch { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 4px 8px; border-radius: 4px; font: 12px ui-monospace, monospace; }
+
+/* editor de cores de tema (preferências › Aparência) */
+.theme-editor { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.te-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.te-name-input { flex: 1; min-width: 12em; background: #1e1e1e; color: #ddd; border: 1px solid #3c3c3c; border-radius: 4px; padding: 5px 8px; font: inherit; }
+.te-name-input:focus { outline: none; border-color: #0e639c; }
+.te-warn { flex-basis: 100%; color: #f48771; font-size: 12px; }
+.te-warn:empty { display: none; }
+.te-label { color: #aaa; font-size: 12px; min-width: 4.5em; }
+.te-named { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.te-color { display: flex; align-items: center; gap: 4px; }
+.te-pick { width: 28px; height: 28px; padding: 0; border: 1px solid #3c3c3c; border-radius: 4px; background: none; cursor: pointer; flex: none; }
+.te-hex { width: 7.5em; background: #1e1e1e; color: #ddd; border: 1px solid #3c3c3c; border-radius: 4px; padding: 3px 5px; font: 12px ui-monospace, monospace; }
+.te-hex.invalid { border-color: #f14c4c; }
+.te-ansi { display: flex; flex-direction: column; gap: 6px; }
+.te-ansi-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.te-ansi-row .te-color { flex-direction: column; gap: 2px; }
+.te-ansi-row .te-hex { width: 5.6em; font-size: 10px; padding: 2px 3px; }
+.te-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.te-cancel { background: #3c3c3c; }
+.prefs-theme-edit { margin-top: 8px; }

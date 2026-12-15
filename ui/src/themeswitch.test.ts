@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { themeItems, themeNotice } from './themeswitch';
 
-const th = (name: string) => ({ name, fg: 1, bg: 2, ansi: [3, 4, 5, 6, 7, 8, 9, 10] });
+const th = (name: string) => ({ name, title: name, fg: 1, bg: 2, cursor: 1, selection: 2, ansi: [3, 4, 5, 6, 7, 8, 9, 10], user: false });
 const all = ['dracula', 'nord', 'solarized-claro', 'solarized-escuro', 'tokyo-night'].map(th);
 
 describe('themeItems', () => {
