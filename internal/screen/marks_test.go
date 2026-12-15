@@ -224,3 +224,16 @@ func TestFrameCarriesMarks(t *testing.T) {
 		t.Fatal("sem 133 não tem marcas")
 	}
 }
+
+func TestBlockMarksNeedToken(t *testing.T) {
+	s := New(20, 6, Options{MarkToken: "k1"})
+	// sem o token (um cat de arquivo): o prompt fica sem comando
+	s.Write([]byte("\x1b]133;A\x07$ cat x\r\n\x1b]133;C\x07a\r\n\x1b]133;D;1\x07"))
+	if s.lines[0].Cmd != CmdIdle || s.lines[1].Output {
+		t.Fatalf("sem token: cmd %d output %v", s.lines[0].Cmd, s.lines[1].Output)
+	}
+	s.Write([]byte("\x1b]133;A\x07$ ls\r\n\x1b]133;C;glz=k1\x07b\r\n\x1b]133;D;0;glz=k1\x07"))
+	if s.lines[2].Cmd != CmdDone || !s.lines[3].Output {
+		t.Fatalf("com token: cmd %d output %v", s.lines[2].Cmd, s.lines[3].Output)
+	}
+}
