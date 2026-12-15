@@ -75,6 +75,7 @@ func (s *Screen) esc(inter []byte, final byte) {
 			}
 			l.Wrapped = false
 			l.WidePad = false
+			l.resetMarks()
 		}
 		s.markAll()
 		s.cur.x, s.cur.y = 0, 0
@@ -131,6 +132,7 @@ func (s *Screen) fullReset() {
 		l.clear(0, s.cols, 0)
 		l.Wrapped = false
 		l.WidePad = false
+		l.resetMarks()
 	}
 	s.resetTabs()
 	s.markAll()
@@ -285,6 +287,9 @@ func (s *Screen) eraseDisplay(mode int) {
 		s.eraseRect(0, s.cur.y, s.cur.x+1, s.cur.y+1)
 	case 2:
 		s.eraseRect(0, 0, s.cols, s.rows)
+		for _, l := range s.lines {
+			l.resetMarks() // clear: os blocos que estavam na tela somem com ela
+		}
 		s.dropMatches()
 	case 3:
 		s.clearScrollback()
@@ -315,6 +320,7 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 		first.clear(0, s.cols, s.cur.pen.BG)
 		first.Wrapped = false
 		first.WidePad = false
+		first.resetMarks()
 		copy(s.lines[top:bot], s.lines[top+1:bot+1])
 		s.lines[bot] = first
 	}

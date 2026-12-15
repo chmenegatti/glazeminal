@@ -119,6 +119,7 @@ func (s *Screen) enterAlt(clear bool) {
 			l.clear(0, s.cols, s.cur.pen.BG)
 			l.Wrapped = false
 			l.WidePad = false
+			l.resetMarks()
 		}
 	}
 	s.lastOK = false

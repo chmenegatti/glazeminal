@@ -60,9 +60,27 @@ type Line struct {
 	Cells   []Cell
 	Wrapped bool // a linha continua na seguinte (auto-wrap)
 	Prompt  bool // aqui começou um prompt (OSC 133;A)
+	// Bloco do comando (shell integration): Cmd e Exit valem na linha do
+	// prompt; Output marca a linha onde a saída começou (OSC 133;C).
+	Cmd    uint8
+	Exit   uint8
+	Output bool
 	// WidePad: a última célula é enchimento (um largo não coube e foi para
 	// a linha seguinte); o reflow a descarta ao juntar as linhas
 	WidePad bool
+}
+
+// Estado do comando na linha do prompt.
+const (
+	CmdNone    uint8 = iota // sem prompt
+	CmdIdle                 // prompt sem comando (ainda)
+	CmdRunning              // OSC 133;C chegou
+	CmdDone                 // OSC 133;D chegou; Exit vale
+)
+
+// resetMarks apaga as marcas da shell integration (linha reaproveitada).
+func (l *Line) resetMarks() {
+	l.Prompt, l.Cmd, l.Exit, l.Output = false, CmdNone, 0, false
 }
 
 func newLine(cols int, bg Color) *Line {

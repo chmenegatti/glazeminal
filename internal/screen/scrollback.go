@@ -91,7 +91,8 @@ func (s *Screen) toScrollback(l *Line) *Line {
 		return newLine(s.cols, s.cur.pen.BG)
 	}
 	old.clear(0, s.cols, s.cur.pen.BG)
-	old.Wrapped, old.Prompt, old.WidePad = false, false, false
+	old.Wrapped, old.WidePad = false, false
+	old.resetMarks()
 	return old
 }
 

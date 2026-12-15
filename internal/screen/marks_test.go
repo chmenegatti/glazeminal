@@ -113,3 +113,114 @@ func TestOSC133Token(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+const blockSample = "\x1b]133;A\x07$ ls\r\n\x1b]133;C\x07a\r\nb\r\n\x1b]133;D;2\x07\x1b]133;A\x07$ "
+
+func TestBlockStates(t *testing.T) {
+	s := New(20, 6, Options{})
+	s.Write([]byte(blockSample))
+	if l := s.lines[0]; l.Cmd != CmdDone || l.Exit != 2 {
+		t.Fatalf("prompt: cmd %d exit %d", l.Cmd, l.Exit)
+	}
+	if !s.lines[1].Output {
+		t.Fatal("início da saída sem marca")
+	}
+	if s.lines[3].Cmd != CmdIdle {
+		t.Fatalf("prompt novo: %d", s.lines[3].Cmd)
+	}
+}
+
+func TestBlockEmptyEnterNoState(t *testing.T) {
+	s := New(20, 5, Options{})
+	s.Write([]byte("\x1b]133;A\x07$ \r\n\x1b]133;D;0\x07\x1b]133;A\x07$ "))
+	if s.lines[0].Cmd != CmdIdle {
+		t.Fatalf("Enter vazio virou %d", s.lines[0].Cmd)
+	}
+}
+
+func TestBlockEndAfterScrollback(t *testing.T) {
+	s := New(20, 3, Options{Scrollback: 100})
+	s.Write([]byte("\x1b]133;A\x07$ seq\r\n\x1b]133;C\x07"))
+	for i := range 10 {
+		fmt.Fprintf(s, "%d\r\n", i)
+	}
+	s.Write([]byte("\x1b]133;D;1\x07"))
+	if l := s.lineAt(0); !l.Prompt || l.Cmd != CmdDone || l.Exit != 1 {
+		t.Fatalf("prompt no histórico: %+v", l.Cmd)
+	}
+}
+
+func TestBlockMarksSurviveReflow(t *testing.T) {
+	s := New(20, 6, Options{})
+	s.Write([]byte("\x1b]133;A\x07$ " + strings.Repeat("x", 30) + "\r\n\x1b]133;C\x07out\r\n\x1b]133;D;0\x07"))
+	s.Resize(50, 6)
+	s.Resize(20, 6)
+	var done, out int
+	for _, l := range s.lines {
+		if l.Cmd == CmdDone && l.Exit == 0 && l.Prompt {
+			done++
+		}
+		if l.Output {
+			out++
+		}
+	}
+	if done != 1 || out != 1 {
+		t.Fatalf("done %d out %d", done, out)
+	}
+}
+
+func TestBlockMarksResetOnRecycle(t *testing.T) {
+	s := New(20, 3, Options{Scrollback: 2})
+	for range 4 {
+		s.Write([]byte("\x1b]133;A\x07$ x\r\n\x1b]133;C\x07o\r\n\x1b]133;D;0\x07"))
+	}
+	for range 6 {
+		s.Write([]byte("plain\r\n"))
+	}
+	for i, l := range s.lines {
+		if l.Cmd != CmdNone || l.Output || l.Prompt {
+			t.Fatalf("linha %d herdou marca", i)
+		}
+	}
+	s.Write([]byte(blockSample))
+	s.Write([]byte("\x1bc"))
+	for i, l := range s.lines {
+		if l.Cmd != CmdNone || l.Output || l.Prompt {
+			t.Fatalf("RIS: linha %d com marca", i)
+		}
+	}
+}
+
+func TestOutputText(t *testing.T) {
+	s := New(20, 6, Options{})
+	s.Write([]byte(blockSample))
+	for _, row := range []int{1, 0, 2, -1} {
+		if got, ok := s.OutputText(row); !ok || got != "a\nb" {
+			t.Fatalf("row %d: %q %v", row, got, ok)
+		}
+	}
+	e := New(20, 6, Options{})
+	e.Write([]byte("\x1b]133;A\x07$ true\r\n\x1b]133;C\x07\x1b]133;D;0\x07\x1b]133;A\x07$ "))
+	if got, ok := e.OutputText(0); !ok || got != "" {
+		t.Fatalf("sem saída: %q %v", got, ok)
+	}
+	n := New(20, 6, Options{})
+	n.Write([]byte("oi\r\n"))
+	if got, ok := n.OutputText(0); ok || got != "" {
+		t.Fatalf("sem marcas: %q %v", got, ok)
+	}
+}
+
+func TestFrameCarriesMarks(t *testing.T) {
+	s := New(20, 6, Options{})
+	s.Write([]byte(blockSample))
+	f := s.TakeFrame()
+	if !f.Marks || f.Lines[0].Mark != 3 || f.Lines[0].Exit != 2 || f.Lines[1].Mark&4 == 0 {
+		t.Fatalf("frame: marks %v l0 %d/%d l1 %d", f.Marks, f.Lines[0].Mark, f.Lines[0].Exit, f.Lines[1].Mark)
+	}
+	n := New(20, 6, Options{})
+	n.Write([]byte("oi"))
+	if n.TakeFrame().Marks {
+		t.Fatal("sem 133 não tem marcas")
+	}
+}

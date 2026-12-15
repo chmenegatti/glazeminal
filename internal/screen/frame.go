@@ -6,6 +6,8 @@ type FrameRow struct {
 	Cells    []Cell
 	Clusters map[int]string // coluna → grapheme de vários runes
 	Selected []bool         // nil se não há seleção na linha
+	Mark     uint8          // bits 0-1: Cmd do prompt; bit 2: início da saída
+	Exit     uint8          // código de saída (vale com Cmd = CmdDone)
 }
 
 // Frame é o que mudou desde o último TakeFrame.
@@ -21,6 +23,7 @@ type Frame struct {
 	Lines            []FrameRow
 	Palette          *Palette // != nil só quando mudou
 	Title            *string  // != nil só quando mudou
+	Marks            bool     // a shell integration já mandou marcas (OSC 133)
 }
 
 // TakeFrame devolve as linhas visíveis alteradas e limpa as marcas. Devolve
@@ -43,6 +46,7 @@ func (s *Screen) TakeFrame() *Frame {
 		Cursor: s.modes.CursorStyle, CursorVisible: visible, CursorBlink: s.modes.CursorBlink,
 		ReverseVideo: s.modes.ReverseVideo,
 		Viewport:     s.viewport, ScrollbackLen: s.sb.n,
+		Marks: s.marks,
 	}
 	if cursorMoved && s.sent.y < s.rows {
 		s.dirty[s.sent.y] = true
@@ -55,7 +59,10 @@ func (s *Screen) TakeFrame() *Frame {
 		}
 		s.dirty[y] = false
 		l := s.visibleLine(y)
-		row := FrameRow{Y: y, Cells: make([]Cell, s.cols)}
+		row := FrameRow{Y: y, Cells: make([]Cell, s.cols), Mark: l.Cmd & 3, Exit: l.Exit}
+		if l.Output {
+			row.Mark |= 4
+		}
 		copy(row.Cells, l.Cells)
 		s.markMatches(row.Cells, s.absOfVisible(y))
 		for x := range row.Cells {
