@@ -230,7 +230,7 @@ export class Panes {
   contextMenu(v: PaneView, x: number, y: number, at: MenuAt): void {
     this.hints?.destroy();
     this.hints = undefined;
-    const items = menuItems(this.keys, { hasSelection: v.renderer.hasSelection(), link: at.link !== 0 || urlAt(at.text, at.col) });
+    const items = menuItems(this.keys, { hasSelection: v.renderer.hasSelection(), link: at.link !== 0 || urlAt(at.text, at.col), blocks: v.renderer.blocks });
     this.menu.open(x, y, items, (id) => this.runMenu(v, id, at), () => this.kb?.focus());
   }
 
@@ -240,6 +240,7 @@ export class Panes {
     switch (id) {
       case 'open_link': this.ctx.send({ t: 'open-at', pane, sel, link: at.link, text: at.text }); return;
       case 'copy_link': this.ctx.send({ t: 'copy-link', pane, sel, link: at.link, text: at.text }); return;
+      case 'copy_output_here': this.ctx.send({ t: 'copy-output', pane, sel }); return;
     }
     this.runAction(id, v);
   }
@@ -252,6 +253,7 @@ export class Panes {
       case 'select_all': if (target) this.ctx.send({ t: 'select', pane: target.pane, all: true }); return;
       case 'open_config': this.ctx.send({ t: 'action', action: 'open-config' }); return;
       case 'copy': if (target) this.ctx.send({ t: 'copy', pane: target.pane }); return;
+      case 'copy_output': if (target) this.ctx.send({ t: 'copy-output', pane: target.pane }); return;
       case 'paste': if (target) void this.kb?.pasteClipboard(target.pane); return;
       case 'search': if (target) this.openSearch(target); return;
       case 'hints': if (target) this.ctx.send({ t: 'hints', pane: target.pane }); return;

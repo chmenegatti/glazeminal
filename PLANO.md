@@ -187,7 +187,8 @@ Descartável. Responde: o WebView aguenta?
 - [x] Importar temas (iTerm2, Ghostty, Alacritty, Windows Terminal, Gogh, base16) e exportar no nosso `.toml`, 3c-3 ([plano](docs/superpowers/plans/2026-12-15-fase3c3-import-export.md)). Fecha a #35.
 - [x] Editor de atalhos com captura de tecla, conflito e restaurar padrão, seção Atalhos das preferências ([plano](docs/superpowers/plans/2026-12-15-editor-atalhos.md)). Fecha a #34.
 - [x] Paleta de comandos (Ctrl+Shift+P) com ações, temas, perfis e seções das preferências ([plano](docs/superpowers/plans/2026-12-15-paleta-comandos.md)). Fecha a #36.
-- [ ] Blocos por comando.
+- [x] Blocos por comando, parte 1: status de saída na margem, copiar saída e navegação ([plano](docs/superpowers/plans/2026-12-15-blocos-comando.md)).
+- [ ] Blocos por comando, parte 2: recolher a saída (#37).
 
 ### Fase 4 — Mídia (3–4 semanas)
 - [ ] Kitty graphics, Sixel e iTerm2 (testados com yazi, chafa, timg).
