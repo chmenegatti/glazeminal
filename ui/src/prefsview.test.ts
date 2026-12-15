@@ -5,6 +5,7 @@ import { showNotice } from './notice';
 
 vi.mock('./notice', () => ({ showNotice: vi.fn() }));
 import { PrefsView, type PrefsMsg } from './prefsview';
+import { DEFAULT_KEYS } from './keys';
 
 const th = (name: string) => ({ name, title: name, fg: 0xffffff, bg: 0, cursor: 0, selection: 0, ansi: [], user: false });
 
@@ -301,5 +302,135 @@ describe('PrefsView: importar e exportar', () => {
     expect(showNotice).toHaveBeenLastCalledWith('Tema copiado');
     v.exportResult({ t: 'theme-export', error: 'permissão negada' });
     expect(document.querySelector('.prefs-warn')!.textContent).toBe('permissão negada');
+  });
+});
+
+describe('PrefsView: atalhos', () => {
+  let sent: Record<string, unknown>[];
+  let v: PrefsView;
+  const keyState = (over: Record<string, string[]> = {}, inFile: string[] = []) =>
+    Object.keys(DEFAULT_KEYS).sort().map((action) => ({
+      action, keys: over[action] ?? DEFAULT_KEYS[action], default: DEFAULT_KEYS[action], inFile: inFile.includes(action),
+    }));
+  const kmsg = (over?: Record<string, string[]>, inFile?: string[], warning?: PrefsMsg['warning']): PrefsMsg => ({
+    state: { fields: [], themes: [], path: '', keys: keyState(over, inFile) },
+    fonts: { mono: [], all: [], ok: true },
+    warning,
+  });
+  const row = (a: string) => document.querySelector<HTMLElement>(`.keys-row[data-action="${a}"]`)!;
+  const keysSent = () => sent.filter((m) => m.t === 'keys-set').map((m) => m.keys);
+  const press = (init: KeyboardEventInit) => {
+    const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    (document.activeElement ?? document.body).dispatchEvent(e);
+    return e;
+  };
+  const btn = (root: ParentNode, text: string) =>
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === text)!;
+
+  beforeEach(() => {
+    sent = [];
+    v = new PrefsView((m) => sent.push(m as Record<string, unknown>), () => ({}), () => {});
+    v.open('atalhos');
+    v.update(kmsg());
+  });
+  afterEach(() => { v.close(); document.body.replaceChildren(); });
+
+  it('mostra grupos e etiquetas', () => {
+    expect(document.querySelector('.prefs-body')!.textContent).toContain('Nova aba');
+    expect(row('new_tab').textContent).toContain('Ctrl+Shift+T');
+  });
+
+  it('× remove a tecla', () => {
+    row('split_right').querySelector<HTMLButtonElement>('[aria-label="Remover Ctrl+Alt+R"]')!.click();
+    expect(keysSent()).toEqual([{ split_right: ['ctrl+shift+e'] }]);
+  });
+
+  it('captura grava tecla livre', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    expect(row('zoom').textContent).toContain('Pressione o atalho');
+    const e = press({ key: 'F9', code: 'F9', ctrlKey: true, shiftKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    expect(keysSent()).toEqual([{ zoom: ['ctrl+shift+x', 'ctrl+shift+f9'] }]);
+  });
+
+  it('captura com conflito pergunta', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    press({ key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true });
+    expect(keysSent()).toEqual([]);
+    expect(row('zoom').textContent).toContain('Já usado em Buscar no histórico');
+    btn(row('zoom'), 'Substituir').click();
+    expect(keysSent()).toEqual([{ zoom: ['ctrl+shift+x', 'ctrl+shift+f'], search: [] }]);
+  });
+
+  it('captura reservada avisa', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    press({ key: 'c', code: 'KeyC', ctrlKey: true });
+    expect(keysSent()).toEqual([]);
+    expect(row('zoom').textContent).toContain('deixam de receber Ctrl+C');
+    btn(row('zoom'), 'Usar mesmo assim').click();
+    expect(keysSent()).toEqual([{ zoom: ['ctrl+shift+x', 'ctrl+c'] }]);
+  });
+
+  it('captura: Esc e fechar não gravam', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    press({ key: 'Escape', code: 'Escape' });
+    expect(v.isOpen).toBe(true); // Esc da captura não fecha a tela
+    expect(row('zoom').textContent).not.toContain('Pressione');
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    document.querySelector<HTMLButtonElement>('.prefs-sec[data-sec="geral"]')!.click();
+    press({ key: 'F9', code: 'F9' });
+    v.open('atalhos');
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    v.close();
+    press({ key: 'F9', code: 'F9' });
+    expect(keysSent()).toEqual([]);
+  });
+
+  it('só modificador não termina', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    press({ key: 'Control', code: 'ControlLeft', ctrlKey: true });
+    expect(row('zoom').textContent).toContain('Pressione o atalho');
+    expect(keysSent()).toEqual([]);
+  });
+
+  it('restaurar e restaurar todos', () => {
+    expect(row('search').querySelector('.keys-restore')).toBeNull();
+    v.update(kmsg({ zoom: ['f11'] }, ['zoom']));
+    row('zoom').querySelector<HTMLButtonElement>('.keys-restore')!.click();
+    expect(keysSent()).toEqual([{ zoom: null }]);
+    document.querySelector<HTMLButtonElement>('.keys-restore-all')!.click();
+    expect(keysSent()).toHaveLength(1); // pede confirmação antes
+    expect(document.querySelector('.prefs-body')!.textContent).toContain('Apagar todas as personalizações de atalho?');
+    btn(document, 'Sim').click();
+    expect(keysSent()).toEqual([{ zoom: null }, { zoom: null }]);
+  });
+
+  it('restaurar todos fica desabilitado sem personalização', () => {
+    expect(document.querySelector<HTMLButtonElement>('.keys-restore-all')!.disabled).toBe(true);
+  });
+
+  it('aviso keys na linha', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    press({ key: 'F9', code: 'F9' });
+    v.update(kmsg(undefined, undefined, { key: 'keys', text: 'X deu ruim' }));
+    expect(row('zoom').querySelector('.prefs-warn')!.textContent).toBe('X deu ruim');
+  });
+
+  it('aviso de leitura da ação na linha', () => {
+    const m = kmsg({ sync: [] }, ['sync']);
+    m.state.keys!.find((k) => k.action === 'sync')!.warning = 'tecla ruim';
+    v.update(m);
+    expect(row('sync').querySelector('.prefs-warn')!.textContent).toBe('tecla ruim');
+  });
+
+  it('busca acha atalho por tecla e rótulo', () => {
+    v.open('geral');
+    const s = document.querySelector<HTMLInputElement>('.prefs-search')!;
+    s.value = 'ctrl+shift+f';
+    s.dispatchEvent(new Event('input'));
+    expect(row('search')).not.toBeNull();
+    s.value = 'buscar no';
+    s.dispatchEvent(new Event('input'));
+    expect(row('search')).not.toBeNull();
   });
 });

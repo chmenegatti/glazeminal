@@ -11,7 +11,7 @@ export type Control =
   | { kind: 'font' }
   | { kind: 'lines' }; // área de texto, uma entrada por linha
 
-export type SectionId = 'geral' | 'aparencia' | 'perfis';
+export type SectionId = 'geral' | 'aparencia' | 'perfis' | 'atalhos';
 
 export interface FieldSpec {
   key: string;
@@ -22,7 +22,7 @@ export interface FieldSpec {
   newPanesOnly?: boolean;
 }
 
-export const SECTIONS: [id: SectionId, label: string][] = [['geral', 'Geral'], ['aparencia', 'Aparência'], ['perfis', 'Perfis']];
+export const SECTIONS: [id: SectionId, label: string][] = [['geral', 'Geral'], ['aparencia', 'Aparência'], ['perfis', 'Perfis'], ['atalhos', 'Atalhos']];
 
 /** Os campos, na ordem de config.PrefKeys no Go. */
 export const FIELDS: FieldSpec[] = [

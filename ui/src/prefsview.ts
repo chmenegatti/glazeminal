@@ -6,12 +6,14 @@ import { showNotice } from './notice';
 import { ThemeEditor, type ThemeColors } from './themeeditor';
 import type { ThemeInfo } from './themeswitch';
 import { chordOf } from './keys';
+import type { KeyState } from './keyseditor';
+import { KeysSection } from './keysview';
 import { coerce, FIELDS, filterFields, formatEnv, parseEnv, PROFILE_FIELDS, SECTIONS, validProfileName, type FieldSpec, type SectionId } from './prefs';
 
 interface PrefField { key: string; inFile: boolean; file?: unknown; effective: unknown; default: unknown; warning?: string; profile?: string }
 export interface ProfileState { name: string; fields: PrefField[]; error?: string }
 export interface PrefsMsg {
-  state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string; profile?: string; configured?: string; profiles?: ProfileState[] };
+  state: { fields: PrefField[]; themes: ThemeInfo[]; error?: string; path: string; profile?: string; configured?: string; profiles?: ProfileState[]; keys?: KeyState[] };
   fonts: { mono: string[] | null; all: string[] | null; ok: boolean };
   warning?: { key: string; text: string; profile?: string };
   selected?: string;
@@ -55,6 +57,7 @@ export class PrefsView {
   private editing: 'new' | 'rename' | null = null; // campo de nome aberto
   private confirmDel = false;
   private opError = ''; // erro da última operação de perfil
+  private keysSec = new KeysSection((m) => this.send(m), () => this.render());
 
   constructor(
     private send: (m: object) => void,
@@ -221,6 +224,7 @@ export class PrefsView {
     this.editing = null;
     this.confirmDel = false;
     this.opError = '';
+    this.keysSec.stop();
     this.onClose();
   }
 
@@ -232,6 +236,8 @@ export class PrefsView {
   update(m: PrefsMsg): void {
     if (!this.el) return;
     this.msg = m;
+    this.keysSec.setState(m.state.keys);
+    if (m.warning?.key === 'keys') this.keysSec.warn(m.warning.text);
     if (m.warning) {
       const w = m.warning;
       if (w.key === 'profile' && !w.profile) this.opError = w.text;
@@ -270,7 +276,8 @@ export class PrefsView {
       b.classList.toggle('active', !q.trim() && b.dataset.sec === this.section);
     }
     const prof = this.section === 'perfis' && !q.trim() && m ? this.profShape(m) : '';
-    const shape = [this.section, q, m ? (m.state.error ?? '') : 'loading', m?.fonts.ok, this.allFonts, prof, m?.files].join('\u0000');
+    const keys = (this.section === 'atalhos' || q.trim()) && m ? this.keysSec.shape() : '';
+    const shape = [this.section, q, m ? (m.state.error ?? '') : 'loading', m?.fonts.ok, this.allFonts, prof, m?.files, keys].join('\u0000');
     if (shape !== this.shape) {
       this.shape = shape;
       this.build(q);
@@ -401,14 +408,17 @@ export class PrefsView {
       return;
     }
     const searching = q.trim() !== '';
+    if (!searching && this.section !== 'atalhos') this.keysSec.stop();
     if (!searching && this.section === 'perfis') { this.buildProfiles(body); return; }
+    if (!searching && this.section === 'atalhos') { this.keysSec.build(body); return; }
     const list = searching ? filterFields(FIELDS, q) : FIELDS.filter((f) => f.section === this.section);
-    if (list.length === 0) { body.append(h('p', 'prefs-empty', 'Nada encontrado.')); return; }
     for (const spec of list) {
       const row = this.row(spec, searching);
       this.rows.set(spec.key, row);
       body.append(row.el);
     }
+    const keys = searching ? this.keysSec.build(body, q) : 0;
+    if (list.length === 0 && keys === 0) body.append(h('p', 'prefs-empty', 'Nada encontrado.'));
   }
 
   private set(key: string, value: unknown, profile?: string): void {
