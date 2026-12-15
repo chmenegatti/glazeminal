@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { commandItems, matchScore, pushRecent, type CommandSources } from './commands';
+import { DEFAULT_KEYS } from './keys';
+
+const src = (over: Partial<CommandSources> = {}): CommandSources => ({
+  keys: DEFAULT_KEYS, themes: ['dracula', 'nord'], activeTheme: 'nord',
+  profiles: ['work'], activeProfile: 'work', recents: [], ...over,
+});
+
+describe('matchScore', () => {
+  it('pontua início de palavra, meio e subsequência', () => {
+    expect(matchScore('nova', 'Nova aba')).toBe(0);
+    expect(matchScore('aba', 'Nova aba')).toBe(0);
+    expect(matchScore('ov', 'Nova aba')).toBe(1);
+    expect(matchScore('nva aba', 'Nova aba')).toBe(2);
+    expect(matchScore('xyz', 'Nova aba')).toBeNull();
+    expect(matchScore('', 'x')).toBe(0);
+    expect(matchScore('preferencias', 'Preferências: Geral')).toBe(0);
+  });
+});
+
+describe('commandItems', () => {
+  it('sem filtro: ações, temas, perfis e seções, nessa ordem', () => {
+    const it0 = commandItems(src(), '');
+    expect(it0[0]).toMatchObject({ kind: 'action', id: 'new_tab', label: 'Nova aba', chord: 'Ctrl+Shift+T' });
+    const ids = it0.map((i) => i.id);
+    expect(ids).toContain('select_all');
+    expect(ids).toContain('open_config');
+    expect(ids).not.toContain('command_palette');
+    const kinds = it0.map((i) => i.kind);
+    const firstOf = (k: string) => kinds.indexOf(k as never);
+    const lastOf = (k: string) => kinds.lastIndexOf(k as never);
+    expect(lastOf('action')).toBeLessThan(firstOf('theme'));
+    expect(lastOf('theme')).toBeLessThan(firstOf('profile'));
+    expect(lastOf('profile')).toBeLessThan(firstOf('section'));
+    expect(it0.filter((i) => i.kind === 'theme').map((i) => i.label)).toEqual(['Tema: dracula', 'Tema: nord']);
+    expect(it0.filter((i) => i.kind === 'profile').map((i) => i.label)).toEqual(['Perfil: nenhum', 'Perfil: work']);
+    expect(it0.find((i) => i.kind === 'section')?.label).toBe('Preferências: Geral');
+    expect(it0.find((i) => i.id === 'open_config')?.chord).toBe('');
+  });
+  it('sem perfis, sem grupo de perfil', () => {
+    expect(commandItems(src({ profiles: [], activeProfile: '' }), '').some((i) => i.kind === 'profile')).toBe(false);
+  });
+  it('marca tema e perfil em vigor', () => {
+    const a = commandItems(src(), '').filter((i) => i.active).map((i) => i.label);
+    expect(a).toEqual(['Tema: nord', 'Perfil: work']);
+    const b = commandItems(src({ activeProfile: '' }), '').filter((i) => i.kind === 'profile' && i.active);
+    expect(b.map((i) => i.label)).toEqual(['Perfil: nenhum']);
+  });
+  it('"drac" acha o tema', () => {
+    expect(commandItems(src(), 'drac')[0]).toMatchObject({ kind: 'theme', id: 'dracula', label: 'Tema: dracula' });
+  });
+  it('recentes sobem só sem filtro, sem repetir', () => {
+    const r = commandItems(src({ recents: ['zoom', 'split_right'] }), '');
+    expect(r.slice(0, 2).map((i) => i.id)).toEqual(['zoom', 'split_right']);
+    expect(r.filter((i) => i.id === 'zoom')).toHaveLength(1);
+    const f = commandItems(src({ recents: ['zoom'] }), 'aba');
+    expect(f[0].id).not.toBe('zoom');
+  });
+  it('ignora acento', () => {
+    expect(commandItems(src(), 'aparencia').map((i) => i.label)).toContain('Preferências: Aparência');
+  });
+});
+
+describe('pushRecent', () => {
+  it('põe na frente, sem repetir, até 5', () => {
+    expect(pushRecent(['a', 'b'], 'b')).toEqual(['b', 'a']);
+    expect(pushRecent(['a', 'b', 'c', 'd', 'e'], 'f')).toEqual(['f', 'a', 'b', 'c', 'd']);
+  });
+});
