@@ -44,6 +44,15 @@ describe('SearchController', () => {
     expect(c.key({ key: 'Escape', shiftKey: false })).toBe('close');
     expect(sent).toEqual([{ t: 'search-clear' }]);
   });
+  it('dismiss (botão ×) limpa e descarta o texto pendente', () => {
+    vi.useFakeTimers();
+    const { c, sent } = setup();
+    c.input('abc');
+    c.dismiss();
+    vi.advanceTimersByTime(500);
+    expect(sent).toEqual([{ t: 'search-clear' }]);
+    vi.useRealTimers();
+  });
   it('rótulo de contagem e erro', () => {
     const { c } = setup();
     expect(c.label({ count: 17, index: 3 })).toBe('3/17');

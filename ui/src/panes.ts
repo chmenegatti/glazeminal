@@ -471,7 +471,10 @@ export class Panes {
     menuBtn.addEventListener('pointerdown', () => {
       this.menuWasOpen = this.menu.isOpen && menuBtn.classList.contains('open');
     });
-    right.append(btn('search', ICONS.search, onPane((v) => this.openSearch(v))), menuBtn);
+    right.append(btn('search', ICONS.search, onPane((v) => {
+      const bar = this.entries.get(v.pane)?.search;
+      if (bar?.isOpen) bar.dismiss(); else this.openSearch(v);
+    })), menuBtn);
     this.tabbar.replaceChildren(left, this.strip, right);
     this.updateToolbarTitles();
   }

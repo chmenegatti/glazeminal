@@ -27,12 +27,17 @@ export class SearchController {
     this.send(t === '' ? { t: 'search-clear' } : { t: 'search', text: t, delta: 0 });
   }
 
+  /** fechar a barra: descarta o texto pendente e apaga os destaques */
+  dismiss(): void {
+    clearTimeout(this.timer);
+    this.pending = null;
+    this.send({ t: 'search-clear' });
+  }
+
   /** tecla na barra: 'close' fecha, 'keep' foi tratada, 'pass' segue normal */
   key(e: { key: string; shiftKey: boolean }): 'close' | 'keep' | 'pass' {
     if (e.key === 'Escape') {
-      clearTimeout(this.timer);
-      this.pending = null;
-      this.send({ t: 'search-clear' });
+      this.dismiss();
       return 'close';
     }
     if (e.key === 'Enter') {
@@ -64,7 +69,12 @@ export class SearchBar {
     this.input.placeholder = 'Buscar (regex)';
     this.input.spellcheck = false;
     this.info = document.createElement('span');
-    this.el.append(this.input, this.info);
+    const x = document.createElement('button');
+    x.className = 'searchbar-close';
+    x.textContent = '×';
+    x.title = 'Fechar busca (Esc)';
+    x.addEventListener('click', () => this.dismiss());
+    this.el.append(this.input, this.info, x);
     this.el.hidden = true;
     this.el.addEventListener('mousedown', (e) => e.stopPropagation());
     this.input.addEventListener('input', () => this.ctl.input(this.input.value));
@@ -84,6 +94,12 @@ export class SearchBar {
     this.el.hidden = false;
     this.input.focus();
     this.input.select();
+  }
+
+  /** fecha como o Esc: apaga os destaques */
+  dismiss(): void {
+    this.ctl.dismiss();
+    this.close();
   }
 
   close(): void {
