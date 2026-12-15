@@ -61,13 +61,16 @@ fábrica) nunca muda.
 - `theme-preview` aceita `colors` além de `name`: `{fg, bg, cursor,
   selection, ansi[16]}` em números 0xRRGGBB. Com `colors`, o Go monta o
   tema e aplica como na prévia por nome.
-- Novo `theme-save` `{name, colors, base}` (`base` = arquivo do tema próprio
+- Novo `theme-save` `{name, colors, text}` (`text` = arquivo do tema próprio
   editado, ou vazio): grava, ativa e responde o estado das preferências,
-  com `warning` (chave `theme.edit`) se recusou ou falhou e `selected` com o
-  arquivo gravado se deu certo.
+  com `warning` (chave `theme.edit`) se recusou ou falhou; resposta sem esse
+  aviso = gravou, e o editor fecha sem `theme-preview ""` (o watcher aplica
+  o tema novo, sem piscar o antigo). `selected` não é usado: é dos perfis.
 - `ThemeInfo` (estado das preferências) ganha `cursor`, `selection`, `ansi`
-  com 16 cores (a amostra usa as 8 primeiras) e `user` (true se veio de
-  `themes/`).
+  com 16 cores (a amostra usa as 8 primeiras), `title` (o `name` de dentro
+  do arquivo, base do "(cópia)") e `user` (true se veio de `themes/`).
+- O editor só aparece na linha de tema da base (Aparência / busca), não no
+  editor de perfil.
 
 ## Fora do escopo
 
