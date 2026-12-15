@@ -65,6 +65,7 @@ export class Renderer {
   private gsel = new Uint8Array(0);
   private glink = new Uint16Array(0);
   private hoverLink = 0;
+  private hoverSpan: { row: number; start: number; end: number } | null = null; // URL solta sob o mouse
   private clusters = new Map<number, string>();
   private palette = defaultPalette();
   private matchCol = matchColors(this.palette);
@@ -438,10 +439,25 @@ export class Renderer {
     this.schedule();
   }
 
+  /** sublinha as colunas [start, end) da linha (URL solta sob o mouse; null = nenhuma) */
+  setHoverSpan(s: { row: number; start: number; end: number } | null): void {
+    const o = this.hoverSpan;
+    if (o === s || (o && s && o.row === s.row && o.start === s.start && o.end === s.end)) return;
+    if (o) this.dirty.add(o.row);
+    if (s) this.dirty.add(s.row);
+    this.hoverSpan = s;
+    this.schedule();
+  }
+
+  private inHoverSpan(i: number, x: number): boolean {
+    const s = this.hoverSpan;
+    return s !== null && Math.floor(i / this.cols) === s.row && x >= s.start && x < s.end;
+  }
+
   private drawDecorations(i: number, x: number, py: number, span: number, fg: number): void {
     const a = this.gattr[i], ctx = this.ctx, cw = this.cw, ch = this.ch;
     const x0 = x * cw, w = span * cw;
-    const ul = (a & A.ulMask) >> A.ulShift || (this.hoverLink !== 0 && this.glink[i] === this.hoverLink ? 1 : 0);
+    const ul = (a & A.ulMask) >> A.ulShift || (this.hoverLink !== 0 && this.glink[i] === this.hoverLink || this.inHoverSpan(i, x) ? 1 : 0);
     if (ul) {
       const c = this.gul[i] ? this.color(this.gul[i], true) : fg;
       ctx.fillStyle = css(c);

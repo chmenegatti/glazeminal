@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyEventToMsg, localShortcut, mouseButton, modsOf, ctrlClickOpens, FocusReporter } from './input';
-import { insideTerminal } from './input';
+import { hoverAt, insideTerminal } from './input';
 
 type KE = Partial<KeyboardEvent>;
 const ev = (o: KE) => ({ type: 'keydown', repeat: false, isComposing: false, ctrlKey: false, shiftKey: false,
@@ -189,5 +189,20 @@ describe('insideTerminal', () => {
     expect(insideTerminal({ closest: (s: string) => (s === '[data-glz-internal]' ? {} : null) }, root)).toBe(true);
     expect(insideTerminal({ closest: () => null }, root)).toBe(false);
     expect(insideTerminal(null, root)).toBe(false);
+  });
+});
+
+describe('hoverAt', () => {
+  const row = 'veja https://x.dev agora';
+  it('URL no texto sublinha só ao passar o mouse; mãozinha com Ctrl', () => {
+    expect(hoverAt(0, row, 7, false)).toEqual({ link: 0, span: { start: 5, end: 18 }, pointer: false });
+    expect(hoverAt(0, row, 7, true)).toEqual({ link: 0, span: { start: 5, end: 18 }, pointer: true });
+  });
+  it('link OSC 8 tem prioridade e sublinha sem Ctrl', () => {
+    expect(hoverAt(3, row, 0, false)).toEqual({ link: 3, span: null, pointer: false });
+    expect(hoverAt(3, row, 0, true)).toEqual({ link: 3, span: null, pointer: true });
+  });
+  it('fora de link, nada', () => {
+    expect(hoverAt(0, row, 1, true)).toEqual({ link: 0, span: null, pointer: false });
   });
 });

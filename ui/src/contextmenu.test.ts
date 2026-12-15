@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuItems, nextIndex, rightClickOpensMenu, urlAt, type MenuItem, appMenuItems } from './contextmenu';
+import { menuItems, nextIndex, rightClickOpensMenu, urlAt, urlSpan, type MenuItem, appMenuItems } from './contextmenu';
 import { DEFAULT_KEYS } from './keys';
 import { formatChord } from './help';
 
@@ -86,5 +86,20 @@ describe('appMenuItems', () => {
   it('mostra o atalho configurado', () => {
     const it2 = appMenuItems({ preferences: ['ctrl+comma'] }).find((i) => i !== 'sep' && i.id === 'preferences');
     expect(it2).toMatchObject({ chord: formatChord('ctrl+comma') });
+  });
+});
+
+describe('urlSpan', () => {
+  const row = 'Painel em http://127.0.0.1:4242  (Ctrl+C para sair)';
+  it('colunas da URL sob o mouse', () => {
+    expect(urlSpan(row, 10)).toEqual({ start: 10, end: 31 });
+    expect(urlSpan(row, 30)).toEqual({ start: 10, end: 31 });
+  });
+  it('fora da URL, nada', () => {
+    expect(urlSpan(row, 9)).toBeNull();
+    expect(urlSpan(row, 31)).toBeNull();
+  });
+  it('conta caracteres, não unidades UTF-16', () => {
+    expect(urlSpan('😀 https://a.b', 2)).toEqual({ start: 2, end: 13 });
   });
 });
