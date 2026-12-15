@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# ====================CONFIG THIS =============================== #
+export COLOR_01="#21222c"
+export COLOR_02="#ff5555"
+export COLOR_03="#50fa7b"
+export COLOR_04="#f1fa8c"
+export COLOR_05="#bd93f9"
+export COLOR_06="#ff79c6"
+export COLOR_07="#8be9fd"
+export COLOR_08="#f8f8f2"
+export COLOR_09="#6272a4"
+export COLOR_10="#ff6e6e"
+export COLOR_11="#69ff94"
+export COLOR_12="#ffffa5"
+export COLOR_13="#d6acff"
+export COLOR_14="#ff92df"
+export COLOR_15="#a4ffff"
+export COLOR_16="#ffffff"
+
+export BACKGROUND_COLOR="#282a36"
+export FOREGROUND_COLOR="#f8f8f2"
+export CURSOR_COLOR="#f8f8f2"
+export PROFILE_NAME="Dracula"

@@ -95,7 +95,7 @@ func TestSaveThemeEmptyName(t *testing.T) {
 func TestSaveThemeOwnTitleKeyMismatch(t *testing.T) {
 	dir := t.TempDir()
 	th := builtinTheme(t, "dracula")
-	writeConf(t, dir, "themes/tokyo_night.toml", string(formatTheme("Tokyo Night", th)))
+	writeConf(t, dir, "themes/tokyo_night.toml", string(FormatTheme("Tokyo Night", th)))
 	key, err := SaveTheme(dir, "Tokyo Night", "tokyo_night", th)
 	if err != nil || key != "tokyo_night" {
 		t.Fatalf("key=%q err=%v", key, err)

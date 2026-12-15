@@ -91,7 +91,7 @@ func SaveTheme(dir, name, base string, t Theme) (string, error) {
 		return "", err
 	}
 	tmp := path + ".tmp"
-	if err := writeSynced(tmp, formatTheme(name, t)); err != nil {
+	if err := writeSynced(tmp, FormatTheme(name, t)); err != nil {
 		os.Remove(tmp)
 		return "", err
 	}
@@ -130,7 +130,8 @@ func themeTitle(path string) string {
 	return th.Name
 }
 
-func formatTheme(name string, t Theme) []byte {
+// FormatTheme é o .toml de um tema próprio (mesmo formato dos embutidos).
+func FormatTheme(name string, t Theme) []byte {
 	c := func(v uint32) string { return fmt.Sprintf("%q", fmt.Sprintf("#%06x", v&0xffffff)) }
 	var b strings.Builder
 	fmt.Fprintf(&b, "name = %q\nforeground = %s\nbackground = %s\ncursor = %s\nselection = %s\nansi = [\n",
