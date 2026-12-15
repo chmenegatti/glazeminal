@@ -211,3 +211,29 @@ func TestSetKeyList(t *testing.T) {
 		t.Fatalf("vazio: got %q want %q", got, want)
 	}
 }
+
+func TestSetKeyKeysList(t *testing.T) {
+	got := setOK(t, "[keys]\nsearch = \"ctrl+f\"\n", "keys.search", []string{"ctrl+shift+f", "f3"})
+	if want := "[keys]\nsearch = [\"ctrl+shift+f\", \"f3\"]\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	got = setOK(t, got, "keys.search", []string{})
+	if want := "[keys]\nsearch = []\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestSetKeyListUnderCommentedTable(t *testing.T) {
+	src := strings.Replace(template, "# scrollback = 10000", "scrollback = 5000", 1)
+	if src == template {
+		t.Fatal("template sem a linha de scrollback esperada")
+	}
+	out := setOK(t, src, "keys.zoom", []string{"f11"})
+	c, ws, err := Parse([]byte(out))
+	if err != nil || len(ws) > 0 {
+		t.Fatalf("err %v, avisos %v\n%s", err, ws, out)
+	}
+	if c.Scrollback != 5000 || len(c.Keys["zoom"]) != 1 || c.Keys["zoom"][0] != "f11" {
+		t.Fatalf("scrollback %d, zoom %v\n%s", c.Scrollback, c.Keys["zoom"], out)
+	}
+}
