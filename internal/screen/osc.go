@@ -303,23 +303,29 @@ func (s *Screen) osc(data []byte) {
 			l.Prompt, l.Cmd = true, CmdIdle
 			s.mark(s.cur.y)
 		case "C":
-			s.marks = true
-			s.lines[s.cur.y].Output = true
-			s.mark(s.cur.y)
-			if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil {
-				l.Cmd, l.Exit = CmdRunning, 0
-				s.markAbs(abs)
+			tok := markToken(param)
+			if tok == s.o.MarkToken { // sem o token do painel (um cat de arquivo), não marca
+				s.marks = true
+				s.lines[s.cur.y].Output = true
+				s.mark(s.cur.y)
+				if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil {
+					l.Cmd, l.Exit = CmdRunning, 0
+					s.markAbs(abs)
+				}
 			}
-			s.emit(EvCommandStart{Token: markToken(param)})
+			s.emit(EvCommandStart{Token: tok})
 		case "D":
-			s.marks = true
 			code, opts, _ := strings.Cut(param, ";")
 			n, _ := strconv.Atoi(code)
-			if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil && l.Cmd == CmdRunning {
-				l.Cmd, l.Exit = CmdDone, exitByte(n)
-				s.markAbs(abs)
+			tok := markToken(opts)
+			if tok == s.o.MarkToken {
+				s.marks = true
+				if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil && l.Cmd == CmdRunning {
+					l.Cmd, l.Exit = CmdDone, exitByte(n)
+					s.markAbs(abs)
+				}
 			}
-			s.emit(EvCommandEnd{Exit: n, Token: markToken(opts)})
+			s.emit(EvCommandEnd{Exit: n, Token: tok})
 		}
 	case 8:
 		params, uri, ok := strings.Cut(arg, ";")

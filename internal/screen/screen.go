@@ -24,6 +24,9 @@ type Options struct {
 	Reply      func([]byte)     // respostas para o PTY (DA, DSR…)
 	Event      func(Event)      // eventos para a aplicação
 	Now        func() time.Time // relógio (testes)
+	// MarkToken, se não vazio, é o glz=… que a shell integration manda em
+	// OSC 133;C/D: sem ele, a sequência (um cat de arquivo) não marca bloco.
+	MarkToken string
 }
 
 const maxClusters = 100_000
