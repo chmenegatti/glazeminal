@@ -10,8 +10,8 @@ import (
 func TestSetThemeNoProfile(t *testing.T) {
 	dir := t.TempDir()
 	writeConf(t, dir, "config.toml", "scrollback = 500\n")
-	if w, err := SetTheme(dir, "nord"); err != nil || w != "" {
-		t.Fatalf("w=%q err=%v", w, err)
+	if prof, w, err := SetTheme(dir, "nord"); err != nil || w != "" || prof != "" {
+		t.Fatalf("prof=%q w=%q err=%v", prof, w, err)
 	}
 	c, _, err := Parse([]byte(readConf(t, filepath.Join(dir, "config.toml"))))
 	if err != nil || c.Theme.Name != "nord" {
@@ -24,8 +24,8 @@ func TestSetThemeProfileDefinesTheme(t *testing.T) {
 	base := "profile = \"escuro\"\n"
 	writeConf(t, dir, "config.toml", base)
 	writeConf(t, dir, "profiles/escuro.toml", "[theme]\nname = \"dracula\"\n")
-	if _, err := SetTheme(dir, "nord"); err != nil {
-		t.Fatal(err)
+	if prof, _, err := SetTheme(dir, "nord"); err != nil || prof != "escuro" {
+		t.Fatalf("prof=%q err=%v", prof, err)
 	}
 	if got := readConf(t, filepath.Join(dir, "config.toml")); got != base {
 		t.Fatalf("config.toml mudou: %q", got)
@@ -41,8 +41,8 @@ func TestSetThemeProfileWithoutTheme(t *testing.T) {
 	writeConf(t, dir, "config.toml", "profile = \"grande\"\n")
 	prof := "[font]\nsize = 18\n"
 	writeConf(t, dir, "profiles/grande.toml", prof)
-	if _, err := SetTheme(dir, "nord"); err != nil {
-		t.Fatal(err)
+	if p, _, err := SetTheme(dir, "nord"); err != nil || p != "" {
+		t.Fatalf("p=%q err=%v", p, err)
 	}
 	if got := readConf(t, profFile(dir, "grande")); got != prof {
 		t.Fatalf("perfil mudou: %q", got)
@@ -55,8 +55,8 @@ func TestSetThemeProfileWithoutTheme(t *testing.T) {
 func TestSetThemeMissingProfile(t *testing.T) {
 	dir := t.TempDir()
 	writeConf(t, dir, "config.toml", "profile = \"sumido\"\n")
-	if _, err := SetTheme(dir, "nord"); err != nil {
-		t.Fatal(err)
+	if prof, _, err := SetTheme(dir, "nord"); err != nil || prof != "" {
+		t.Fatalf("prof=%q err=%v", prof, err)
 	}
 	if got := readConf(t, filepath.Join(dir, "config.toml")); !strings.Contains(got, `name = "nord"`) {
 		t.Fatalf("config.toml: %q", got)

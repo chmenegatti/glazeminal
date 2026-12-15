@@ -112,3 +112,50 @@ func TestThemeSetFailureRestoresPreview(t *testing.T) {
 	w.Handle(bridge.ClientMsg{T: "theme-set", Value: json.RawMessage(`"naoexiste"`)})
 	waitFor(t, "volta ao dracula", func() bool { return w.session(1).Palette().BG == 0x282a36 })
 }
+
+func TestThemeSetFailureNamesProfile(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "profiles"), 0o755)
+	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("profile = \"escuro\"\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "profiles", "escuro.toml"), []byte("[theme]\nname = \"dracula\"\n"), 0o644)
+	w, k := newWSPrefs(t, dir)
+	w.Handle(bridge.ClientMsg{T: "theme-set", Value: json.RawMessage(`"naoexiste"`)})
+	r := k.next(t, 1)
+	if r.Warning == nil || r.Warning.Key != "theme.name" || r.Warning.Profile != "escuro" {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+}
+
+// galeria das preferências: clique num tema que não grava desfaz a prévia
+func TestPrefsSetThemeFailureRestoresPreview(t *testing.T) {
+	w, _, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	w.Handle(previewMsg("nord"))
+	waitFor(t, "nord", func() bool { return w.session(1).Palette().BG == th["nord"].BG })
+	w.Handle(setMsg("theme.name", `"naoexiste"`))
+	waitFor(t, "volta ao dracula", func() bool { return w.session(1).Palette().BG == 0x282a36 })
+}
+
+// Esc na lista (prévia "") ao mesmo tempo que a config recarrega: o tema
+// que fica é sempre o recarregado, nunca o de antes.
+func TestThemePreviewRestoreVsApply(t *testing.T) {
+	w, _, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	a, b := dracula(t), dracula(t)
+	b.Theme = th["nord"]
+	for i := 0; i < 2000; i++ {
+		old, nu := a, b
+		if i%2 == 1 {
+			old, nu = b, a
+		}
+		w.Apply(old)
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); w.previewTheme("") }()
+		go func() { defer wg.Done(); w.Apply(nu) }()
+		wg.Wait()
+		if got := w.session(1).Palette().BG; got != nu.Theme.BG {
+			t.Fatalf("rodada %d: BG %#x, esperava %#x (tema recarregado)", i, got, nu.Theme.BG)
+		}
+	}
+}

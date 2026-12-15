@@ -83,17 +83,17 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 	var warn *prefsWarning
 	var selected string
 	if m.T == "theme-set" {
-		var name string
+		var name, prof string
 		text, err := "", json.Unmarshal(m.Value, &name)
 		if err == nil {
-			text, err = config.SetTheme(dir, name)
+			prof, text, err = config.SetTheme(dir, name)
 		}
 		if err != nil {
 			text = err.Error()
 		}
 		if text != "" {
 			// nada gravado: a lista já fechou, então desfaz a prévia
-			warn = &prefsWarning{"theme.name", text, ""}
+			warn = &prefsWarning{"theme.name", text, prof}
 			w.previewTheme("")
 		}
 	}
@@ -138,6 +138,9 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 			if text != "" {
 				warn = &prefsWarning{m.Name, text, m.Profile}
 			}
+		}
+		if warn != nil && m.Name == "theme.name" {
+			w.previewTheme("") // clique na galeria que não gravou: sai da prévia
 		}
 	}
 	w.send(bridge.EncodeControl(prefsMsg{T: "prefs", State: config.Prefs(dir), Fonts: systemFonts(), Warning: warn, Selected: selected}))

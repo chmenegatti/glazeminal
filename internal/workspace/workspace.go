@@ -59,6 +59,11 @@ type Workspace struct {
 	o   Options
 	out atomic.Pointer[func([]byte)]
 
+	// themeMu põe em fila Apply e previewTheme: ler w.cfg e pintar as sessões
+	// é um passo só, senão uma prévia que leu a config velha pinta por cima
+	// da recarregada. Fica por fora de w.mu (pego antes dele).
+	themeMu sync.Mutex
+
 	mu     sync.Mutex
 	lay    *layout.Layout
 	sess   map[layout.PaneID]*session.Session
@@ -475,6 +480,8 @@ func (w *Workspace) sendConfig() { w.sendConfigTo(w.send) }
 // (cores que um app definiu ficam). "" volta ao tema da config; nome
 // desconhecido não muda nada.
 func (w *Workspace) previewTheme(name string) {
+	w.themeMu.Lock()
+	defer w.themeMu.Unlock()
 	w.mu.Lock()
 	cfg := w.cfg
 	ss := make([]*session.Session, 0, len(w.sess))
@@ -524,6 +531,8 @@ func (w *Workspace) sendConfigTo(send func([]byte)) {
 // app definiu ficam), shell e scrollback para os painéis novos, e manda ao
 // front fonte, cursor e atalhos.
 func (w *Workspace) Apply(l config.Loaded) {
+	w.themeMu.Lock()
+	defer w.themeMu.Unlock()
 	w.mu.Lock()
 	w.cfg = &l
 	ss := make([]*session.Session, 0, len(w.sess))

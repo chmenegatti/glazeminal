@@ -115,8 +115,8 @@ func Default() Config {
 			"split_right":    {"ctrl+alt+r", "ctrl+shift+e"},
 			"sync":           {"ctrl+alt+s"},
 			"tab_next":       {"ctrl+pagedown"},
-			"theme_switch":   {"ctrl+shift+period"},
 			"tab_prev":       {"ctrl+pageup"},
+			"theme_switch":   {"ctrl+shift+period"},
 			"zoom":           {"ctrl+shift+x"},
 		},
 	}

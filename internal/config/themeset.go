@@ -8,12 +8,15 @@ import (
 
 // SetTheme grava o tema escolhido na troca rápida: no perfil ativo se ele
 // define theme.name (senão a troca não teria efeito), e no config.toml nos
-// outros casos (sem perfil, perfil sem tema, sumido ou quebrado).
-func SetTheme(dir, name string) (warning string, err error) {
+// outros casos (sem perfil, perfil sem tema, sumido ou quebrado). profile diz
+// onde gravou ("" = config.toml).
+func SetTheme(dir, name string) (profile, warning string, err error) {
 	if prof := activeProfileWithTheme(dir); prof != "" {
-		return SetProfile(dir, prof, "theme.name", name)
+		warning, err = SetProfile(dir, prof, "theme.name", name)
+		return prof, warning, err
 	}
-	return Set(dir, "theme.name", name)
+	warning, err = Set(dir, "theme.name", name)
+	return "", warning, err
 }
 
 // activeProfileWithTheme é o perfil do config.toml quando o arquivo dele
