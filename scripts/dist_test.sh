@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 V=$(cat VERSION)
 VDEB=${V//-/\~}
 TAR=dist/glazeminal-$V-linux-amd64.tar.gz
-DEB=dist/glazeminal_${VDEB}_amd64.deb
+DEB=dist/glazeminal_${V}_amd64.deb # sem ~: o GitHub troca ~ por . no nome do anexo
 fail() { echo "FALHOU: $*" >&2; exit 1; }
 
 for f in "$TAR" "$DEB" dist/SHA256SUMS; do [ -f "$f" ] || fail "falta $f"; done
@@ -37,6 +37,8 @@ for f in .local/bin/glazeminal .local/share/applications/glazeminal.desktop \
   [ -f "$tmp/home/$f" ] || fail "install.sh não instalou $f"
 done
 [ "$("$tmp/home/.local/bin/glazeminal" --version)" = "glazeminal $V" ] || fail "binário instalado sem a versão"
+# Exec com caminho absoluto: ~/.local/bin pode não estar no PATH da sessão
+grep -qx "Exec=$tmp/home/.local/bin/glazeminal" "$tmp/home/.local/share/applications/glazeminal.desktop" || fail ".desktop instalado sem o caminho do binário"
 (cd "$tmp/outro" && HOME="$tmp/home" "$tmp/glazeminal-$V/install.sh" --uninstall >/dev/null)
 left=$(find "$tmp/home" -type f -name 'glazeminal*')
 [ -z "$left" ] || fail "--uninstall deixou: $left"

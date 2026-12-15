@@ -26,7 +26,10 @@ fi
 install -Dm755 "$src/glazeminal" "$bin/glazeminal"
 for s in $sizes; do install -Dm644 "$src/icons/glazeminal-$s.png" "$icons/${s}x${s}/apps/glazeminal.png"; done
 install -Dm644 "$src/icons/glazeminal.svg" "$icons/scalable/apps/glazeminal.svg"
-install -Dm644 "$src/glazeminal.desktop" "$apps/glazeminal.desktop"
+# Exec com caminho absoluto: na 1ª instalação ~/.local/bin ainda não está
+# no PATH da sessão, e o menu esconderia o atalho até o próximo login
+mkdir -p "$apps"
+sed "s|^Exec=glazeminal|Exec=$bin/glazeminal|" "$src/glazeminal.desktop" > "$apps/glazeminal.desktop"
 refresh
 echo "Glazeminal $("$bin/glazeminal" --version | cut -d' ' -f2) instalado em $bin."
-case ":$PATH:" in *":$bin:"*) ;; *) echo "Aviso: $bin não está no PATH; o menu funciona, mas para chamar no terminal adicione-o." ;; esac
+case ":$PATH:" in *":$bin:"*) ;; *) echo "Aviso: $bin não está no PATH: para chamar glazeminal no terminal, adicione-o (ou saia e entre de novo na sessão)." ;; esac

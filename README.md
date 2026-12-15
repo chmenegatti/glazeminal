@@ -13,7 +13,7 @@ Baixe a última versão em [Releases](https://github.com/chmenegatti/glazeminal/
 **Ubuntu, Debian e derivados** — pacote `.deb`:
 
 ```sh
-sudo apt install ./glazeminal_0.1.0~rc.1_amd64.deb
+sudo apt install ./glazeminal_0.1.0-rc.1_amd64.deb
 ```
 
 **Qualquer distro** — tarball, instala em `~/.local` sem sudo:
@@ -23,7 +23,7 @@ tar xzf glazeminal-0.1.0-rc.1-linux-amd64.tar.gz
 cd glazeminal-0.1.0-rc.1 && ./install.sh          # ./install.sh --uninstall remove
 ```
 
-O Glazeminal aparece no menu de aplicativos. Para conferir o download: `sha256sum -c SHA256SUMS --ignore-missing`.
+O Glazeminal aparece no menu de aplicativos. Use um jeito só: se já instalou pelo tarball (ou por `make install-desktop`), rode `./install.sh --uninstall` antes do `.deb`, senão a cópia em `~/.local/bin` continua sendo a que abre. Para conferir o download: `sha256sum -c SHA256SUMS --ignore-missing`.
 
 ### Dependências
 
