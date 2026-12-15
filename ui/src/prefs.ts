@@ -76,8 +76,9 @@ export function coerce(spec: FieldSpec, raw: string | boolean): string | number 
 }
 
 /** tamanho aplicado depois de uma config nova: o zoom da sessão fica, a
- * menos que o font.size do arquivo tenha mudado */
-export function keepZoom(prevBase: number, newBase: number, current: number): number {
+ * menos que o font.size do arquivo tenha mudado. Sem base anterior (a
+ * primeira config) vale o font.size: o teclado ainda está no tamanho padrão */
+export function keepZoom(prevBase: number | undefined, newBase: number, current: number): number {
   return prevBase === newBase ? current : newBase;
 }
 

@@ -52,6 +52,10 @@ describe('keepZoom', () => {
     expect(keepZoom(14, 14, 18)).toBe(18);
     expect(keepZoom(14, 16, 18)).toBe(16);
   });
+
+  it('primeira config (sem base anterior) usa o font.size, não o tamanho inicial', () => {
+    expect(keepZoom(undefined, 20, 14)).toBe(20);
+  });
 });
 
 describe('perfis', () => {

@@ -339,7 +339,7 @@ export class Panes {
     document.body.style.background = hex(c.background);
     for (const e of this.entries.values()) e.view.renderer.setSelectionBG(c.selection);
     // o zoom da sessão (Ctrl+= / Ctrl+-) só cai quando o font.size muda
-    const size = keepZoom(prevSize ?? c.font.size, c.font.size, this.kb?.currentFont() ?? c.font.size);
+    const size = keepZoom(prevSize, c.font.size, this.kb?.currentFont() ?? c.font.size);
     if (prevSize !== c.font.size) this.kb?.setBaseFont(c.font.size);
     this.setFont({ ...fontSpec(c), sizePx: size });
   }
