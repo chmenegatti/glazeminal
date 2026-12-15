@@ -1,0 +1,38 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
+
+## [0.1.0-rc.1] — 2026-12-15
+
+Primeira versão de teste, para uso diário em Linux. Mídia, chat de IA, servidor MCP e plugins ainda não existem.
+
+### Terminal
+- Parser VT próprio em Go: vttest em 80 colunas, esctest2 613/640; truecolor, sublinhados estilizados, cores de sublinhado, modo de colagem e de foco, teclado kitty.
+- Desenho em canvas 2D com cache de glifos, ligaduras opcionais e caracteres largos/emoji.
+- Histórico configurável (até 1 000 000 de linhas), seleção por palavra, linha e bloco, colagem com o botão do meio.
+
+### Abas e painéis
+- Abas e splits em mosaico, estilo Tilix: dividir, redimensionar arrastando, mover painel com Ctrl+Shift+arrastar, maximizar e sincronizar a digitação.
+- Painel novo abre no diretório do painel em foco.
+- Restauração de sessão: abas, splits e diretórios voltam ao abrir.
+- Barra de abas com botões de nova aba, dividir, buscar e menu ☰.
+
+### Configuração
+- Tela de preferências (Ctrl+,) com busca e prévia ao vivo; o `config.toml` é editado só na linha que mudou e recarrega ao salvar.
+- Perfis (shell, diretório, variáveis, tema e fonte) com troca rápida (Ctrl+Shift+,).
+- 10 temas embutidos, troca rápida com prévia (Ctrl+Shift+.), editor de cores que salva uma cópia, importação de iTerm2, Ghostty, Alacritty, Windows Terminal, Gogh e base16, e exportação no nosso `.toml`.
+- Fonte com lista das instaladas, ligaduras e zoom (Ctrl+= / Ctrl+-).
+- Atalhos configuráveis; F1 mostra todos, com os da sua config.
+
+### Produtividade
+- Shell integration automática para bash, zsh e fish: pular entre prompts, aviso de comando longo por notificação.
+- Busca no histórico com regex (Ctrl+Shift+F).
+- Hints (Ctrl+Shift+H): URLs, caminhos, hashes e IPs da tela por letra; Shift+letra copia.
+- Links OSC 8 e URLs no texto: sublinham ao passar o mouse, Ctrl+clique abre.
+- Menu de contexto no botão direito.
+
+### Distribuição
+- Pacotes `.deb` e tarball com `install.sh` (instala em `~/.local`, sem sudo); `glazeminal --version`.
+
+### Correções desta versão
+- A letra R fora de trecho com ligadura abortava o desenho da tela (com ligaduras desligadas, o padrão).

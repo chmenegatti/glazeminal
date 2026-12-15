@@ -186,7 +186,6 @@ Descartável. Responde: o WebView aguenta?
 - [x] Editor de cores de tema com prévia, salvando cópia em `themes/`, 3c-2 ([plano](docs/superpowers/plans/2026-12-15-fase3c2-editor-cores.md)).
 - [x] Importar temas (iTerm2, Ghostty, Alacritty, Windows Terminal, Gogh, base16) e exportar no nosso `.toml`, 3c-3 ([plano](docs/superpowers/plans/2026-12-15-fase3c3-import-export.md)). Fecha a #35.
 - [ ] Editor de atalhos (#34).
-- [ ] Import/export de temas.
 - [ ] Paleta de comandos e blocos por comando.
 
 ### Fase 4 — Mídia (3–4 semanas)
@@ -208,6 +207,7 @@ Descartável. Responde: o WebView aguenta?
 - [ ] SDK Go/TinyGo + template de repositório + 3 plugins de exemplo.
 
 ### Fase 8 — Distribuição (2–3 semanas, em paralelo a partir da Fase 2)
+- [x] Primeira prerelease, v0.1.0-rc.1: tarball com `install.sh` e `.deb`, `--version`, release por tag com notas do CHANGELOG (#67) ([plano](docs/superpowers/plans/2026-12-15-release-rc1.md)).
 - [ ] Linux: DEB, RPM, AppImage e Flatpak (Flathub). Atualização automática igual ao ETCD Studio.
 - [ ] macOS (WKWebView) e Windows (WebView2 + ConPTY).
 - [ ] Site no GitHub Pages com capturas.

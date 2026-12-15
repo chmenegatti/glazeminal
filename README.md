@@ -1,12 +1,86 @@
 # Glazeminal
 
-**Ideia** — Emulador de terminal desktop em Go + [Glaze](https://github.com/crgimenes/glaze) (WebView sem CGo), parser VT próprio, splits estilo Tilix + abas, configuração 100% visual, mídia rica (imagem, vídeo, música), chat de IA multi-provedor embutido, servidor MCP e plugins instaláveis do GitHub.
+Terminal para Linux com abas e splits estilo Tilix, configurado por clique: preferências com prévia ao vivo, perfis, temas com editor e importação, busca, hints e shell integration. Feito em Go, com o desenho num WebView ([Glaze](https://github.com/crgimenes/glaze), sem CGo).
 
-**Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
+> **Versão de teste (0.1.0-rc.1).** Já dá para usar no dia a dia; espere arestas. Mídia, chat de IA e plugins ainda não existem.
 
-**Status** — `em-andamento`. Fases 0 e 1 concluídas; Fases 2a (abas e splits), 2b (configuração) e 2c (shell integration, busca, hints, links) e 2d (restauração de sessão, conformidade) prontas; Fases 3a (tela de preferências) e 3b (perfis) prontas. Plano em [PLANO.md](PLANO.md). Fase 0 concluída: [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md). Repo privado [chmenegatti/glazeminal](https://github.com/chmenegatti/glazeminal): milestones por fase e issues #1–#73.
+![Glazeminal com três painéis e duas abas](docs/img/main.png)
 
-**Atalhos padrão** (todos configuráveis; ver [docs/config.md](docs/config.md))
+## Instalar
+
+Baixe a última versão em [Releases](https://github.com/chmenegatti/glazeminal/releases) (x86_64).
+
+**Ubuntu, Debian e derivados** — pacote `.deb`:
+
+```sh
+sudo apt install ./glazeminal_0.1.0~rc.1_amd64.deb
+```
+
+**Qualquer distro** — tarball, instala em `~/.local` sem sudo:
+
+```sh
+tar xzf glazeminal-0.1.0-rc.1-linux-amd64.tar.gz
+cd glazeminal-0.1.0-rc.1 && ./install.sh          # ./install.sh --uninstall remove
+```
+
+O Glazeminal aparece no menu de aplicativos. Para conferir o download: `sha256sum -c SHA256SUMS --ignore-missing`.
+
+### Dependências
+
+O terminal usa o WebKitGTK do sistema: o 6.0 (GTK 4) quando existe, senão o 4.1 (GTK 3).
+
+| Distro | Pacote |
+|---|---|
+| Ubuntu 24.04+, Debian 13 | `libwebkitgtk-6.0-4` |
+| Ubuntu 22.04, Debian 12 | `libwebkit2gtk-4.1-0` |
+| Fedora | `webkitgtk6.0` (ou `webkit2gtk4.1`) |
+| Arch | `webkitgtk-6.0` (ou `webkit2gtk-4.1`) |
+
+O `.deb` já pede o pacote certo. Uma fonte monoespaçada com ícones (uma [Nerd Font](https://www.nerdfonts.com/)) é recomendada para prompts como Starship e Powerlevel10k.
+
+### Compilar
+
+Precisa de Go 1.26, Node 22 e pnpm 11.
+
+```sh
+git clone git@github.com:chmenegatti/glazeminal.git && cd glazeminal
+make build              # bin/glazeminal
+make install-desktop    # instala em ~/.local, com ícone e atalho no menu
+```
+
+## Primeiros passos
+
+- **F1** mostra todos os atalhos, inclusive os que você mudou.
+- **Ctrl+,** abre as preferências: shell, histórico, tema, fonte, cursor e perfis. Mudou, aplicou; não tem botão de salvar.
+- **Ctrl+Shift+E** e **Ctrl+Shift+O** dividem o painel; **Alt+setas** trocam o foco; **Ctrl+Shift+T** abre aba.
+- **Ctrl+Shift+.** troca o tema com prévia; **Ctrl+Shift+,** troca o perfil.
+- A configuração fica em `~/.config/glazeminal/config.toml`. Pode editar à mão: recarrega ao salvar. Referência completa em [docs/config.md](docs/config.md).
+
+## Recursos
+
+**Preferências com prévia ao vivo.** Tudo o que está no arquivo também está na tela, com busca. Temas em galeria, com editor de cores que salva uma cópia e importação de temas do iTerm2, Ghostty, Alacritty, Windows Terminal, Gogh e base16 (colando o texto ou abrindo o arquivo).
+
+![Preferências, seção Aparência](docs/img/prefs.png)
+
+**Troca rápida de tema.** Ctrl+Shift+. lista os temas; setas mostram cada um no terminal antes de escolher.
+
+![Troca de tema com prévia](docs/img/themes.png)
+
+**Busca e hints.** Ctrl+Shift+F busca no histórico com regex. Ctrl+Shift+H marca URLs, caminhos, hashes e IPs da tela com uma letra: a letra abre, Shift+letra copia.
+
+![Busca no histórico](docs/img/search.png)
+
+**E também:**
+- Perfis (shell, diretório, variáveis, tema e fonte) para trocar a janela inteira de uma vez.
+- Shell integration automática para bash, zsh e fish, sem mexer nos seus arquivos: pula entre prompts (Ctrl+Shift+↑/↓) e avisa por notificação quando um comando de 10 s ou mais termina fora de vista.
+- Painel novo abre no diretório do painel em foco.
+- Fechar e abrir de novo restaura abas, splits e diretórios.
+- Links e URLs sublinham ao passar o mouse; Ctrl+clique abre.
+- Ligaduras opcionais, zoom de fonte, sincronizar a digitação entre painéis.
+
+## Atalhos padrão
+
+Todos configuráveis (preferências ou `[keys]` no `config.toml`).
 
 | Atalho | Ação |
 |---|---|
@@ -30,15 +104,27 @@
 | Botão direito | Menu: copiar, colar, selecionar tudo, abrir/copiar link, dividir, nova aba, fechar, buscar, hints, preferências, abrir a configuração, ajuda (Shift+botão direito em vim/htop) |
 | Barra de abas | Botões de nova aba, dividir à direita/abaixo e buscar; ☰ abre perfil, tema, preferências, configuração, hints e ajuda |
 
-Configuração pela tela de preferências (Ctrl+,) ou em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus, com editor de cores que salva uma cópia e importação de iTerm2, Ghostty, Alacritty, Windows Terminal, Gogh e base16), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
+## Limitações desta versão
 
-Instalar no menu do usuário, com ícone: `make install-desktop` (binário em `~/.local/bin`, ícones no tema hicolor e `glazeminal.desktop`). O ícone fica em `assets/icons/glazeminal.svg`; `make icons` regera os PNGs.
+- Só Linux x86_64. macOS e Windows estão no plano.
+- Sem RPM, AppImage, Flatpak nem atualização automática: atualize baixando a versão nova.
+- O fish nunca foi testado de verdade; bash e zsh sim.
+- O diálogo de arquivo (importar e exportar tema) ainda não foi usado fora do ambiente de desenvolvimento: se falhar, use "Colar tema…".
+- Opacidade e blur da janela ainda não existem.
 
-Shell integration automática para bash, zsh e fish (sem mexer nos seus arquivos): marca onde cada prompt e comando começa, e um comando que demora 10 s ou mais e termina fora de vista gera notificação do desktop e um ponto na aba.
+## Reportar problemas
 
-Novo painel ou aba abre no diretório do painel em foco (OSC 7 ou o processo em primeiro plano).
+Abra uma [issue](https://github.com/chmenegatti/glazeminal/issues) com a versão (`glazeminal --version`), a distro, o shell e, se der, uma captura. Para erro de desenho, rodar `glazeminal -debug` abre o inspetor do WebView (botão direito → Inspecionar → Console).
 
-Fechar a janela e abrir de novo restaura as abas, os splits e o diretório de cada painel (`restore_session`); sair do último shell começa limpo na próxima vez.
+Mudanças de cada versão em [CHANGELOG.md](CHANGELOG.md).
+
+## Sobre o projeto
+
+**Ideia** — Emulador de terminal desktop em Go + Glaze, parser VT próprio, splits estilo Tilix + abas, configuração 100% visual, mídia rica (imagem, vídeo, música), chat de IA multi-provedor embutido, servidor MCP e plugins instaláveis do GitHub.
+
+**Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
+
+**Status** — `em-andamento`. Fases 0–3c concluídas e primeira versão de teste (0.1.0-rc.1); próximas: editor de atalhos (#34), paleta de comandos e blocos, depois mídia, IA, MCP e plugins. Plano em [PLANO.md](PLANO.md); spike inicial em [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md).
 
 **Notas**
 - Glaze: pure-Go port do webview/webview via purego; WKWebView (macOS), WebKitGTK (Linux), WebView2 (Windows). Projeto de fev/2026, 1 mantenedor.
