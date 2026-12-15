@@ -1,7 +1,7 @@
 BIN := bin/glazeminal
 VERSION := $(shell cat VERSION)
 
-.PHONY: ui build test dev clean icons install-desktop
+.PHONY: ui build test dev clean icons install-desktop dist
 ICON_SIZES := 16 32 48 64 128 256 512
 
 ui:
@@ -38,5 +38,9 @@ install-desktop: build
 	-gtk-update-icon-cache -qt $(HOME)/.local/share/icons/hicolor # -t: ~/.local não tem index.theme
 	-update-desktop-database -q $(HOME)/.local/share/applications
 
+# Pacotes da release em dist/: tarball, .deb e SHA256SUMS.
+dist: build
+	scripts/dist.sh
+
 clean:
-	rm -rf bin ui/dist/assets ui/dist/index.html
+	rm -rf bin dist ui/dist/assets ui/dist/index.html
