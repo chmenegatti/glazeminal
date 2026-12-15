@@ -128,7 +128,10 @@ export abstract class SwitchList<T extends { label: string; active: boolean }> {
   protected render(): void {
     if (!this.list || !this.input) return;
     if (!this.loaded) { this.list.replaceChildren(h('div', 'pswitch-empty', 'Carregando…')); return; }
+    // estado novo com a lista aberta: a seleção segue o item, não o índice
+    const prev = this.sel >= 0 ? this.items[this.sel]?.label : undefined;
     this.items = this.itemsFor(this.input.value);
+    if (prev !== undefined) this.sel = this.items.findIndex((i) => i.label === prev);
     // seleção inicial (e depois de filtrar): o ativo, senão o primeiro
     if (this.sel < 0 || this.sel >= this.items.length) {
       const a = this.items.findIndex((i) => i.active);
