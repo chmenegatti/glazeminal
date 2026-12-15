@@ -32,6 +32,7 @@ const ctx: InputCtx = {
   openPrefs: () => panes.openPrefs(),
   openProfiles: () => panes.openProfiles(),
   openThemes: () => panes.openThemes(),
+  openPalette: () => panes.openPalette(),
   modalFocus: () => panes.modalFocus(),
   contextMenu: (v, x, y, at) => panes.contextMenu(v, x, y, at),
 };
