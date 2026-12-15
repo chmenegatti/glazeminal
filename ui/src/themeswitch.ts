@@ -12,3 +12,8 @@ export function themeItems(themes: ThemeInfo[], active: string, q: string): Them
     .filter((t) => !n || normalize(t.name).includes(n))
     .map((t) => ({ ...t, label: t.name, active: t.name === active }));
 }
+
+/** aviso no canto quando a troca rápida não gravou (diz o perfil, se era nele) */
+export function themeNotice(w: { text: string; profile?: string }): string {
+  return `Tema não trocado${w.profile ? ` (perfil ${w.profile})` : ''}: ${w.text}`;
+}

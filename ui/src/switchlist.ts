@@ -93,11 +93,16 @@ export abstract class SwitchList<T extends { label: string; active: boolean }> {
     this.onClose();
   }
 
-  /** tecla vinda do terminal (foco fora da caixa): nada vai ao shell */
+  /** tecla vinda do terminal (foco fora da caixa): Esc e o atalho fecham;
+   * nada vai ao shell */
   key(e: KeyboardEvent): boolean {
     if (!this.el) return false;
-    if (e.type === 'keydown' && e.key === 'Escape') this.close();
+    if (e.type === 'keydown' && (e.key === 'Escape' || this.isToggle(e))) this.close();
     return true;
+  }
+
+  private isToggle(e: KeyboardEvent): boolean {
+    return (this.keys()[this.opts.toggleKey] ?? []).includes(chordOf(e));
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -109,7 +114,7 @@ export abstract class SwitchList<T extends { label: string; active: boolean }> {
       case 'ArrowUp': e.preventDefault(); this.sel = moveSel(this.sel, -1, n); this.paint(); return;
       case 'Enter': e.preventDefault(); if (this.items[this.sel]) this.pick(this.items[this.sel]); return;
     }
-    if ((this.keys()[this.opts.toggleKey] ?? []).includes(chordOf(e))) { e.preventDefault(); this.close(); }
+    if (this.isToggle(e)) { e.preventDefault(); this.close(); }
   }
 
   private pick(it: T): void {

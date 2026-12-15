@@ -10,6 +10,7 @@ import { keepZoom } from './prefs';
 import { PrefsView, type PrefsMsg } from './prefsview';
 import { ProfileSwitchView } from './profileswitchview';
 import { ThemeSwitchView } from './themeswitchview';
+import { themeNotice } from './themeswitch';
 import type { SectionId } from './prefs';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
@@ -296,7 +297,7 @@ export class Panes {
         this.themes.update(c as unknown as PrefsMsg);
         { // troca de tema recusada com as camadas fechadas: avisa no canto
           const w = (c as unknown as PrefsMsg).warning;
-          if (w?.key === 'theme.name' && !this.prefs.isOpen) showNotice(`Tema não trocado: ${w.text}`);
+          if (w?.key === 'theme.name' && !this.prefs.isOpen) showNotice(themeNotice(w));
         }
         break;
       case 'search':
