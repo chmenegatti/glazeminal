@@ -129,6 +129,7 @@ export class Renderer {
     this.glyphs.clear();
     this.resizeCanvas();
     this.markAll();
+    this.onMarks?.(); // altura da linha mudou: barras dos blocos no lugar novo
   }
 
   private fontCSS(bold: boolean, italic: boolean): string {
@@ -154,6 +155,7 @@ export class Renderer {
       this.glyphs.clear();
       this.resizeCanvas();
       this.markAll();
+      this.onMarks?.();
       this.watchDPR();
     }, { once: true });
   }
