@@ -5,7 +5,7 @@ import type { DecodedFrame } from './frame';
 import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type MenuAt, type PaneView } from './input';
 import { chordOf, DEFAULT_KEYS, Keymap, windowAction } from './keys';
 import { appMenuItems, ContextMenu, menuItems, urlAt } from './contextmenu';
-import { formatChord, HelpOverlay } from './help';
+import { appVersion, formatChord, HelpOverlay } from './help';
 import { keepZoom } from './prefs';
 import { PrefsView, type ExportMsg, type ImportMsg, type PrefsMsg } from './prefsview';
 import { ProfileSwitchView } from './profileswitchview';
@@ -229,7 +229,7 @@ export class Panes {
       this.kb?.focus();
       return;
     }
-    this.help = new HelpOverlay(this.keys, () => this.toggleHelp());
+    this.help = new HelpOverlay(this.keys, () => this.toggleHelp(), appVersion(location.search));
   }
 
   /** teclado enquanto os hints ou a ajuda estão na tela */

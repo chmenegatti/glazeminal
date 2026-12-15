@@ -1,4 +1,5 @@
 BIN := bin/glazeminal
+VERSION := $(shell cat VERSION)
 
 .PHONY: ui build test dev clean icons install-desktop
 ICON_SIZES := 16 32 48 64 128 256 512
@@ -7,7 +8,7 @@ ui:
 	cd ui && pnpm install --frozen-lockfile && pnpm build
 
 build: ui
-	CGO_ENABLED=0 go build -o $(BIN) ./cmd/glazeminal
+	CGO_ENABLED=0 go build -ldflags "-X main.version=$(VERSION)" -o $(BIN) ./cmd/glazeminal
 
 test:
 	go vet ./...

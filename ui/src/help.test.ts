@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatChord, helpSections } from './help';
+import { appVersion, formatChord, helpSections } from './help';
 import { DEFAULT_KEYS } from './keys';
 
 describe('formatChord', () => {
@@ -38,5 +38,12 @@ describe('helpSections', () => {
     const secs = helpSections(DEFAULT_KEYS);
     expect(keysOf(secs, 'Rolar o histórico uma página')).toEqual(['Shift+PageUp', 'Shift+PageDown']);
     expect(keysOf(secs, 'Abrir link')).toEqual(['Ctrl+clique']);
+  });
+});
+
+describe('versão na ajuda', () => {
+  it('appVersion lê o parâmetro v', () => {
+    expect(appVersion('?perf=1&v=0.1.0-rc.1')).toBe('0.1.0-rc.1');
+    expect(appVersion('')).toBe('');
   });
 });
