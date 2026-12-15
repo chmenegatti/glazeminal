@@ -237,3 +237,27 @@ func TestBlockMarksNeedToken(t *testing.T) {
 		t.Fatalf("com token: cmd %d output %v", s.lines[2].Cmd, s.lines[3].Output)
 	}
 }
+
+// Ctrl+L (ESC[H ESC[2J) redesenha o prompt sem 133;A: o próximo comando não
+// pode pegar um prompt antigo do histórico.
+func TestBlockClearDoesNotAdoptOldPrompt(t *testing.T) {
+	s := New(20, 3, Options{Scrollback: 100})
+	s.Write([]byte("\x1b]133;A\x07$ \r\n"))
+	for range 5 {
+		s.Write([]byte("x\r\n"))
+	}
+	s.Write([]byte("\x1b[H\x1b[2J$ false\r\n\x1b]133;C\x07\x1b]133;D;1\x07"))
+	if l := s.lineAt(0); !l.Prompt || l.Cmd != CmdIdle {
+		t.Fatalf("prompt antigo virou %d", l.Cmd)
+	}
+}
+
+// 133;A sem token no meio do comando (ssh para um host com integração
+// própria): o D do nosso comando ainda acha o prompt que roda.
+func TestBlockEndSkipsForeignPrompt(t *testing.T) {
+	s := New(30, 8, Options{MarkToken: "k"})
+	s.Write([]byte("\x1b]133;A\x07$ ssh h\r\n\x1b]133;C;glz=k\x07\x1b]133;A\x07remoto$ exit\r\n\x1b]133;D;0;glz=k\x07"))
+	if l := s.lines[0]; l.Cmd != CmdDone || l.Exit != 0 {
+		t.Fatalf("ssh ficou %d", l.Cmd)
+	}
+}
