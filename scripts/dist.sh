@@ -45,7 +45,8 @@ Description: emulador de terminal com abas, splits e configuração visual
  tela de preferências com prévia ao vivo, perfis, temas (com editor e
  importação), busca, hints, shell integration e restauração de sessão.
 CTL
-dpkg-deb --root-owner-group -Zxz --build "$d" "dist/glazeminal_${VDEB}_amd64.deb" >/dev/null
+# arquivo sem ~ (o GitHub troca ~ por . no nome do anexo); a versão do pacote mantém o ~
+dpkg-deb --root-owner-group -Zxz --build "$d" "dist/glazeminal_${V}_amd64.deb" >/dev/null
 
 (cd dist && sha256sum ./*.tar.gz ./*.deb | sed 's| \./| |' > SHA256SUMS)
 ls -1 dist
