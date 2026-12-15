@@ -167,3 +167,28 @@ func TestPrefsStaleProfileConfigured(t *testing.T) {
 		t.Fatalf("profile %q configured %q", st.Profile, st.Configured)
 	}
 }
+
+func TestPrefsThemeInfoFull(t *testing.T) {
+	dir := t.TempDir()
+	th, _ := Themes("")
+	mine := th["nord"]
+	mine.Cursor, mine.SelBG, mine.ANSI[15] = 0x010203, 0x040506, 0x0a0b0c
+	if _, err := SaveTheme(dir, "Meu", "", mine); err != nil {
+		t.Fatal(err)
+	}
+	var meu, dra ThemeInfo
+	for _, ti := range Prefs(dir).Themes {
+		switch ti.Name {
+		case "meu":
+			meu = ti
+		case "dracula":
+			dra = ti
+		}
+	}
+	if !meu.User || meu.Title != "Meu" || meu.Cursor != 0x010203 || meu.Selection != 0x040506 || meu.ANSI != mine.ANSI {
+		t.Fatalf("meu: %+v", meu)
+	}
+	if dra.User || dra.Title != "Dracula" || dra.ANSI != th["dracula"].ANSI || dra.Selection != th["dracula"].SelBG {
+		t.Fatalf("dracula: %+v", dra)
+	}
+}

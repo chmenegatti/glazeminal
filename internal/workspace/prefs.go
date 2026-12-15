@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -26,6 +27,8 @@ type prefsMsg struct {
 	Warning *prefsWarning     `json:"warning,omitempty"`
 	// Selected é o perfil que um profile-op new/dup acabou de criar
 	Selected string `json:"selected,omitempty"`
+	// Reply marca a resposta de um theme-save (o editor espera por ela)
+	Reply string `json:"reply,omitempty"`
 }
 
 type prefsWarning struct {
@@ -71,7 +74,7 @@ func (w *Workspace) prefsQueue(m bridge.ClientMsg) {
 // com o estado relido do disco. O watcher aplica a config gravada.
 func (w *Workspace) prefs(m bridge.ClientMsg) {
 	if m.T == "theme-preview" {
-		w.previewTheme(m.Name)
+		w.previewWith(m.Name, m.Colors)
 		return
 	}
 	dir := w.o.ConfigDir
@@ -81,7 +84,7 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 		return
 	}
 	var warn *prefsWarning
-	var selected string
+	var selected, reply string
 	if m.T == "theme-set" {
 		var name, prof string
 		text, err := "", json.Unmarshal(m.Value, &name)
@@ -95,6 +98,31 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 			// nada gravado: a lista já fechou, então desfaz a prévia
 			warn = &prefsWarning{"theme.name", text, prof}
 			w.previewTheme("")
+		} else {
+			w.endPreview() // gravou: a recarga pinta o tema escolhido
+		}
+	}
+	if m.T == "theme-save" {
+		// falha: o editor segue aberto e a prévia com as cores editadas
+		reply = m.T
+		var key string
+		err := errors.New("cores ausentes")
+		if c := m.Colors; c != nil {
+			key, err = config.SaveTheme(dir, m.Name, m.Text, config.Theme{FG: c.FG, BG: c.BG, Cursor: c.Cursor, SelBG: c.Selection, ANSI: c.ANSI})
+		}
+		if err != nil {
+			warn = &prefsWarning{"theme.edit", err.Error(), ""}
+		} else {
+			// arquivo gravado: a prévia acaba (o watcher recarrega) e o editor
+			// fecha; se não deu para ativar, o aviso vai para a linha do tema
+			w.endPreview()
+			prof, text, err := config.SetTheme(dir, key)
+			if err != nil {
+				text = err.Error()
+			}
+			if text != "" {
+				warn = &prefsWarning{"theme.name", fmt.Sprintf("gravado como %q, mas não ativado: %s", key, text), prof}
+			}
 		}
 	}
 	if m.T == "profile-op" {
@@ -141,7 +169,9 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 		}
 		if warn != nil && m.Name == "theme.name" {
 			w.previewTheme("") // clique na galeria que não gravou: sai da prévia
+		} else if m.Name == "theme.name" {
+			w.endPreview() // gravou: a recarga pinta o tema escolhido
 		}
 	}
-	w.send(bridge.EncodeControl(prefsMsg{T: "prefs", State: config.Prefs(dir), Fonts: systemFonts(), Warning: warn, Selected: selected}))
+	w.send(bridge.EncodeControl(prefsMsg{T: "prefs", State: config.Prefs(dir), Fonts: systemFonts(), Warning: warn, Selected: selected, Reply: reply}))
 }

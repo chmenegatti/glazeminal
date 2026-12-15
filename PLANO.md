@@ -183,7 +183,8 @@ Descartável. Responde: o WebView aguenta?
 - [x] Tela de preferências (estrutura, busca, preview ao vivo) com Geral e Aparência, lista de fontes e ligaduras (Fase 3a, [plano](docs/superpowers/plans/2026-12-14-fase3a.md)). Opacidade/blur ficou para um spike (#82; a Glaze não tem janela transparente); estilo das abas fica de fora enquanto houver um só.
 - [x] Perfis com troca rápida da janela (Ctrl+Shift+,) e seção Perfis nas preferências (Fase 3b, [plano](docs/superpowers/plans/2026-12-14-fase3b.md)). Regras automáticas por diretório/SSH e cor da aba esperam o perfil por painel (#33).
 - [x] Troca rápida de tema com prévia ao vivo (Ctrl+Shift+.), 3c-1 ([plano](docs/superpowers/plans/2026-12-15-fase3c1-troca-tema.md)).
-- [ ] Demais telas da §3.3: editor de cores (3c-2), editor de atalhos (#34).
+- [x] Editor de cores de tema com prévia, salvando cópia em `themes/`, 3c-2 ([plano](docs/superpowers/plans/2026-12-15-fase3c2-editor-cores.md)).
+- [ ] Import/export de temas (3c-3), editor de atalhos (#34).
 - [ ] Import/export de temas.
 - [ ] Paleta de comandos e blocos por comando.
 

@@ -13,8 +13,9 @@ import (
 )
 
 type configSink struct {
-	mu  sync.Mutex
-	bgs []uint32
+	mu       sync.Mutex
+	bgs      []uint32
+	previews []bool
 }
 
 func (c *configSink) out(b []byte) {
@@ -22,12 +23,14 @@ func (c *configSink) out(b []byte) {
 		return
 	}
 	var m struct {
-		T  string `json:"t"`
-		BG uint32 `json:"background"`
+		T       string `json:"t"`
+		BG      uint32 `json:"background"`
+		Preview bool   `json:"preview"`
 	}
 	if json.Unmarshal(b[1:], &m) == nil && m.T == "config" {
 		c.mu.Lock()
 		c.bgs = append(c.bgs, m.BG)
+		c.previews = append(c.previews, m.Preview)
 		c.mu.Unlock()
 	}
 }
@@ -157,5 +160,125 @@ func TestThemePreviewRestoreVsApply(t *testing.T) {
 		if got := w.session(1).Palette().BG; got != nu.Theme.BG {
 			t.Fatalf("rodada %d: BG %#x, esperava %#x (tema recarregado)", i, got, nu.Theme.BG)
 		}
+	}
+}
+
+func colorsOf(th config.Theme) *bridge.ThemeColors {
+	return &bridge.ThemeColors{FG: th.FG, BG: th.BG, Cursor: th.Cursor, Selection: th.SelBG, ANSI: th.ANSI}
+}
+
+func TestThemePreviewColors(t *testing.T) {
+	w, k, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	c := colorsOf(th["dracula"])
+	c.BG = 0x101010
+	w.Handle(bridge.ClientMsg{T: "theme-preview", Colors: c})
+	waitFor(t, "fundo editado", func() bool { return w.session(1).Palette().BG == 0x101010 })
+	waitFor(t, "config com fundo editado", func() bool { bg, _ := k.last(); return bg == 0x101010 })
+	w.Handle(previewMsg(""))
+	waitFor(t, "volta ao dracula", func() bool { return w.session(1).Palette().BG == 0x282a36 })
+}
+
+func TestThemeSaveWritesAndActivates(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	th, _ := config.Themes("")
+	w.Handle(bridge.ClientMsg{T: "theme-save", Name: "Meu Tema", Colors: colorsOf(th["dracula"])})
+	if r := k.next(t, 1); r.Warning != nil {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "themes", "meu-tema.toml")); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "config.toml"))
+	if !strings.Contains(string(b), `name = "meu-tema"`) {
+		t.Fatalf("config.toml: %q", b)
+	}
+}
+
+func TestThemeSaveRefusedWarns(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	th, _ := config.Themes("")
+	w.Handle(bridge.ClientMsg{T: "theme-save", Name: "Nord", Colors: colorsOf(th["nord"])})
+	r := k.next(t, 1)
+	if r.Warning == nil || r.Warning.Key != "theme.edit" || r.Warning.Text != `"nord" é nome de tema de fábrica` {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.toml")); err == nil {
+		t.Fatal("gravou config.toml")
+	}
+}
+
+// a recarga da config (watcher) não apaga a prévia do editor
+func TestThemePreviewSurvivesApply(t *testing.T) {
+	w, _, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	c := colorsOf(th["dracula"])
+	c.BG = 0x101010
+	w.Handle(bridge.ClientMsg{T: "theme-preview", Colors: c})
+	waitFor(t, "fundo editado", func() bool { return w.session(1).Palette().BG == 0x101010 })
+	w.Apply(dracula(t))
+	if bg := w.session(1).Palette().BG; bg != 0x101010 {
+		t.Fatalf("recarga apagou a prévia: BG %#x", bg)
+	}
+	w.Handle(previewMsg(""))
+	waitFor(t, "volta ao dracula", func() bool { return w.session(1).Palette().BG == 0x282a36 })
+}
+
+// Enter na lista grava: a prévia acaba e a recarga pinta o tema novo
+func TestThemeSetEndsPreview(t *testing.T) {
+	w, _, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	w.Handle(previewMsg("nord"))
+	waitFor(t, "nord", func() bool { return w.session(1).Palette().BG == th["nord"].BG })
+	w.Handle(bridge.ClientMsg{T: "theme-set", Value: json.RawMessage(`"one-dark"`)})
+	l := dracula(t)
+	l.Theme = th["one-dark"]
+	waitFor(t, "gravou", func() bool { w.Apply(l); return w.session(1).Palette().BG == th["one-dark"].BG })
+}
+
+func TestThemeSaveReplyTagged(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	th, _ := config.Themes("")
+	w.Handle(bridge.ClientMsg{T: "prefs-get"})
+	w.Handle(bridge.ClientMsg{T: "theme-save", Name: "Meu", Colors: colorsOf(th["dracula"])})
+	if r := k.next(t, 1); r.Reply != "" {
+		t.Fatalf("prefs-get marcado: %q", r.Reply)
+	}
+	if r := k.next(t, 2); r.Reply != "theme-save" {
+		t.Fatalf("theme-save sem marca: %q", r.Reply)
+	}
+}
+
+// gravou o arquivo mas não ativou (config.toml quebrado): aviso no tema
+func TestThemeSaveWrittenNotActivated(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[[[\n"), 0o644)
+	w, k := newWSPrefs(t, dir)
+	th, _ := config.Themes("")
+	w.Handle(bridge.ClientMsg{T: "theme-save", Name: "Meu", Colors: colorsOf(th["dracula"])})
+	r := k.next(t, 1)
+	if r.Warning == nil || r.Warning.Key != "theme.name" || !strings.Contains(r.Warning.Text, `gravado como "meu", mas não ativado`) {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "themes", "meu.toml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// o config de uma prévia vem marcado: o front não relê as preferências a
+// cada cor mexida
+func TestThemePreviewConfigMarked(t *testing.T) {
+	w, k, _ := newWSTheme(t)
+	_, n := k.last()
+	w.Handle(previewMsg("nord"))
+	waitFor(t, "config da prévia", func() bool { _, m := k.last(); return m == n+1 })
+	w.Apply(dracula(t))
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.previews[n] || k.previews[n+1] {
+		t.Fatalf("marcas: %v", k.previews[n:])
 	}
 }

@@ -57,7 +57,7 @@ transport.onControl = (c: Control) => {
       break;
     case 'config':
       panes.applyConfig(c as unknown as UIConfig);
-      panes.refreshPrefs();
+      if (!c.preview) panes.refreshPrefs(); // prévia de tema não muda as preferências
       break;
     case 'notice':
       showNotice(String(c.text ?? ''));

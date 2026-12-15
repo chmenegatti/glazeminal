@@ -1,7 +1,11 @@
 // Modelo da lista de troca de tema (Ctrl+Shift+.): itens com amostra.
 import { normalize } from './prefs';
 
-export interface ThemeInfo { name: string; fg: number; bg: number; ansi: number[] }
+/** tema no estado das preferências: name é a chave (arquivo), title o nome
+ * de dentro do arquivo, ansi tem 16 cores, user = tema próprio (themes/) */
+export interface ThemeInfo {
+  name: string; title: string; fg: number; bg: number; cursor: number; selection: number; ansi: number[]; user: boolean;
+}
 export type ThemeItem = ThemeInfo & { label: string; active: boolean };
 
 /** temas na ordem recebida, filtrados por q sem acento nem maiúsculas,

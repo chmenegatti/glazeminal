@@ -34,11 +34,17 @@ type ProfileState struct {
 }
 
 // ThemeInfo é o que a tela precisa para a amostra de um tema.
+// Name é a chave (arquivo), Title o nome de dentro do arquivo; User diz se
+// é tema próprio (dir/themes).
 type ThemeInfo struct {
-	Name string    `json:"name"`
-	FG   uint32    `json:"fg"`
-	BG   uint32    `json:"bg"`
-	ANSI [8]uint32 `json:"ansi"`
+	Name      string     `json:"name"`
+	Title     string     `json:"title"`
+	FG        uint32     `json:"fg"`
+	BG        uint32     `json:"bg"`
+	Cursor    uint32     `json:"cursor"`
+	Selection uint32     `json:"selection"`
+	ANSI      [16]uint32 `json:"ansi"`
+	User      bool       `json:"user"`
 }
 
 // PrefsState é o estado da tela, sempre relido do disco. Com erro de
@@ -71,10 +77,11 @@ func Prefs(dir string) PrefsState {
 	p := filepath.Join(dir, "config.toml")
 	st := PrefsState{Path: p, Fields: []PrefField{}, Profiles: []ProfileState{}}
 	themes, _ := Themes(filepath.Join(dir, "themes"))
+	mine := userThemes(filepath.Join(dir, "themes"))
 	for name, th := range themes {
-		ti := ThemeInfo{Name: name, FG: th.FG, BG: th.BG}
-		copy(ti.ANSI[:], th.ANSI[:8])
-		st.Themes = append(st.Themes, ti)
+		_, user := mine[name]
+		st.Themes = append(st.Themes, ThemeInfo{Name: name, Title: th.Name, FG: th.FG, BG: th.BG,
+			Cursor: th.Cursor, Selection: th.SelBG, ANSI: th.ANSI, User: user})
 	}
 	sort.Slice(st.Themes, func(i, j int) bool { return st.Themes[i].Name < st.Themes[j].Name })
 
