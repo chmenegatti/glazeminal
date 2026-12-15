@@ -158,6 +158,18 @@ type ClientMsg struct {
 	Profile string          `json:"profile,omitempty"`
 	// t:"profile-op": new|dup|rename|delete sobre Profile (Text = nome novo)
 	Op string `json:"op,omitempty"`
+	// t:"theme-preview" e t:"theme-save": cores do editor de tema (no
+	// theme-save, Name = nome do tema e Text = chave do tema próprio editado)
+	Colors *ThemeColors `json:"colors,omitempty"`
+}
+
+// ThemeColors são as cores de um tema em edição, em 0xRRGGBB.
+type ThemeColors struct {
+	FG        uint32     `json:"fg"`
+	BG        uint32     `json:"bg"`
+	Cursor    uint32     `json:"cursor"`
+	Selection uint32     `json:"selection"`
+	ANSI      [16]uint32 `json:"ansi"`
 }
 
 // SelMsg: Op start|extend|clear; Mode = screen.SelMode.

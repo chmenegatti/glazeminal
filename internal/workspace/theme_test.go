@@ -159,3 +159,50 @@ func TestThemePreviewRestoreVsApply(t *testing.T) {
 		}
 	}
 }
+
+func colorsOf(th config.Theme) *bridge.ThemeColors {
+	return &bridge.ThemeColors{FG: th.FG, BG: th.BG, Cursor: th.Cursor, Selection: th.SelBG, ANSI: th.ANSI}
+}
+
+func TestThemePreviewColors(t *testing.T) {
+	w, k, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	c := colorsOf(th["dracula"])
+	c.BG = 0x101010
+	w.Handle(bridge.ClientMsg{T: "theme-preview", Colors: c})
+	waitFor(t, "fundo editado", func() bool { return w.session(1).Palette().BG == 0x101010 })
+	waitFor(t, "config com fundo editado", func() bool { bg, _ := k.last(); return bg == 0x101010 })
+	w.Handle(previewMsg(""))
+	waitFor(t, "volta ao dracula", func() bool { return w.session(1).Palette().BG == 0x282a36 })
+}
+
+func TestThemeSaveWritesAndActivates(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	th, _ := config.Themes("")
+	w.Handle(bridge.ClientMsg{T: "theme-save", Name: "Meu Tema", Colors: colorsOf(th["dracula"])})
+	if r := k.next(t, 1); r.Warning != nil {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "themes", "meu-tema.toml")); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "config.toml"))
+	if !strings.Contains(string(b), `name = "meu-tema"`) {
+		t.Fatalf("config.toml: %q", b)
+	}
+}
+
+func TestThemeSaveRefusedWarns(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	th, _ := config.Themes("")
+	w.Handle(bridge.ClientMsg{T: "theme-save", Name: "Nord", Colors: colorsOf(th["nord"])})
+	r := k.next(t, 1)
+	if r.Warning == nil || r.Warning.Key != "theme.edit" || r.Warning.Text != `"nord" é nome de tema de fábrica` {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.toml")); err == nil {
+		t.Fatal("gravou config.toml")
+	}
+}

@@ -297,7 +297,7 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.action(m)
 	case "key", "text", "paste":
 		w.input(m)
-	case "prefs-get", "prefs-set", "profile-op", "theme-preview", "theme-set":
+	case "prefs-get", "prefs-set", "profile-op", "theme-preview", "theme-set", "theme-save":
 		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
 	case "focus": // foco da janela: vai para o painel em foco
 		w.mu.Lock()
@@ -480,6 +480,11 @@ func (w *Workspace) sendConfig() { w.sendConfigTo(w.send) }
 // (cores que um app definiu ficam). "" volta ao tema da config; nome
 // desconhecido não muda nada.
 func (w *Workspace) previewTheme(name string) {
+	w.previewWith(name, nil)
+}
+
+// previewWith é a prévia por nome ou, com c, pelas cores do editor.
+func (w *Workspace) previewWith(name string, c *bridge.ThemeColors) {
 	w.themeMu.Lock()
 	defer w.themeMu.Unlock()
 	w.mu.Lock()
@@ -496,7 +501,9 @@ func (w *Workspace) previewTheme(name string) {
 		th, _ := config.Themes("")
 		l.Theme = th[l.Config.Theme.Name]
 	}
-	if name != "" {
+	if c != nil {
+		l.Theme = config.Theme{Name: l.Theme.Name, FG: c.FG, BG: c.BG, Cursor: c.Cursor, SelBG: c.Selection, ANSI: c.ANSI}
+	} else if name != "" {
 		user := ""
 		if w.o.ConfigDir != "" {
 			user = filepath.Join(w.o.ConfigDir, "themes")

@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -71,7 +72,7 @@ func (w *Workspace) prefsQueue(m bridge.ClientMsg) {
 // com o estado relido do disco. O watcher aplica a config gravada.
 func (w *Workspace) prefs(m bridge.ClientMsg) {
 	if m.T == "theme-preview" {
-		w.previewTheme(m.Name)
+		w.previewWith(m.Name, m.Colors)
 		return
 	}
 	dir := w.o.ConfigDir
@@ -95,6 +96,26 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 			// nada gravado: a lista já fechou, então desfaz a prévia
 			warn = &prefsWarning{"theme.name", text, prof}
 			w.previewTheme("")
+		}
+	}
+	if m.T == "theme-save" {
+		// falha: o editor segue aberto e a prévia com as cores editadas
+		text, err := "", error(nil)
+		if m.Colors == nil {
+			err = errors.New("cores ausentes")
+		} else {
+			c := m.Colors
+			var key string
+			key, err = config.SaveTheme(dir, m.Name, m.Text, config.Theme{FG: c.FG, BG: c.BG, Cursor: c.Cursor, SelBG: c.Selection, ANSI: c.ANSI})
+			if err == nil {
+				_, text, err = config.SetTheme(dir, key)
+			}
+		}
+		if err != nil {
+			text = err.Error()
+		}
+		if text != "" {
+			warn = &prefsWarning{"theme.edit", text, ""}
 		}
 	}
 	if m.T == "profile-op" {
