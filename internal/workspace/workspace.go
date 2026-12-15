@@ -43,6 +43,9 @@ type Options struct {
 	// State guarda a sessão entre aberturas (nil = não lê, não grava, não
 	// apaga: instância com -- cmd ou sem o lock do arquivo)
 	State StateStore
+	// Files são os diálogos de arquivo (importar/exportar tema); nil = sem
+	// diálogo (webrun): importa só texto colado, exporta para o clipboard
+	Files FileDialogs
 }
 
 // StateStore é o arquivo da sessão (internal/state.Store).
@@ -302,6 +305,8 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.input(m)
 	case "prefs-get", "prefs-set", "profile-op", "theme-preview", "theme-set", "theme-save":
 		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
+	case "theme-import", "theme-export":
+		go w.themeFile(m) // diálogo modal: fora da fila e do Handle
 	case "focus": // foco da janela: vai para o painel em foco
 		w.mu.Lock()
 		w.winFocus = m.In
