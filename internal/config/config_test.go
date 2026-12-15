@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -123,6 +124,15 @@ func TestDefaultSplitAlternatives(t *testing.T) {
 	if !reflect.DeepEqual(d.Keys["split_right"], Keys{"ctrl+alt+r", "ctrl+shift+e"}) ||
 		!reflect.DeepEqual(d.Keys["split_down"], Keys{"ctrl+alt+d", "ctrl+shift+o"}) {
 		t.Fatalf("splits padrão: %v %v", d.Keys["split_right"], d.Keys["split_down"])
+	}
+}
+
+func TestCommandPaletteDefault(t *testing.T) {
+	if got := Default().Keys["command_palette"]; len(got) != 1 || got[0] != "ctrl+shift+p" {
+		t.Fatalf("command_palette = %q", got)
+	}
+	if !slices.Contains(Actions, "command_palette") {
+		t.Fatal("command_palette fora de Actions")
 	}
 }
 
