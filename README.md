@@ -13,6 +13,7 @@
 | F1 | Ajuda: todos os atalhos (com os da sua config) e onde configurar |
 | Ctrl+, | Preferências: tema, fonte, cursor, shell e mais, com preview ao vivo |
 | Ctrl+Shift+, | Trocar de perfil (tema, fonte e shell de uma vez) |
+| Ctrl+Shift+. | Trocar de tema, com prévia ao vivo |
 | Ctrl+Shift+T | Nova aba |
 | Ctrl+Shift+W | Fechar painel |
 | Ctrl+Alt+R ou Ctrl+Shift+E | Dividir lado a lado |
@@ -27,7 +28,7 @@
 | Ctrl+Shift+H | Hints: letra abre URL/caminho, Shift+letra copia (também hashes e IPs) |
 | Ctrl+clique | Abrir link (OSC 8 ou URL no texto) |
 | Botão direito | Menu: copiar, colar, selecionar tudo, abrir/copiar link, dividir, nova aba, fechar, buscar, hints, preferências, abrir a configuração, ajuda (Shift+botão direito em vim/htop) |
-| Barra de abas | Botões de nova aba, dividir à direita/abaixo e buscar; ☰ abre perfil, preferências, configuração, hints e ajuda |
+| Barra de abas | Botões de nova aba, dividir à direita/abaixo e buscar; ☰ abre perfil, tema, preferências, configuração, hints e ajuda |
 
 Configuração pela tela de preferências (Ctrl+,) ou em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
 

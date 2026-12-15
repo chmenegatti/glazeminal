@@ -28,6 +28,7 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   sync: ['ctrl+alt+s'],
   tab_next: ['ctrl+pagedown'],
   tab_prev: ['ctrl+pageup'],
+  theme_switch: ['ctrl+shift+period'],
   zoom: ['ctrl+shift+x'],
 };
 
@@ -35,7 +36,7 @@ const NAMED: Record<string, string> = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   PageUp: 'pageup', PageDown: 'pagedown', Home: 'home', End: 'end', Tab: 'tab',
   Enter: 'enter', NumpadEnter: 'enter', Space: 'space', Insert: 'insert', Delete: 'delete',
-  Equal: 'equal', Minus: 'minus', Comma: 'comma', NumpadAdd: 'plus', NumpadSubtract: 'minus',
+  Equal: 'equal', Minus: 'minus', Comma: 'comma', Period: 'period', NumpadAdd: 'plus', NumpadSubtract: 'minus',
   Escape: 'escape', Backspace: 'backspace',
 };
 
@@ -75,6 +76,7 @@ const ACTIONS: Record<string, WindowAction | Shortcut> = {
   help: 'help',
   preferences: 'preferences',
   profile_switch: 'profileSwitch',
+  theme_switch: 'themeSwitch',
   prompt_prev: 'promptPrev',
   prompt_next: 'promptNext',
 };

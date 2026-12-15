@@ -12,7 +12,7 @@ describe('menuItems', () => {
     expect(ids(all)).toEqual([
       'copy', 'paste', 'select_all', '|', 'open_link', 'copy_link', '|',
       'split_right', 'split_down', 'new_tab', 'close', '|',
-      'search', 'hints', 'profile_switch', 'preferences', 'open_config', 'help',
+      'search', 'hints', 'profile_switch', 'theme_switch', 'preferences', 'open_config', 'help',
     ]);
     expect(ids(all)).not.toContain('cut');
   });
@@ -78,9 +78,9 @@ describe('appMenuItems', () => {
   it('opções da janela na ordem, sem o que tem botão próprio', () => {
     const items = appMenuItems({});
     expect(items.map((i) => (i === 'sep' ? 'sep' : i.id))).toEqual(
-      ['profile_switch', 'preferences', 'open_config', 'sep', 'hints', 'help']);
+      ['profile_switch', 'theme_switch', 'preferences', 'open_config', 'sep', 'hints', 'help']);
     expect(items.filter((i) => i !== 'sep').map((i) => (i as { label: string }).label)).toEqual(
-      ['Perfil…', 'Preferências…', 'Abrir configuração…', 'Hints', 'Ajuda']);
+      ['Perfil…', 'Tema…', 'Preferências…', 'Abrir configuração…', 'Hints', 'Ajuda']);
   });
 
   it('mostra o atalho configurado', () => {

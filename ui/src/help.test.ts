@@ -3,6 +3,9 @@ import { formatChord, helpSections } from './help';
 import { DEFAULT_KEYS } from './keys';
 
 describe('formatChord', () => {
+  it('period vira ponto', () => {
+    expect(formatChord('ctrl+shift+period')).toBe('Ctrl+Shift+.');
+  });
   it('escreve como no teclado', () => {
     expect(formatChord('ctrl+shift+t')).toBe('Ctrl+Shift+T');
     expect(formatChord('alt+left')).toBe('Alt+←');

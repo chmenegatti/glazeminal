@@ -273,3 +273,15 @@ func TestDefaultKeysProfileSwitch(t *testing.T) {
 		t.Fatalf("profile_switch = %q", got)
 	}
 }
+
+func TestDefaultKeysThemeSwitch(t *testing.T) {
+	if got := Default().Keys["theme_switch"]; len(got) != 1 || got[0] != "ctrl+shift+period" {
+		t.Fatalf("theme_switch = %q", got)
+	}
+}
+
+func TestNormalizeKeyPeriod(t *testing.T) {
+	if n, err := NormalizeKey("Ctrl+Shift+Period"); err != nil || n != "ctrl+shift+period" {
+		t.Fatalf("NormalizeKey = %q %v", n, err)
+	}
+}

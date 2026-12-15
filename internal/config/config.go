@@ -83,7 +83,7 @@ var Actions = []string{
 	"close", "copy", "focus_down", "focus_left", "focus_right", "focus_up",
 	"font_down", "font_reset", "font_up", "help", "hints", "new_tab", "paste", "preferences", "profile_switch", "prompt_next",
 	"prompt_prev", "search", "split_down", "split_right", "sync", "tab_next",
-	"tab_prev", "zoom",
+	"tab_prev", "theme_switch", "zoom",
 }
 
 func Default() Config {
@@ -116,6 +116,7 @@ func Default() Config {
 			"sync":           {"ctrl+alt+s"},
 			"tab_next":       {"ctrl+pagedown"},
 			"tab_prev":       {"ctrl+pageup"},
+			"theme_switch":   {"ctrl+shift+period"},
 			"zoom":           {"ctrl+shift+x"},
 		},
 	}
@@ -318,7 +319,7 @@ var modOrder = []string{"ctrl", "alt", "shift", "meta"}
 
 var namedKeys = []string{
 	"left", "right", "up", "down", "pageup", "pagedown", "home", "end", "tab", "enter",
-	"space", "insert", "delete", "equal", "minus", "plus", "comma", "escape", "backspace",
+	"space", "insert", "delete", "equal", "minus", "plus", "comma", "period", "escape", "backspace",
 }
 
 // NormalizeKey valida "Ctrl+Shift+T" e devolve "ctrl+shift+t", com os

@@ -15,6 +15,8 @@ export interface PrefsMsg {
   selected?: string;
 }
 
+const PREVIEW_END = '\u0000preview'; // timer da volta atrasada da prévia
+
 const hex = (n: number) => `#${(n >>> 0).toString(16).padStart(6, '0').slice(-6)}`;
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -36,6 +38,8 @@ export class PrefsView {
   private rows = new Map<string, Row>();
   private warnings = new Map<string, string>(); // aviso do último prefs-set de cada chave
   private timers = new Map<string, number>();
+  private previewing = false; // galeria com um tema em prévia (hover)
+  private clicked = false; // clicou num tema nesta passada do mouse pela galeria
   private shape = ''; // o que exige redesenhar a lista (seção, busca, erro, fontes)
   private profileSel = ''; // perfil aberto na seção Perfis
   private editing: 'new' | 'rename' | null = null; // campo de nome aberto
@@ -99,10 +103,21 @@ export class PrefsView {
     this.refresh();
   }
 
+  /** galeria: o mouse saiu (ou a tela fechou) com um tema em prévia */
+  private endPreview(): void {
+    clearTimeout(this.timers.get(PREVIEW_END));
+    this.timers.delete(PREVIEW_END);
+    this.clicked = false;
+    if (!this.previewing) return;
+    this.previewing = false;
+    this.send({ t: 'theme-preview', name: '' });
+  }
+
   close(): void {
     if (!this.el) return;
     for (const [k, t] of this.timers) { clearTimeout(t); this.flush(k); }
     this.timers.clear();
+    this.endPreview();
     this.el.remove();
     this.el = this.body = this.search = undefined;
     this.rows.clear();
@@ -159,6 +174,8 @@ export class PrefsView {
     if (shape !== this.shape) {
       this.shape = shape;
       this.build(q);
+      // a grade sumiu debaixo do mouse (busca, seção): sem mouseleave
+      if (!this.body.querySelector('.prefs-themes')) this.endPreview();
     }
     if (!m || m.state.error) return;
     for (const f of m.state.fields) this.rows.get(f.key)?.sync(f);
@@ -429,6 +446,12 @@ export class PrefsView {
       }
       case 'theme': {
         const grid = h('div', 'prefs-themes');
+        grid.addEventListener('mouseleave', () => {
+          // depois de um clique a config recarrega em ~100 ms: voltar já
+          // pintaria o tema antigo por um instante, então espera
+          if (this.clicked) this.later(PREVIEW_END, 500, () => this.endPreview());
+          else this.endPreview();
+        });
         ctl.append(grid);
         const items = new Map<string, HTMLButtonElement>();
         for (const th of this.msg?.state.themes ?? []) {
@@ -439,7 +462,13 @@ export class PrefsView {
           const dots = h('span', 'prefs-dots');
           for (const a of th.ansi) { const d = h('i'); d.style.background = hex(a); dots.append(d); }
           b.append(dots);
-          b.addEventListener('click', () => set(spec.key, th.name));
+          b.addEventListener('click', () => { this.clicked = true; set(spec.key, th.name); });
+          b.addEventListener('mouseenter', () => {
+            clearTimeout(this.timers.get(PREVIEW_END));
+            this.timers.delete(PREVIEW_END);
+            this.previewing = true;
+            this.send({ t: 'theme-preview', name: th.name });
+          });
           grid.append(b);
           items.set(th.name, b);
         }
