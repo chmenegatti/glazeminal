@@ -80,7 +80,7 @@ func (k *Keys) UnmarshalTOML(v any) error {
 // Actions são as ações que podem ter atalho, em ordem alfabética (a ordem
 // decide quem fica com a tecla num conflito).
 var Actions = []string{
-	"close", "command_palette", "copy", "focus_down", "focus_left", "focus_right", "focus_up",
+	"close", "command_palette", "copy", "copy_output", "focus_down", "focus_left", "focus_right", "focus_up",
 	"font_down", "font_reset", "font_up", "help", "hints", "new_tab", "paste", "preferences", "profile_switch", "prompt_next",
 	"prompt_prev", "search", "split_down", "split_right", "sync", "tab_next",
 	"tab_prev", "theme_switch", "zoom",
@@ -96,6 +96,7 @@ func Default() Config {
 			"close":           {"ctrl+shift+w"},
 			"command_palette": {"ctrl+shift+p"},
 			"copy":            {"ctrl+shift+c"},
+			"copy_output":     {},
 			"focus_down":      {"alt+down"},
 			"focus_left":      {"alt+left"},
 			"focus_right":     {"alt+right"},

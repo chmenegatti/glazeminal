@@ -8,6 +8,7 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   close: ['ctrl+shift+w'],
   command_palette: ['ctrl+shift+p'],
   copy: ['ctrl+shift+c'],
+  copy_output: [],
   focus_down: ['alt+down'],
   focus_left: ['alt+left'],
   focus_right: ['alt+right'],
