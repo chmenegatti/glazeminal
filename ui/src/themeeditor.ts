@@ -41,6 +41,7 @@ export class ThemeEditor {
     private send: (m: object) => void,
     private onDone: () => void,
     private frame: (f: () => void) => void = (f) => { requestAnimationFrame(() => f()); },
+    name?: string, // nome inicial (tema importado); sem ele, "<título> (cópia)" ou o próprio
   ) {
     this.colors = { fg: base.fg, bg: base.bg, cursor: base.cursor, selection: base.selection, ansi: [...base.ansi] };
     const el = h('div', 'theme-editor');
@@ -49,7 +50,7 @@ export class ThemeEditor {
     this.nameInput = h('input', 'te-name-input');
     this.nameInput.type = 'text';
     this.nameInput.spellcheck = false;
-    this.nameInput.value = base.user ? base.title : `${base.title} (cópia)`;
+    this.nameInput.value = name ?? (base.user ? base.title : `${base.title} (cópia)`);
     this.nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.save(); } });
     label.htmlFor = this.nameInput.id = 'te-name';
     this.warn = h('div', 'te-warn');

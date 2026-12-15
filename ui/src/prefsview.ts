@@ -2,7 +2,8 @@
 // vista para o preview), seções, busca e um controle por campo. Cada
 // mudança vai ao Go (prefs-set), que grava o config.toml; o hot reload
 // aplica e a tela relê o estado (prefs-get).
-import { ThemeEditor } from './themeeditor';
+import { showNotice } from './notice';
+import { ThemeEditor, type ThemeColors } from './themeeditor';
 import type { ThemeInfo } from './themeswitch';
 import { chordOf } from './keys';
 import { coerce, FIELDS, filterFields, formatEnv, parseEnv, PROFILE_FIELDS, SECTIONS, validProfileName, type FieldSpec, type SectionId } from './prefs';
@@ -15,7 +16,13 @@ export interface PrefsMsg {
   warning?: { key: string; text: string; profile?: string };
   selected?: string;
   reply?: string; // 'theme-save' na resposta da gravação do editor
+  files?: boolean; // há diálogo de arquivo (importar arquivo, exportar)
 }
+
+/** resposta de theme-import */
+export interface ImportMsg { t: 'theme-import'; name?: string; colors?: ThemeColors; error?: string; cancelled?: boolean }
+/** resposta de theme-export */
+export interface ExportMsg { t: 'theme-export'; path?: string; text?: string; error?: string; cancelled?: boolean }
 
 const PREVIEW_END = '\u0000preview'; // timer da volta atrasada da prévia
 
@@ -125,8 +132,65 @@ export class PrefsView {
   private openEditor(): void {
     const f = this.msg?.state.fields.find((x) => x.key === 'theme.name');
     const base = this.themeInfo(f?.effective);
-    if (!base) return;
+    if (base) this.openEditorWith(base);
+  }
+
+  /** campo de colar tema sob os botões (abre ou fecha) */
+  private togglePaste(ctl: HTMLElement): void {
+    const cur = ctl.querySelector('.prefs-paste-box');
+    if (cur) { cur.remove(); return; }
+    const box = h('div', 'prefs-paste-box');
+    const ta = h('textarea', 'prefs-input prefs-paste');
+    ta.rows = 6;
+    ta.spellcheck = false;
+    ta.placeholder = 'Cole aqui um tema do iTerm2, Ghostty, Alacritty, Windows Terminal, Gogh ou base16';
+    const ok = h('button', 'prefs-btn prefs-paste-ok', 'Importar');
+    ok.addEventListener('click', () => { if (ta.value.trim()) this.send({ t: 'theme-import', text: ta.value }); });
+    const no = h('button', 'prefs-btn prefs-btn-soft prefs-paste-cancel', 'Cancelar');
+    no.addEventListener('click', () => box.remove());
+    const bar = h('div', 'prefs-paste-bar');
+    bar.append(no, ok);
+    box.append(ta, bar);
+    ctl.append(box);
+    ta.focus();
+  }
+
+  /** resposta de theme-import: abre o editor com o tema convertido */
+  importResult(m: ImportMsg): void {
+    if (!this.el || m.cancelled) return;
+    if (m.error || !m.colors) { this.themeWarning(m.error ?? 'importação falhou'); return; }
+    const c = m.colors;
+    const name = m.name ?? 'Importado';
+    const ed = this.openEditorWith({ name: '', title: name, user: false, fg: c.fg, bg: c.bg, cursor: c.cursor, selection: c.selection, ansi: c.ansi }, name);
+    ed.repreview();
+  }
+
+  /** resposta de theme-export: aviso no canto ou cópia para o clipboard */
+  exportResult(m: ExportMsg): void {
+    if (m.cancelled) return;
+    if (m.path) { showNotice(`Tema exportado em ${m.path}`); return; }
+    if (m.text !== undefined) {
+      const text = m.text;
+      Promise.resolve(navigator.clipboard?.writeText(text))
+        .then(() => showNotice('Tema copiado'))
+        .catch(() => this.themeWarning('não deu para copiar o tema'));
+      return;
+    }
+    this.themeWarning(m.error ?? 'exportação falhou');
+  }
+
+  /** aviso na linha do tema (ou no canto, com a tela fechada) */
+  private themeWarning(text: string): void {
+    if (!this.el) { showNotice(text); return; }
+    this.warnings.set('theme.name', text);
+    this.render();
+  }
+
+  private openEditorWith(base: ThemeInfo, name?: string): ThemeEditor {
     this.endPreview();
+    const old = this.editor;
+    this.editor = undefined;
+    old?.saved(); // some sem prévia: o editor novo manda a dele
     const ed = new ThemeEditor(base, this.send, () => {
       if (this.editor !== ed) return;
       this.editor = undefined;
@@ -134,11 +198,12 @@ export class PrefsView {
       this.render();
       // o foco estava no editor, que saiu: sem isso cai no body
       this.body?.querySelector<HTMLElement>('.prefs-theme-edit')?.focus();
-    });
+    }, undefined, name);
     this.editor = ed;
     this.shape = '';
     this.render();
     ed.el.querySelector<HTMLInputElement>('.te-name-input')?.focus();
+    return ed;
   }
 
   close(): void {
@@ -205,7 +270,7 @@ export class PrefsView {
       b.classList.toggle('active', !q.trim() && b.dataset.sec === this.section);
     }
     const prof = this.section === 'perfis' && !q.trim() && m ? this.profShape(m) : '';
-    const shape = [this.section, q, m ? (m.state.error ?? '') : 'loading', m?.fonts.ok, this.allFonts, prof].join('\u0000');
+    const shape = [this.section, q, m ? (m.state.error ?? '') : 'loading', m?.fonts.ok, this.allFonts, prof, m?.files].join('\u0000');
     if (shape !== this.shape) {
       this.shape = shape;
       this.build(q);
@@ -510,9 +575,19 @@ export class PrefsView {
         }
         sync = (f) => { for (const [n, b] of items) b.classList.toggle('active', n === f.effective); };
         if (!profile) {
+          const acts = h('div', 'prefs-theme-actions');
           const eb = h('button', 'prefs-btn prefs-theme-edit', 'Editar cópia…');
           eb.addEventListener('click', () => this.openEditor());
-          ctl.append(eb);
+          acts.append(eb);
+          const act = (label: string, fn: () => void) => {
+            const b = h('button', 'prefs-btn prefs-btn-soft', label);
+            b.addEventListener('click', fn);
+            acts.append(b);
+          };
+          if (this.msg?.files) act('Importar arquivo…', () => this.send({ t: 'theme-import' }));
+          act('Colar tema…', () => this.togglePaste(ctl));
+          act('Exportar…', () => this.send({ t: 'theme-export' }));
+          ctl.append(acts);
           const syncGrid = sync;
           sync = (f) => {
             syncGrid(f);

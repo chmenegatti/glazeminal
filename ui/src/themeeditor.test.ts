@@ -170,4 +170,10 @@ describe('ThemeEditor', () => {
     e.fail('x');
     expect(btn('.te-cancel').disabled).toBe(false);
   });
+
+  it('nome inicial dado (tema importado)', () => {
+    const e = new ThemeEditor(dracula, (m) => sent.push(m as Record<string, unknown>), () => done++, frame, 'Importado X');
+    document.body.append(e.el);
+    expect(name().value).toBe('Importado X');
+  });
 });

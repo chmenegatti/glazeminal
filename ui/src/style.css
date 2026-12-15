@@ -228,3 +228,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .te-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .te-cancel { background: #3c3c3c; }
 .prefs-theme-edit { margin-top: 8px; }
+.prefs-theme-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.prefs-theme-actions .prefs-theme-edit { margin-top: 0; }
+.prefs-btn-soft { background: #3c3c3c; }
+.prefs-paste-box { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; width: 100%; }
+.prefs-paste { font: 12px ui-monospace, monospace; resize: vertical; }
+.prefs-paste-bar { display: flex; justify-content: flex-end; gap: 8px; }
