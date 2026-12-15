@@ -180,6 +180,8 @@ export interface Keyboard {
   placeIME(): void;
   pasteClipboard(pane: number): Promise<void>;
   guard: PasteGuard;
+  /** roda um atalho local como se a tecla tivesse sido apertada (paleta) */
+  run(s: Shortcut): void;
 }
 
 /** Teclado, IME e paste: um textarea só para a janela; tudo vai ao painel em foco. */
@@ -218,7 +220,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
     } catch { /* sem permissão */ }
   };
 
-  const runShortcut = (s: Shortcut, e: KeyboardEvent) => {
+  const runShortcut = (s: Shortcut, e?: KeyboardEvent) => {
     const v = ctx.focused();
     const rows = v ? Math.max(1, v.renderer.rows - 1) : 1;
     switch (s) {
@@ -231,8 +233,8 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'fontReset': fontSize = fontBase; ctx.setFontSize(fontSize); break;
       case 'search': if (v) ctx.openSearch?.(v); break;
       // a tecla vai junto: na tela alternativa o Go a entrega ao app
-      case 'promptPrev': toPane({ t: 'prompt', delta: -1, key: keyEventToMsg(e)?.key }); break;
-      case 'promptNext': toPane({ t: 'prompt', delta: 1, key: keyEventToMsg(e)?.key }); break;
+      case 'promptPrev': toPane({ t: 'prompt', delta: -1, key: e ? keyEventToMsg(e)?.key : undefined }); break;
+      case 'promptNext': toPane({ t: 'prompt', delta: 1, key: e ? keyEventToMsg(e)?.key : undefined }); break;
       case 'hints': toPane({ t: 'hints' }); break;
       case 'help': ctx.toggleHelp?.(); break;
       case 'preferences': ctx.openPrefs?.(); break;
@@ -292,7 +294,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
   root.addEventListener('mousedown', () => focus());
   // de volta à janela: o foco vai para a camada aberta (preferências), se houver
   window.addEventListener('focus', () => { const m = ctx.modalFocus?.(); if (m) m.focus(); else focus(); });
-  return { focus, setBaseFont, currentFont: () => fontSize, placeIME, pasteClipboard, guard };
+  return { focus, setBaseFont, currentFont: () => fontSize, placeIME, pasteClipboard, guard, run: (s) => runShortcut(s) };
 }
 
 /** O elemento que recebeu o foco é do próprio terminal (dentro do root,

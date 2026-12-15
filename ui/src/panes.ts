@@ -3,7 +3,7 @@
 import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
 import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type MenuAt, type PaneView } from './input';
-import { chordOf, DEFAULT_KEYS, Keymap, windowAction } from './keys';
+import { chordOf, DEFAULT_KEYS, Keymap, shortcutFor, windowAction } from './keys';
 import { appMenuItems, ContextMenu, menuItems, urlAt } from './contextmenu';
 import { appVersion, formatChord, HelpOverlay } from './help';
 import { keepZoom } from './prefs';
@@ -204,21 +204,32 @@ export class Panes {
     const pane = v.pane;
     const sel = { op: 'open', col: at.col, row: at.row, mode: 0 };
     switch (id) {
-      case 'copy': this.ctx.send({ t: 'copy', pane }); return;
-      case 'paste': void this.kb?.pasteClipboard(pane); return;
-      case 'select_all': this.ctx.send({ t: 'select', pane, all: true }); return;
       case 'open_link': this.ctx.send({ t: 'open-at', pane, sel, link: at.link, text: at.text }); return;
       case 'copy_link': this.ctx.send({ t: 'copy-link', pane, sel, link: at.link, text: at.text }); return;
-      case 'search': this.openSearch(v); return;
-      case 'hints': this.ctx.send({ t: 'hints', pane }); return;
+    }
+    this.runAction(id, v);
+  }
+
+  /** Executor único de ações (menu, ☰, paleta): nome do [keys] ou do menu.
+   * Com v, a ação é desse painel; sem v, do painel em foco (como o atalho). */
+  runAction(id: string, v?: PaneView): void {
+    const target = v ?? this.focused();
+    switch (id) {
+      case 'select_all': if (target) this.ctx.send({ t: 'select', pane: target.pane, all: true }); return;
+      case 'open_config': this.ctx.send({ t: 'action', action: 'open-config' }); return;
+      case 'copy': if (target) this.ctx.send({ t: 'copy', pane: target.pane }); return;
+      case 'paste': if (target) void this.kb?.pasteClipboard(target.pane); return;
+      case 'search': if (target) this.openSearch(target); return;
+      case 'hints': if (target) this.ctx.send({ t: 'hints', pane: target.pane }); return;
       case 'help': this.toggleHelp(); return;
       case 'preferences': this.openPrefs(); return;
       case 'profile_switch': this.openProfiles(); return;
       case 'theme_switch': this.openThemes(); return;
-      case 'open_config': this.ctx.send({ t: 'action', action: 'open-config' }); return;
     }
-    const a = windowAction(id); // split_right, split_down, new_tab, close
-    if (a) this.ctx.send({ t: 'action', ...a, pane });
+    const a = windowAction(id);
+    if (a) { this.ctx.send({ t: 'action', ...a, ...(v ? { pane: v.pane } : {}) }); return; }
+    const s = shortcutFor(id);
+    if (s) this.kb?.run(s);
   }
 
   /** abre ou fecha a ajuda (F1) */
@@ -497,7 +508,7 @@ export class Panes {
       if (was) return; // o clique que fechou o ☰ não reabre
       const r = this.tabbar.getBoundingClientRect();
       menuBtn.classList.add('open');
-      this.menu.open(window.innerWidth, r.bottom, appMenuItems(this.keys), (id) => this.runApp(id),
+      this.menu.open(window.innerWidth, r.bottom, appMenuItems(this.keys), (id) => this.runAction(id),
         () => { menuBtn.classList.remove('open'); this.kb?.focus(); });
     });
     // pointerdown vem antes do mousedown que fecha o menu aberto
@@ -510,18 +521,6 @@ export class Panes {
     })), menuBtn);
     this.tabbar.replaceChildren(left, this.strip, right);
     this.updateToolbarTitles();
-  }
-
-  /** item do menu ☰: hints é do painel focado, o resto é da janela */
-  private runApp(id: string): void {
-    switch (id) {
-      case 'hints': { const v = this.focused(); if (v) this.ctx.send({ t: 'hints', pane: v.pane }); return; }
-      case 'help': this.toggleHelp(); return;
-      case 'preferences': this.openPrefs(); return;
-      case 'profile_switch': this.openProfiles(); return;
-      case 'theme_switch': this.openThemes(); return;
-      case 'open_config': this.ctx.send({ t: 'action', action: 'open-config' }); return;
-    }
   }
 
   /** tooltips com o primeiro atalho configurado de cada ação */
