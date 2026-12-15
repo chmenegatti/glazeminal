@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag confere com VERSION
+        run: |
+          v=$(cat VERSION)
+          if [ "${GITHUB_REF_NAME}" != "v$v" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} não bate com VERSION ($v)"; exit 1
+          fi
+          echo "V=$v" >> "$GITHUB_ENV"
+      - name: Notas do CHANGELOG
+        run: scripts/release-notes.sh "$V" > notas.md
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: make ui
+      - run: make test
+      - run: scripts/release_notes_test.sh
+      - run: make dist
+      - run: scripts/dist_test.sh
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=()
+          case "$V" in *-*) pre=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Glazeminal $V" --notes-file notas.md "${pre[@]}"
