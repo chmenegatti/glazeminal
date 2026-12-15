@@ -158,8 +158,12 @@ func openState(cmd []string) workspace.StateStore {
 type glazeFiles struct{ w glaze.WebView }
 
 func (g glazeFiles) OpenFile(title string, exts []string) (string, error) {
-	return g.w.OpenFile(glaze.FileDialogOptions{Title: title, Filters: []glaze.FileFilter{
-		{Name: "Temas", Extensions: exts}, {Name: "Todos", Extensions: []string{"*"}}}})
+	return g.w.OpenFile(glaze.FileDialogOptions{Title: title, Filters: themeFilters(exts)})
+}
+
+// themeFilters põe "Todos" primeiro: os temas do Ghostty não têm extensão.
+func themeFilters(exts []string) []glaze.FileFilter {
+	return []glaze.FileFilter{{Name: "Todos", Extensions: []string{"*"}}, {Name: "Temas", Extensions: exts}}
 }
 
 func (g glazeFiles) SaveFile(title, filename string) (string, error) {

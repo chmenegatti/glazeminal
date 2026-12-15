@@ -210,3 +210,20 @@ func TestPrefsStateFiles(t *testing.T) {
 		}
 	}
 }
+
+// GTK3 sem portal não pergunta antes de sobrescrever: o export recusa
+func TestThemeExportRefusesExisting(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "x.toml")
+	os.WriteFile(path, []byte("meu"), 0o644)
+	w, k := newWSFiles(t, &fakeFiles{save: path})
+	applyNord(t, w)
+	w.Handle(bridge.ClientMsg{T: "theme-export"})
+	r := k.wait(t, "theme-export")
+	if !strings.Contains(r.Error, "já existe") {
+		t.Fatalf("%+v", r)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "meu" {
+		t.Fatalf("sobrescreveu: %q", b)
+	}
+}

@@ -2,7 +2,9 @@ package workspace
 
 import (
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
@@ -108,7 +110,20 @@ func (w *Workspace) exportTheme(r *themeFileMsg) error {
 		r.Cancelled = true
 		return nil
 	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	// O_EXCL: o diálogo do GTK3 sem portal não pergunta antes de
+	// sobrescrever, então arquivo existente é recusado
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("já existe um arquivo em %s; escolha outro nome", path)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
 		return err
 	}
 	r.Path = path
