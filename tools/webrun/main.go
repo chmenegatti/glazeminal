@@ -14,7 +14,7 @@ import (
 func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt)
-	srv, ws, err := app.Serve(context.Background(), os.Args[1:], nil, func(string) {}, func() { quit <- os.Interrupt })
+	srv, ws, err := app.Serve(context.Background(), os.Args[1:], nil, nil, func(string) {}, func() { quit <- os.Interrupt })
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

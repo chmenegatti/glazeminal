@@ -29,6 +29,8 @@ type prefsMsg struct {
 	Selected string `json:"selected,omitempty"`
 	// Reply marca a resposta de um theme-save (o editor espera por ela)
 	Reply string `json:"reply,omitempty"`
+	// Files diz se há diálogo de arquivo (importar arquivo, exportar)
+	Files bool `json:"files"`
 }
 
 type prefsWarning struct {
@@ -173,5 +175,5 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 			w.endPreview() // gravou: a recarga pinta o tema escolhido
 		}
 	}
-	w.send(bridge.EncodeControl(prefsMsg{T: "prefs", State: config.Prefs(dir), Fonts: systemFonts(), Warning: warn, Selected: selected, Reply: reply}))
+	w.send(bridge.EncodeControl(prefsMsg{T: "prefs", State: config.Prefs(dir), Fonts: systemFonts(), Warning: warn, Selected: selected, Reply: reply, Files: w.o.Files != nil}))
 }

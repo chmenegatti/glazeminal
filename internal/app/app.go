@@ -36,13 +36,14 @@ func Assets() fs.FS {
 
 // Serve sobe a ponte com o workspace de painéis, sem janela (a janela, ou
 // tools/webrun para testar num navegador).
-// st guarda a sessão entre aberturas (nil = sem restauração).
-func Serve(ctx context.Context, cmd []string, st workspace.StateStore, onTitle func(string), onQuit func()) (*bridge.Server, *workspace.Workspace, error) {
+// st guarda a sessão entre aberturas (nil = sem restauração); files são os
+// diálogos de arquivo da janela (nil = sem diálogo, como no webrun).
+func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files workspace.FileDialogs, onTitle func(string), onQuit func()) (*bridge.Server, *workspace.Workspace, error) {
 	ws := workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
 		Notify: notify.Send, Open: opener.Open,
-		State: st, ConfigDir: config.Dir(),
+		State: st, ConfigDir: config.Dir(), Files: files,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
@@ -101,7 +102,7 @@ func Run(opts Options) error {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	srv, ws, err := Serve(ctx, opts.Cmd, openState(opts.Cmd),
+	srv, ws, err := Serve(ctx, opts.Cmd, openState(opts.Cmd), glazeFiles{w},
 		func(t string) { w.Dispatch(func() { w.SetTitle(t) }) },
 		func() { w.Dispatch(w.Terminate) })
 	if err != nil {
@@ -150,4 +151,17 @@ func openState(cmd []string) workspace.StateStore {
 		return nil
 	}
 	return st
+}
+
+// glazeFiles liga os diálogos de arquivo do workspace aos da janela Glaze
+// (chamados de uma goroutine do workspace, nunca da thread de UI).
+type glazeFiles struct{ w glaze.WebView }
+
+func (g glazeFiles) OpenFile(title string, exts []string) (string, error) {
+	return g.w.OpenFile(glaze.FileDialogOptions{Title: title, Filters: []glaze.FileFilter{
+		{Name: "Temas", Extensions: exts}, {Name: "Todos", Extensions: []string{"*"}}}})
+}
+
+func (g glazeFiles) SaveFile(title, filename string) (string, error) {
+	return g.w.SaveFile(glaze.FileDialogOptions{Title: title, Filename: filename})
 }
