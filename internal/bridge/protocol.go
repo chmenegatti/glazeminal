@@ -161,6 +161,8 @@ type ClientMsg struct {
 	// t:"theme-preview" e t:"theme-save": cores do editor de tema (no
 	// theme-save, Name = nome do tema e Text = chave do tema próprio editado)
 	Colors *ThemeColors `json:"colors,omitempty"`
+	// t:"keys-set": atalhos por ação (null = voltar ao padrão)
+	Keys map[string][]string `json:"keys,omitempty"`
 }
 
 // ThemeColors são as cores de um tema em edição, em 0xRRGGBB.

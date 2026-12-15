@@ -303,7 +303,7 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.action(m)
 	case "key", "text", "paste":
 		w.input(m)
-	case "prefs-get", "prefs-set", "profile-op", "theme-preview", "theme-set", "theme-save":
+	case "prefs-get", "prefs-set", "keys-set", "profile-op", "theme-preview", "theme-set", "theme-save":
 		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
 	case "theme-import", "theme-export":
 		go w.themeFile(m) // diálogo modal: fora da fila e do Handle

@@ -72,7 +72,7 @@ func (w *Workspace) prefsQueue(m bridge.ClientMsg) {
 	}
 }
 
-// prefs atende prefs-get, prefs-set, profile-op, theme-set e theme-preview: grava (se for o caso) e responde
+// prefs atende prefs-get, prefs-set, keys-set, profile-op, theme-set e theme-preview: grava (se for o caso) e responde
 // com o estado relido do disco. O watcher aplica a config gravada.
 func (w *Workspace) prefs(m bridge.ClientMsg) {
 	if m.T == "theme-preview" {
@@ -147,6 +147,15 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 		}
 		if err != nil {
 			warn, selected = &prefsWarning{"profile", err.Error(), ""}, ""
+		}
+	}
+	if m.T == "keys-set" {
+		text, err := config.SetKeys(dir, m.Keys)
+		if err != nil {
+			text = err.Error()
+		}
+		if text != "" {
+			warn = &prefsWarning{"keys", text, ""}
 		}
 	}
 	if m.T == "prefs-set" {
