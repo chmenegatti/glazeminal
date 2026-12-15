@@ -459,14 +459,18 @@ export class Panes {
       btn('split_down', ICONS.splitDown, onPane((v) => this.runMenu(v, 'split_down', NO_AT))),
     );
     const menuBtn = btn('menu', ICONS.menu, () => {
-      if (this.menuWasOpen) return; // o clique que fechou o menu não reabre
+      const was = this.menuWasOpen;
+      this.menuWasOpen = false;
+      if (was) return; // o clique que fechou o ☰ não reabre
       const r = this.tabbar.getBoundingClientRect();
       menuBtn.classList.add('open');
       this.menu.open(window.innerWidth, r.bottom, appMenuItems(this.keys), (id) => this.runApp(id),
         () => { menuBtn.classList.remove('open'); this.kb?.focus(); });
     });
     // pointerdown vem antes do mousedown que fecha o menu aberto
-    menuBtn.addEventListener('pointerdown', () => { this.menuWasOpen = this.menu.isOpen; });
+    menuBtn.addEventListener('pointerdown', () => {
+      this.menuWasOpen = this.menu.isOpen && menuBtn.classList.contains('open');
+    });
     right.append(btn('search', ICONS.search, onPane((v) => this.openSearch(v))), menuBtn);
     this.tabbar.replaceChildren(left, this.strip, right);
     this.updateToolbarTitles();
