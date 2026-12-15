@@ -28,6 +28,7 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   sync: ['ctrl+alt+s'],
   tab_next: ['ctrl+pagedown'],
   tab_prev: ['ctrl+pageup'],
+  theme_switch: ['ctrl+shift+period'],
   zoom: ['ctrl+shift+x'],
 };
 
