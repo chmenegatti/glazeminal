@@ -103,3 +103,12 @@ func TestThemeSetWrites(t *testing.T) {
 		t.Fatalf("config.toml: %q", b)
 	}
 }
+
+func TestThemeSetFailureRestoresPreview(t *testing.T) {
+	w, _, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	w.Handle(previewMsg("nord"))
+	waitFor(t, "nord", func() bool { return w.session(1).Palette().BG == th["nord"].BG })
+	w.Handle(bridge.ClientMsg{T: "theme-set", Value: json.RawMessage(`"naoexiste"`)})
+	waitFor(t, "volta ao dracula", func() bool { return w.session(1).Palette().BG == 0x282a36 })
+}

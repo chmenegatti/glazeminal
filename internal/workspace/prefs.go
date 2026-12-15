@@ -92,7 +92,9 @@ func (w *Workspace) prefs(m bridge.ClientMsg) {
 			text = err.Error()
 		}
 		if text != "" {
+			// nada gravado: a lista já fechou, então desfaz a prévia
 			warn = &prefsWarning{"theme.name", text, ""}
+			w.previewTheme("")
 		}
 	}
 	if m.T == "profile-op" {

@@ -294,6 +294,10 @@ export class Panes {
         this.prefs.update(c as unknown as PrefsMsg);
         this.switcher.update(c as unknown as PrefsMsg);
         this.themes.update(c as unknown as PrefsMsg);
+        { // troca de tema recusada com as camadas fechadas: avisa no canto
+          const w = (c as unknown as PrefsMsg).warning;
+          if (w?.key === 'theme.name' && !this.prefs.isOpen) showNotice(`Tema não trocado: ${w.text}`);
+        }
         break;
       case 'search':
         e?.search?.result(c as unknown as SearchResult);

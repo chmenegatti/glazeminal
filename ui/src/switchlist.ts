@@ -26,6 +26,7 @@ export abstract class SwitchList<T extends { label: string; active: boolean }> {
   private items: T[] = [];
   private sel = 0;
   private notified?: T; // último item passado a onSelect
+  private primed = false; // já houve a seleção inicial depois de carregar
   protected loaded = false;
 
   constructor(
@@ -74,6 +75,7 @@ export abstract class SwitchList<T extends { label: string; active: boolean }> {
     this.list = list;
     this.loaded = false;
     this.notified = undefined;
+    this.primed = false;
     this.sel = -1;
     this.render();
     input.focus();
@@ -126,7 +128,7 @@ export abstract class SwitchList<T extends { label: string; active: boolean }> {
       this.sel = a >= 0 && !this.input.value.trim() ? a : 0;
     }
     // a primeira seleção depois de carregar não é ação da pessoa
-    if (this.notified === undefined) this.notified = this.items[this.sel];
+    if (!this.primed) { this.primed = true; this.notified = this.items[this.sel]; }
     const rows = this.items.map((it, i) => {
       const r = h('div', 'pswitch-item' + this.rowClass(it));
       r.setAttribute('role', 'option');
