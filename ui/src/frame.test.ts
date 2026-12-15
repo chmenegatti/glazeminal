@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decodeFrame } from './frame';
 
-const bin = readFileSync(fileURLToPath(new URL('../../internal/bridge/testdata/frame_v2.bin', import.meta.url)));
+const bin = readFileSync(fileURLToPath(new URL('../../internal/bridge/testdata/frame_v3.bin', import.meta.url)));
 const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
 
-describe('decodeFrame (contrato com internal/bridge, frame v2)', () => {
+describe('decodeFrame (contrato com internal/bridge, frame v3)', () => {
   const f = decodeFrame(buf);
 
   it('lê o cabeçalho', () => {
@@ -17,6 +17,7 @@ describe('decodeFrame (contrato com internal/bridge, frame v2)', () => {
     expect(f.viewport).toBe(5);
     expect(f.sblen).toBe(70000);
     expect(f.reverse).toBe(false);
+    expect(f.marks).toBe(true);
   });
 
   it('lê paleta e título', () => {
@@ -30,6 +31,7 @@ describe('decodeFrame (contrato com internal/bridge, frame v2)', () => {
     expect(f.lines.length).toBe(1);
     const l = f.lines[0];
     expect(l.y).toBe(1);
+    expect([l.mark, l.exit]).toEqual([6, 2]);
     expect(l.clusters.get(1)).toBe('é');
     expect(Array.from(l.selected)).toEqual([0, 1, 0]);
     expect(l.ch[0]).toBe('a'.codePointAt(0));

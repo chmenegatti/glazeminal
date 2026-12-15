@@ -11,20 +11,21 @@ import (
 )
 
 const (
-	ProtocolVersion = 2
+	ProtocolVersion = 3
 	HeaderBytes     = 30
 	CellBytes       = 20
 	paletteEntries  = 259
 )
 
-// Frame binário v2, little endian (v2 = v1 com o pane depois da versão):
+// Frame binário v3, little endian (v2 = v1 com o pane depois da versão;
+// v3 = v2 com marca e código de saída por linha e o bit de marcas):
 //
 //	'F' u8 | ver u8 | pane u32 | seq u32 | cols u16 | rows u16 | cx u16 | cy u16
 //	cursor u8 (bit0 visível, bit1 pisca, bits2-3 estilo)
-//	flags u8 (bit0 paleta, bit1 título, bit2 vídeo reverso)
+//	flags u8 (bit0 paleta, bit1 título, bit2 vídeo reverso, bit3 marcas de shell integration)
 //	viewport u32 | sblen u32 | nrows u16
 //	[paleta: 259 × u32 (256, fg, bg, cursor)] [título: u16 len + UTF-8]
-//	nrows × ( y u16 | nclusters u16 | nclusters × (x u16 | len u16 | UTF-8) | cols × célula )
+//	nrows × ( y u16 | nclusters u16 | mark u8 (bits0-1 estado do comando, bit2 início da saída) | exit u8 | nclusters × (x u16 | len u16 | UTF-8) | cols × célula )
 //	célula (20 bytes): ch u32 (bit31 = selecionada) | fg u32 | bg u32 | ul u32 | attr u16 | link u16
 func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 	size := HeaderBytes
@@ -35,7 +36,7 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 		size += 2 + len(*f.Title)
 	}
 	for _, l := range f.Lines {
-		size += 4 + len(l.Cells)*CellBytes
+		size += 6 + len(l.Cells)*CellBytes
 		for _, c := range l.Clusters {
 			size += 4 + len(c)
 		}
@@ -67,6 +68,9 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 	if f.ReverseVideo {
 		flags |= 4
 	}
+	if f.Marks {
+		flags |= 8
+	}
 	b = append(b, cur, flags)
 	b = le.AppendUint32(b, uint32(f.Viewport))
 	b = le.AppendUint32(b, uint32(f.ScrollbackLen))
@@ -87,6 +91,7 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 	for _, l := range f.Lines {
 		b = le.AppendUint16(b, uint16(l.Y))
 		b = le.AppendUint16(b, uint16(len(l.Clusters)))
+		b = append(b, l.Mark, l.Exit)
 		for x := range l.Cells { // ordem estável por coluna
 			if s, ok := l.Clusters[x]; ok {
 				s = clamp16(s)
