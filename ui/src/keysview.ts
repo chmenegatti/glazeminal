@@ -21,7 +21,7 @@ export class KeysSection {
   private confirmAll = false;
   private warning = ''; // aviso do último keys-set
   private warnAction = ''; // linha que o originou ('' = topo da seção)
-  private focusAction = ''; // depois de redesenhar, foco no "+" desta ação
+  private focusAction = ''; // linha que recebe o foco quando um redesenho o derruba
   private listening = false;
   private readonly onKeyDown = (e: KeyboardEvent) => this.captured(e);
 
@@ -36,6 +36,13 @@ export class KeysSection {
 
   /** aviso do keys-set que acabou de voltar */
   warn(text: string): void { this.warning = text; }
+
+  /** Esc na tela: fecha a pergunta aberta; false se não havia nenhuma */
+  escape(): boolean {
+    if (this.ask) { this.focusAction = this.ask.action; this.ask = undefined; this.redraw(); return true; }
+    if (this.confirmAll) { this.confirmAll = false; this.redraw(); return true; }
+    return false;
+  }
 
   /** sai da captura e das perguntas (troca de seção, busca, fechar) */
   stop(): void {
@@ -56,9 +63,12 @@ export class KeysSection {
       if (!searching) body.append(h('h3', 'keys-group', g.title));
       for (const r of g.rows) body.append(this.row(r));
     }
-    if (this.focusAction) {
-      body.querySelector<HTMLElement>(`.keys-row[data-action="${this.focusAction}"] .keys-add`)?.focus();
-      this.focusAction = '';
+    // o redesenho (replaceChildren) tira o foco: devolve-o à linha mexida,
+    // senão o teclado da tela (Esc, Ctrl+,) para de responder
+    const a = document.activeElement;
+    if (this.focusAction && (!a || a === document.body || !a.isConnected)) {
+      const row = body.querySelector<HTMLElement>(`.keys-row[data-action="${this.focusAction}"]`);
+      (row?.querySelector<HTMLElement>('.keys-ok, .keys-add') ?? row?.querySelector<HTMLElement>('button'))?.focus();
     }
     return n;
   }
@@ -95,7 +105,7 @@ export class KeysSection {
       mark.title = 'Alterado no config.toml';
       const reset = h('button', 'prefs-reset keys-restore', '↺ Padrão');
       reset.title = `Voltar ao padrão (${r.default.map(formatChord).join(', ') || 'sem atalho'})`;
-      reset.addEventListener('click', () => this.change({ [r.action]: null }, r.action));
+      reset.addEventListener('click', () => { this.focusAction = r.action; this.change({ [r.action]: null }, r.action); });
       top.append(mark, reset);
     }
     const ctl = h('div', 'prefs-ctl');
@@ -110,7 +120,7 @@ export class KeysSection {
         const chip = h('span', 'keychip', formatChord(k));
         const x = h('button', 'keychip-x', '×');
         x.setAttribute('aria-label', `Remover ${formatChord(k)}`);
-        x.addEventListener('click', () => this.change(removeChord(this.state, r.action, k), r.action));
+        x.addEventListener('click', () => { this.focusAction = r.action; this.change(removeChord(this.state, r.action, k), r.action); });
         chip.append(x);
         ctl.append(chip);
       }
@@ -135,7 +145,7 @@ export class KeysSection {
       out.push(h('span', 'keys-ask', `Já usado em ${label}. Substituir?`));
     }
     if (a.reserved) out.push(h('span', 'keys-ask', `Os programas no terminal deixam de receber ${key}.`));
-    const ok = h('button', 'prefs-btn', a.owner ? 'Substituir' : 'Usar mesmo assim');
+    const ok = h('button', 'prefs-btn keys-ok', a.owner ? 'Substituir' : 'Usar mesmo assim');
     ok.addEventListener('click', () => { this.ask = undefined; this.change(addChord(this.state, a.action, a.chord), a.action); });
     const cancel = h('button', 'prefs-reset', 'Cancelar');
     cancel.addEventListener('click', () => { this.ask = undefined; this.focusAction = a.action; this.redraw(); });
@@ -146,6 +156,7 @@ export class KeysSection {
   private start(action: string): void {
     this.stop();
     this.capturing = action;
+    this.focusAction = action;
     this.listening = true;
     document.addEventListener('keydown', this.onKeyDown, true);
     this.redraw();

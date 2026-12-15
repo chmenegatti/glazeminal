@@ -262,6 +262,7 @@ export class PrefsView {
     e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (this.keysSec.escape()) return;
       if (this.search && this.search.value) { this.search.value = ''; this.render(); this.search.focus(); } else this.close();
       return;
     }
@@ -396,6 +397,8 @@ export class PrefsView {
     body.replaceChildren();
     this.rows.clear();
     const m = this.msg;
+    // captura só vive com a lista de atalhos na tela
+    if (!m || m.state.error || (!q.trim() && this.section !== 'atalhos')) this.keysSec.stop();
     if (!m) { body.append(h('p', 'prefs-empty', 'Carregando…')); return; }
     if (m.state.error) {
       const box = h('div', 'prefs-error');
@@ -408,7 +411,6 @@ export class PrefsView {
       return;
     }
     const searching = q.trim() !== '';
-    if (!searching && this.section !== 'atalhos') this.keysSec.stop();
     if (!searching && this.section === 'perfis') { this.buildProfiles(body); return; }
     if (!searching && this.section === 'atalhos') { this.keysSec.build(body); return; }
     const list = searching ? filterFields(FIELDS, q) : FIELDS.filter((f) => f.section === this.section);

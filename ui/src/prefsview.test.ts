@@ -434,3 +434,66 @@ describe('PrefsView: atalhos', () => {
     expect(row('search')).not.toBeNull();
   });
 });
+
+describe('PrefsView: atalhos, foco e Esc', () => {
+  let sent: Record<string, unknown>[];
+  let v: PrefsView;
+  const keyState = (over: Record<string, string[]> = {}) =>
+    Object.keys(DEFAULT_KEYS).sort().map((action) => ({
+      action, keys: over[action] ?? DEFAULT_KEYS[action], default: DEFAULT_KEYS[action], inFile: action in over,
+    }));
+  const kmsg = (over?: Record<string, string[]>, error?: string): PrefsMsg => ({
+    state: { fields: [], themes: [], path: '', keys: keyState(over), error },
+    fonts: { mono: [], all: [], ok: true },
+  });
+  const row = (a: string) => document.querySelector<HTMLElement>(`.keys-row[data-action="${a}"]`)!;
+  const keysSent = () => sent.filter((m) => m.t === 'keys-set');
+  const press = (init: KeyboardEventInit) =>
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+
+  beforeEach(() => {
+    sent = [];
+    v = new PrefsView((m) => sent.push(m as Record<string, unknown>), () => ({}), () => {});
+    v.open('atalhos');
+    v.update(kmsg());
+  });
+  afterEach(() => { v.close(); document.body.replaceChildren(); });
+
+  it('depois da resposta o foco fica na tela e Esc fecha', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.focus();
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    press({ key: 'F9', code: 'F9', ctrlKey: true, shiftKey: true });
+    v.update(kmsg({ zoom: ['ctrl+shift+x', 'ctrl+shift+f9'] }));
+    expect(document.activeElement).not.toBe(document.body);
+    press({ key: 'Escape', code: 'Escape' });
+    expect(v.isOpen).toBe(false);
+  });
+
+  it('× mantém o foco na linha', () => {
+    const x = row('split_right').querySelector<HTMLButtonElement>('[aria-label="Remover Ctrl+Alt+R"]')!;
+    x.focus();
+    x.click();
+    v.update(kmsg({ split_right: ['ctrl+shift+e'] }));
+    expect(row('split_right').contains(document.activeElement)).toBe(true);
+  });
+
+  it('Esc na pergunta cancela sem fechar', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.focus();
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    press({ key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true });
+    expect(row('zoom').contains(document.activeElement)).toBe(true);
+    press({ key: 'Escape', code: 'Escape' });
+    expect(v.isOpen).toBe(true);
+    expect(row('zoom').textContent).not.toContain('Já usado');
+    expect(keysSent()).toEqual([]);
+  });
+
+  it('config quebrada no meio da captura encerra a captura', () => {
+    row('zoom').querySelector<HTMLButtonElement>('.keys-add')!.click();
+    v.update(kmsg(undefined, 'erro de sintaxe'));
+    const e = new KeyboardEvent('keydown', { key: 'F9', code: 'F9', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(keysSent()).toEqual([]);
+  });
+});
