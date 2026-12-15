@@ -19,7 +19,7 @@ export function formatChord(chord: string): string {
 
 type Spec = [label: string, actionOrKeys: string | string[]];
 
-const SECTIONS: [string, Spec[]][] = [
+export const HELP_SECTIONS: [string, Spec[]][] = [
   ['Abas e painéis', [
     ['Nova aba', 'new_tab'],
     ['Fechar o painel', 'close'],
@@ -81,7 +81,7 @@ const SECTIONS: [string, Spec[]][] = [
 
 /** Seções da ajuda com as teclas de keys (a config em vigor). */
 export function helpSections(keys: Record<string, string[]>): HelpSection[] {
-  return SECTIONS.map(([title, specs]) => ({
+  return HELP_SECTIONS.map(([title, specs]) => ({
     title,
     rows: specs.map(([label, a]) => typeof a === 'string'
       ? { label, action: a, keys: (keys[a] ?? []).map(formatChord) }
