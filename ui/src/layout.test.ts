@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dividers, gridOf, paneRects, type NodeSnap, leavesOf } from './layout';
+import { dividers, GUTTER, gridOf, paneRects, type NodeSnap, leavesOf } from './layout';
 
 const H = (a: NodeSnap, b: NodeSnap, ratio = 0.5): NodeSnap => ({ dir: 0, ratio, a, b });
 const V = (a: NodeSnap, b: NodeSnap, ratio = 0.5): NodeSnap => ({ dir: 1, ratio, a, b });
@@ -54,11 +54,15 @@ describe('dividers aninhados na mesma direção', () => {
 });
 
 describe('gridOf', () => {
+  it('desconta a margem dos blocos (GUTTER)', () => {
+    expect(GUTTER).toBe(4);
+    expect(gridOf({ x: 0, y: 0, w: 84, h: 20 }, { w: 10, h: 10 }).cols).toBe(8);
+  });
   it('nunca menos que 2×1', () => {
     expect(gridOf({ x: 0, y: 0, w: 5, h: 5 }, { w: 8, h: 17 })).toEqual({ cols: 2, rows: 1 });
   });
   it('arredonda para baixo', () => {
-    expect(gridOf({ x: 0, y: 0, w: 801, h: 340 }, { w: 8, h: 17 })).toEqual({ cols: 100, rows: 20 });
+    expect(gridOf({ x: 0, y: 0, w: 805, h: 340 }, { w: 8, h: 17 })).toEqual({ cols: 100, rows: 20 });
   });
 });
 
