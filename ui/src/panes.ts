@@ -10,6 +10,7 @@ import { keepZoom } from './prefs';
 import { PrefsView, type ExportMsg, type ImportMsg, type PrefsMsg } from './prefsview';
 import { ProfileSwitchView } from './profileswitchview';
 import { ThemeSwitchView } from './themeswitchview';
+import { CommandPaletteView } from './commandview';
 import { themeNotice } from './themeswitch';
 import type { SectionId } from './prefs';
 import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
@@ -157,12 +158,16 @@ export class Panes {
 
   private themes = new ThemeSwitchView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus());
 
+  private palette = new CommandPaletteView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus(),
+    (id) => this.runAction(id), (s) => this.openPrefs(s));
+
   /** Ctrl+, : abre a tela de preferências (ou traz o foco de volta a ela) */
   openPrefs(section?: SectionId): void {
     this.help?.destroy();
     this.help = undefined;
     this.switcher.close();
     this.themes.close();
+    this.palette.close();
     this.prefs.open(section);
   }
 
@@ -172,6 +177,7 @@ export class Panes {
     this.help = undefined;
     this.prefs.close();
     this.themes.close();
+    this.palette.close();
     this.switcher.open();
   }
 
@@ -181,16 +187,27 @@ export class Panes {
     this.help = undefined;
     this.prefs.close();
     this.switcher.close();
+    this.palette.close();
     this.themes.open();
+  }
+
+  /** Ctrl+Shift+P : paleta de comandos */
+  openPalette(): void {
+    this.help?.destroy();
+    this.help = undefined;
+    this.prefs.close();
+    this.switcher.close();
+    this.themes.close();
+    this.palette.open();
   }
 
   /** foco ao voltar à janela com uma camada (preferências, perfis) aberta */
   modalFocus(): HTMLElement | null {
-    return this.prefs.focusTarget() ?? this.switcher.focusTarget() ?? this.themes.focusTarget();
+    return this.prefs.focusTarget() ?? this.switcher.focusTarget() ?? this.themes.focusTarget() ?? this.palette.focusTarget();
   }
 
   /** config recarregada ou aviso novo: as camadas releem o estado */
-  refreshPrefs(): void { this.prefs.refresh(); this.switcher.refresh(); this.themes.refresh(); }
+  refreshPrefs(): void { this.prefs.refresh(); this.switcher.refresh(); this.themes.refresh(); this.palette.refresh(); }
 
   /** botão direito no painel v: menu no ponto (x, y) */
   contextMenu(v: PaneView, x: number, y: number, at: MenuAt): void {
@@ -257,6 +274,10 @@ export class Panes {
       if (e.type === 'keydown') this.swallow.add(e.code);
       return this.themes.key(e);
     }
+    if (this.palette.isOpen) {
+      if (e.type === 'keydown') this.swallow.add(e.code);
+      return this.palette.key(e);
+    }
     if (this.menu.isOpen) {
       if (e.type === 'keydown') this.swallow.add(e.code);
       return this.menu.key(e);
@@ -306,6 +327,7 @@ export class Panes {
         this.prefs.update(c as unknown as PrefsMsg);
         this.switcher.update(c as unknown as PrefsMsg);
         this.themes.update(c as unknown as PrefsMsg);
+        this.palette.update(c as unknown as PrefsMsg);
         { // troca de tema recusada com as camadas fechadas: avisa no canto
           const w = (c as unknown as PrefsMsg).warning;
           if (w?.key === 'theme.name' && !this.prefs.isOpen) showNotice(themeNotice(w));

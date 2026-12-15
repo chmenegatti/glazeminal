@@ -163,6 +163,10 @@ Com `restore_session = true` (padrão), fechar a janela e abrir de novo traz de 
 - **Hints (Ctrl+Shift+H):** rótulos sobre URLs, caminhos, hashes git e IPs da tela. A letra abre (URL ou caminho que existe), Shift+letra copia, Esc cancela.
 - **Abrir:** só abre `http`, `https`, `mailto`, `file` e caminhos que existem (relativos ao diretório do painel), com o programa padrão do desktop (`xdg-open`). Um link com outro esquema (por exemplo `javascript:` vindo de um arquivo exibido com `cat`) não abre e mostra um aviso.
 
+## Paleta de comandos
+
+Ctrl+Shift+P (ação `command_palette`) abre uma lista com filtro de tudo que o terminal faz: as ações (com o atalho ao lado), `Tema: …`, `Perfil: …` e `Preferências: …` (abre a tela na seção). A busca ignora acento e maiúsculas e aceita letras faltando ("nva aba" acha "Nova aba"). Com o filtro vazio, as últimas ações escolhidas ficam no topo enquanto a janela estiver aberta. Escolher um tema grava direto (a prévia fica na lista do Ctrl+Shift+.). Enter escolhe; Esc ou o próprio atalho fecham.
+
 ## Tela de preferências
 
 **Ctrl+,** (ou "Preferências…" no menu do botão direito) abre um painel à direita com as seções Geral, Aparência, Perfis e Atalhos (esta descrita em [Atalhos](#atalhos)):
