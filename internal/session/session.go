@@ -409,6 +409,19 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 		}
 	case "copy":
 		s.send(bridge.EncodeControl(map[string]any{"t": "copy", "pane": s.o.Pane, "text": s.scr.SelectionText()}))
+	case "copy-output": // bloco do comando na linha clicada; sem sel, o último comando
+		row := -1
+		if m.Sel != nil {
+			row = max(m.Sel.Row, 0)
+		}
+		switch text, ok := s.scr.OutputText(row); {
+		case !ok:
+			s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Nenhum comando aqui"}))
+		case text == "":
+			s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Comando sem saída"}))
+		default:
+			s.send(bridge.EncodeControl(map[string]any{"t": "copy", "pane": s.o.Pane, "text": text}))
+		}
 	case "ack":
 		s.mu.Lock()
 		s.inflight = max(s.inflight-m.N, 0)

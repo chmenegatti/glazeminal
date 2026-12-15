@@ -127,6 +127,15 @@ func TestDefaultSplitAlternatives(t *testing.T) {
 	}
 }
 
+func TestCopyOutputDefault(t *testing.T) {
+	if got, ok := Default().Keys["copy_output"]; !ok || len(got) != 0 {
+		t.Fatalf("copy_output = %q, %v", got, ok)
+	}
+	if !slices.Contains(Actions, "copy_output") {
+		t.Fatal("copy_output fora de Actions")
+	}
+}
+
 func TestCommandPaletteDefault(t *testing.T) {
 	if got := Default().Keys["command_palette"]; len(got) != 1 || got[0] != "ctrl+shift+p" {
 		t.Fatalf("command_palette = %q", got)

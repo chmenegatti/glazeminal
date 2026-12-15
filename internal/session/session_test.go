@@ -595,3 +595,27 @@ func TestCopyLinkMsg(t *testing.T) {
 	s.Handle(bridge.ClientMsg{T: "copy-link", Sel: &bridge.SelMsg{Op: "open", Col: 10, Row: 0}})
 	waitFor(t, "URL solta copiada", func() bool { return strings.Contains(copied(), "https://y.test/b") })
 }
+
+func TestCopyOutput(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033]133;A\007$ ls\r\n\033]133;C\007a\r\nb\r\n\033]133;D;2\007\033]133;A\007$ '; sleep 3`}, Cols: 40, Rows: 6, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "b") })
+	s.Handle(bridge.ClientMsg{T: "copy-output", Sel: &bridge.SelMsg{Op: "open", Row: 1}})
+	waitFor(t, "saída copiada", func() bool { return k.hasControl(`"t":"copy"`, `"text":"a\nb"`) })
+	s.Handle(bridge.ClientMsg{T: "copy-output"})
+	waitFor(t, "último comando", func() bool { return k.hasControl(`"t":"copy"`, `"text":"a\nb"`) })
+
+	n := newSink()
+	p, err := Start(Options{Cmd: []string{"sh", "-c", `printf 'oi'; sleep 3`}, Cols: 40, Rows: 3, Out: n.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	waitFor(t, "oi", func() bool { return strings.Contains(p.scr.Dump(), "oi") })
+	p.Handle(bridge.ClientMsg{T: "copy-output", Sel: &bridge.SelMsg{Op: "open", Row: 0}})
+	waitFor(t, "aviso", func() bool { return n.hasControl(`"t":"toast"`, "Nenhum comando aqui") })
+}

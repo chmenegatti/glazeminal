@@ -39,6 +39,7 @@ export const HELP_SECTIONS: [string, Spec[]][] = [
   ['Texto e histórico', [
     ['Copiar a seleção', 'copy'],
     ['Colar', 'paste'],
+    ['Copiar saída do último comando', 'copy_output'],
     ['Rolar o histórico uma página', ['Shift+PageUp', 'Shift+PageDown']],
     ['Buscar no histórico', 'search'],
     ['Prompt anterior', 'prompt_prev'],
