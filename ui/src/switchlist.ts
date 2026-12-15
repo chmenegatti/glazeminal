@@ -28,6 +28,8 @@ export abstract class SwitchList<T extends { label: string; active: boolean }> {
   private notified?: T; // último item passado a onSelect
   private primed = false; // já houve a seleção inicial depois de carregar
   protected loaded = false;
+  /** seleção inicial no item ativo (listas de troca); a paleta começa no primeiro */
+  protected startAtActive = true;
 
   constructor(
     private opts: SwitchListOpts,
@@ -130,7 +132,7 @@ export abstract class SwitchList<T extends { label: string; active: boolean }> {
     // seleção inicial (e depois de filtrar): o ativo, senão o primeiro
     if (this.sel < 0 || this.sel >= this.items.length) {
       const a = this.items.findIndex((i) => i.active);
-      this.sel = a >= 0 && !this.input.value.trim() ? a : 0;
+      this.sel = this.startAtActive && a >= 0 && !this.input.value.trim() ? a : 0;
     }
     // a primeira seleção depois de carregar não é ação da pessoa
     if (!this.primed) { this.primed = true; this.notified = this.items[this.sel]; }
