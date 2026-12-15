@@ -4,8 +4,8 @@ import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
 import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type MenuAt, type PaneView } from './input';
 import { chordOf, DEFAULT_KEYS, Keymap, windowAction } from './keys';
-import { ContextMenu, menuItems, urlAt } from './contextmenu';
-import { HelpOverlay } from './help';
+import { appMenuItems, ContextMenu, menuItems, urlAt } from './contextmenu';
+import { formatChord, HelpOverlay } from './help';
 import { keepZoom } from './prefs';
 import { PrefsView, type PrefsMsg } from './prefsview';
 import { ProfileSwitchView } from './profileswitchview';
@@ -50,6 +50,7 @@ export class Panes {
   ) {
     // clique na barra não tira o foco do textarea (o teclado segue no painel)
     tabbar.addEventListener('mousedown', (e) => e.preventDefault());
+    this.buildToolbar();
     new ResizeObserver(() => {
       clearTimeout(this.resizeTimer);
       this.resizeTimer = window.setTimeout(() => this.relayout(), 50);
@@ -144,6 +145,9 @@ export class Panes {
   private keys: Record<string, string[]> = DEFAULT_KEYS; // atalhos em vigor (ajuda)
   private help?: HelpOverlay;
   private menu = new ContextMenu();
+  private strip = document.createElement('div');
+  private tbButtons: HTMLButtonElement[] = [];
+  private menuWasOpen = false;
   private prefs = new PrefsView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus());
 
   private switcher = new ProfileSwitchView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus(),
@@ -295,6 +299,7 @@ export class Panes {
     this.config = c;
     setKeymap(new Keymap(c.keys));
     this.keys = c.keys;
+    this.updateToolbarTitles();
     this.selection = c.selection;
     const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
     this.area.style.background = hex(c.background); // o padding fica na cor do tema
@@ -431,8 +436,71 @@ export class Panes {
     this.divs.push(el);
   }
 
+  /** barra: [+][split →][split ↓] | abas | [busca][☰] */
+  private buildToolbar(): void {
+    const left = document.createElement('div');
+    left.className = 'tb-group tb-left';
+    const right = document.createElement('div');
+    right.className = 'tb-group tb-right';
+    this.strip.className = 'tabstrip';
+    const btn = (id: string, icon: string, act: () => void) => {
+      const b = document.createElement('button');
+      b.className = 'tb-btn';
+      b.dataset.id = id;
+      b.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${icon}</svg>`;
+      b.addEventListener('click', act);
+      this.tbButtons.push(b);
+      return b;
+    };
+    const onPane = (f: (v: PaneView) => void) => () => { const v = this.focused(); if (v) f(v); };
+    left.append(
+      btn('new_tab', ICONS.plus, () => this.ctx.send({ t: 'action', action: 'new-tab' })),
+      btn('split_right', ICONS.splitRight, onPane((v) => this.runMenu(v, 'split_right', NO_AT))),
+      btn('split_down', ICONS.splitDown, onPane((v) => this.runMenu(v, 'split_down', NO_AT))),
+    );
+    const menuBtn = btn('menu', ICONS.menu, () => {
+      const was = this.menuWasOpen;
+      this.menuWasOpen = false;
+      if (was) return; // o clique que fechou o ☰ não reabre
+      const r = this.tabbar.getBoundingClientRect();
+      menuBtn.classList.add('open');
+      this.menu.open(window.innerWidth, r.bottom, appMenuItems(this.keys), (id) => this.runApp(id),
+        () => { menuBtn.classList.remove('open'); this.kb?.focus(); });
+    });
+    // pointerdown vem antes do mousedown que fecha o menu aberto
+    menuBtn.addEventListener('pointerdown', () => {
+      this.menuWasOpen = this.menu.isOpen && menuBtn.classList.contains('open');
+    });
+    right.append(btn('search', ICONS.search, onPane((v) => {
+      const bar = this.entries.get(v.pane)?.search;
+      if (bar?.isOpen) bar.dismiss(); else this.openSearch(v);
+    })), menuBtn);
+    this.tabbar.replaceChildren(left, this.strip, right);
+    this.updateToolbarTitles();
+  }
+
+  /** item do menu ☰: hints é do painel focado, o resto é da janela */
+  private runApp(id: string): void {
+    switch (id) {
+      case 'hints': { const v = this.focused(); if (v) this.ctx.send({ t: 'hints', pane: v.pane }); return; }
+      case 'help': this.toggleHelp(); return;
+      case 'preferences': this.openPrefs(); return;
+      case 'profile_switch': this.openProfiles(); return;
+      case 'open_config': this.ctx.send({ t: 'action', action: 'open-config' }); return;
+    }
+  }
+
+  /** tooltips com o primeiro atalho configurado de cada ação */
+  private updateToolbarTitles(): void {
+    for (const b of this.tbButtons) {
+      const id = b.dataset.id!;
+      const chord = this.keys[id]?.[0];
+      b.title = TB_LABELS[id] + (chord ? ` (${formatChord(chord)})` : '');
+    }
+  }
+
   private drawTabs(): void {
-    const bar = this.tabbar;
+    const bar = this.strip;
     bar.replaceChildren();
     this.snap.tabs.forEach((t, i) => {
       const b = document.createElement('div');
@@ -452,11 +520,20 @@ export class Panes {
       b.addEventListener('mousedown', () => this.ctx.send({ t: 'action', action: 'tab', tab: i }));
       bar.appendChild(b);
     });
-    const plus = document.createElement('button');
-    plus.className = 'newtab';
-    plus.textContent = '+';
-    plus.title = 'Nova aba (Ctrl+Shift+T)';
-    plus.addEventListener('click', () => this.ctx.send({ t: 'action', action: 'new-tab' }));
-    bar.appendChild(plus);
   }
 }
+
+const NO_AT: MenuAt = { col: 0, row: 0, link: 0, text: '' };
+
+const TB_LABELS: Record<string, string> = {
+  new_tab: 'Nova aba', split_right: 'Dividir à direita', split_down: 'Dividir abaixo',
+  search: 'Buscar', menu: 'Menu',
+};
+
+const ICONS = {
+  plus: '<path d="M8 3v10M3 8h10"/>',
+  splitRight: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M8 3.5v9"/>',
+  splitDown: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M2.5 8h11"/>',
+  search: '<circle cx="7" cy="7" r="4"/><path d="M10 10l3.5 3.5"/>',
+  menu: '<path d="M3 4.5h10M3 8h10M3 11.5h10"/>',
+};

@@ -49,6 +49,20 @@ export function menuItems(keys: Record<string, string[]>, st: MenuState): MenuIt
   return out;
 }
 
+const APP_IDS = ['profile_switch', 'preferences', 'open_config', 'sep', 'hints', 'help'];
+
+/** Itens do menu ☰ da barra: o que não tem botão próprio, com atalhos. */
+export function appMenuItems(keys: Record<string, string[]>): MenuItem[] {
+  return APP_IDS.map((id): MenuItem => {
+    if (id === 'sep') return 'sep';
+    const spec = SPECS.find((s) => s !== 'sep' && s[0] === id) as [string, string];
+    const it: MenuItem = { id, label: spec[1] };
+    const chord = keys[id]?.[0];
+    if (chord) it.chord = formatChord(chord);
+    return it;
+  });
+}
+
 /** Botão direito abre o menu; se o app pediu mouse, só com Shift. */
 export function rightClickOpensMenu(e: { button: number; shiftKey: boolean }, appMouse: boolean): boolean {
   return e.button === 2 && (!appMouse || e.shiftKey);
