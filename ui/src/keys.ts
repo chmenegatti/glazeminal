@@ -89,6 +89,12 @@ export function windowAction(name: string): WindowAction | null {
   return a && typeof a !== 'string' ? a : null;
 }
 
+/** Atalho local (fonte, colar, busca…) de um nome do [keys], ou null. */
+export function shortcutFor(name: string): Shortcut | null {
+  const a = ACTIONS[name];
+  return typeof a === 'string' ? a : null;
+}
+
 export class Keymap {
   private byChord = new Map<string, WindowAction | Shortcut>();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordOf, DEFAULT_KEYS, Keymap } from './keys';
+import { chordOf, DEFAULT_KEYS, Keymap, shortcutFor } from './keys';
 import { actionFor, keyEventToMsg, setKeymap } from './input';
 
 type KE = Partial<KeyboardEvent>;
@@ -66,5 +66,14 @@ describe('preferências', () => {
     expect(DEFAULT_KEYS.preferences).toEqual(['ctrl+comma']);
     expect(chordOf(ev({ code: 'Comma', ctrlKey: true }))).toBe('ctrl+comma');
     expect(new Keymap(DEFAULT_KEYS).action(ev({ code: 'Comma', ctrlKey: true }))).toBe('preferences');
+  });
+});
+
+describe('shortcutFor', () => {
+  it('nome do [keys] → atalho local, ou null', () => {
+    expect(shortcutFor('font_up')).toBe('fontUp');
+    expect(shortcutFor('command_palette')).toBe('commandPalette');
+    expect(shortcutFor('split_right')).toBeNull();
+    expect(shortcutFor('nada')).toBeNull();
   });
 });
