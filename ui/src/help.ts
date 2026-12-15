@@ -101,7 +101,7 @@ export const HELP_NOTES = [
 export class HelpOverlay {
   private el: HTMLDivElement;
 
-  constructor(keys: Record<string, string[]>, private onClose: () => void) {
+  constructor(keys: Record<string, string[]>, private onClose: () => void, version = '') {
     this.el = document.createElement('div');
     this.el.className = 'help-overlay';
     this.el.addEventListener('mousedown', (e) => {
@@ -156,9 +156,20 @@ export class HelpOverlay {
       notes.appendChild(li);
     }
     box.appendChild(notes);
+    if (version) {
+      const v = document.createElement('p');
+      v.className = 'help-version';
+      v.textContent = `Glazeminal ${version}`;
+      box.appendChild(v);
+    }
     this.el.appendChild(box);
     document.body.appendChild(this.el);
   }
 
   destroy(): void { this.el.remove(); }
+}
+
+/** versão do app, que o Go põe na URL da página (?v=…); vazia no webrun */
+export function appVersion(search: string): string {
+  return new URLSearchParams(search).get('v') ?? '';
 }

@@ -97,6 +97,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 }
 .help-notes { margin: 6px 0 0; padding: 12px 0 0 18px; border-top: 1px solid #3a3a3a; color: #aaa; font-size: 12px; }
 .help-notes li { margin-bottom: 4px; }
+.help-version { margin: 10px 0 0; color: #777; font-size: 11px; text-align: right; }
 
 .ctxmenu {
   position: fixed; z-index: 30; min-width: 230px; padding: 4px 0;
