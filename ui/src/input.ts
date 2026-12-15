@@ -1,6 +1,6 @@
 // Entrada do front: teclado (com IME e dead keys via textarea), atalhos
 // locais, mouse (relato ou seleção), roda, foco e resize.
-import { rightClickOpensMenu } from './contextmenu';
+import { rightClickOpensMenu, urlSpan } from './contextmenu';
 import { DEFAULT_KEYS, Keymap } from './keys';
 import type { Renderer } from './renderer';
 
@@ -373,14 +373,15 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     pending = mode === 0 && !e.altKey ? c : null;
   }, opt);
 
-  // Ctrl sobre um hyperlink OSC 8: sublinha o link e mostra a mãozinha
+  // mouse sobre um link (OSC 8 ou URL no texto) sublinha; com Ctrl, mãozinha
   canvas.addEventListener('mousemove', (e) => {
     const c = cell(e);
-    const id = e.ctrlKey && !e.shiftKey ? r.linkAt(c.col, c.row) : 0;
-    r.setHoverLink(id);
-    canvas.style.cursor = id ? 'pointer' : modes.mouse ? 'default' : 'text';
+    const h = hoverAt(r.linkAt(c.col, c.row), r.rowText(c.row), c.col, e.ctrlKey && !e.shiftKey);
+    r.setHoverLink(h.link);
+    r.setHoverSpan(h.span ? { row: c.row, ...h.span } : null);
+    canvas.style.cursor = h.pointer ? 'pointer' : modes.mouse ? 'default' : 'text';
   }, opt);
-  canvas.addEventListener('mouseleave', () => r.setHoverLink(0), opt);
+  canvas.addEventListener('mouseleave', () => { r.setHoverLink(0); r.setHoverSpan(null); }, opt);
 
   window.addEventListener('mousemove', (e) => {
     const owns = pressed >= 0 || selecting || pending !== null || e.target === canvas;
@@ -439,4 +440,12 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     send({ t: 'scroll', delta: -n });
   }, { passive: false, signal: ac.signal });
   return () => ac.abort();
+}
+
+/** O que o mouse sobre (col) sublinha: o link OSC 8 da célula ou a URL solta
+ * da linha; a mãozinha só com Ctrl, que é quando o clique abre. */
+export function hoverAt(link: number, row: string, col: number, ctrl: boolean):
+  { link: number; span: { start: number; end: number } | null; pointer: boolean } {
+  const span = link ? null : urlSpan(row, col);
+  return { link, span, pointer: ctrl && (link !== 0 || span !== null) };
 }

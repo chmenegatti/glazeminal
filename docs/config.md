@@ -118,7 +118,7 @@ Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o pa
 
 No GNOME/Ubuntu, Ctrl+Alt+D é "mostrar área de trabalho" e não chega ao terminal; use Ctrl+Shift+O. Shift+PageUp e Shift+PageDown rolam o histórico e não são configuráveis.
 
-Ctrl+clique (abrir link) não é configurável: abre ao soltar, se o mouse não andou (Ctrl+arrastar seleciona normalmente). Com um programa que usa o mouse (vim, htop), o Ctrl+clique só abre links OSC 8; nos outros casos o clique vai ao programa. Na tela alternativa (vim, micro, less) Ctrl+Shift+↑/↓ vão para o programa.
+Ctrl+clique (abrir link) não é configurável: abre ao soltar, se o mouse não andou (Ctrl+arrastar seleciona normalmente). Passar o mouse sobre um link o sublinha; com Ctrl, o cursor vira a mãozinha. Com um programa que usa o mouse (vim, htop), o Ctrl+clique só abre links OSC 8; nos outros casos o clique vai ao programa. Na tela alternativa (vim, micro, less) Ctrl+Shift+↑/↓ vão para o programa.
 
 O padrão dos hints é Ctrl+Shift+H porque no GNOME com IBus o Ctrl+Shift+U abre a digitação de caractere Unicode.
 

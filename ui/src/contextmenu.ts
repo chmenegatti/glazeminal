@@ -186,12 +186,15 @@ const URL_RE = /\b(?:https?:\/\/|mailto:|file:\/\/)[^\s"'<>`]+/g;
  * link; caminhos de arquivo continuam no Ctrl+clique e nos hints). Colunas
  * contam caracteres, como o rowText do renderer. */
 export function urlAt(row: string, col: number): boolean {
-  const chars = Array.from(row);
-  const text = chars.join('');
-  for (const m of text.matchAll(URL_RE)) {
-    const start = Array.from(text.slice(0, m.index)).length;
-    const len = Array.from(m[0]).length;
-    if (col >= start && col < start + len) return true;
+  return urlSpan(row, col) !== null;
+}
+
+/** Colunas [start, end) da URL solta sob a coluna col, ou null. */
+export function urlSpan(row: string, col: number): { start: number; end: number } | null {
+  for (const m of row.matchAll(URL_RE)) {
+    const start = Array.from(row.slice(0, m.index)).length;
+    const end = start + Array.from(m[0]).length;
+    if (col >= start && col < end) return { start, end };
   }
-  return false;
+  return null;
 }
