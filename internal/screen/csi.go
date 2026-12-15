@@ -290,6 +290,9 @@ func (s *Screen) eraseDisplay(mode int) {
 		for _, l := range s.lines {
 			l.resetMarks() // clear: os blocos que estavam na tela somem com ela
 		}
+		// o shell redesenha o prompt sem 133;A (Ctrl+L): o próximo comando
+		// não pode pegar um prompt antigo do histórico
+		s.blockFloor = s.pushed
 		s.dropMatches()
 	case 3:
 		s.clearScrollback()

@@ -11,11 +11,31 @@ func (s *Screen) firstAbs() int64 { return s.pushed - int64(s.sb.n) }
 // lastAbs é a última linha absoluta da tela.
 func (s *Screen) lastAbs() int64 { return s.pushed + int64(s.rows) - 1 }
 
-// promptAbove acha o prompt mais próximo em abs ou acima (histórico incluso).
+// promptAbove acha o prompt mais próximo em abs ou acima (histórico incluso),
+// sem passar de um clear (blockFloor).
 func (s *Screen) promptAbove(abs int64) (int64, *Line) {
-	for a := min(abs, s.lastAbs()); a >= s.firstAbs(); a-- {
+	for a := min(abs, s.lastAbs()); a >= max(s.firstAbs(), s.blockFloor); a-- {
 		if l := s.lineAt(a); l != nil && l.Prompt {
 			return a, l
+		}
+	}
+	return 0, nil
+}
+
+// runningAbove acha o prompt cujo comando roda em abs ou acima, pulando
+// prompts sem comando (133;A sem token, de um ssh com integração própria);
+// para num comando já terminado ou num clear.
+func (s *Screen) runningAbove(abs int64) (int64, *Line) {
+	for a := min(abs, s.lastAbs()); a >= max(s.firstAbs(), s.blockFloor); a-- {
+		l := s.lineAt(a)
+		if l == nil || !l.Prompt {
+			continue
+		}
+		switch l.Cmd {
+		case CmdRunning:
+			return a, l
+		case CmdDone:
+			return 0, nil
 		}
 	}
 	return 0, nil

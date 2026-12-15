@@ -221,6 +221,7 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 		s.sb.push(l)
 	}
 	s.pushed = int64(s.sb.n)
+	s.blockFloor = 0 // numeração nova: o piso do clear não vale mais
 	s.sel.active = false
 	screen := out[start:]
 	if len(screen) > rows {

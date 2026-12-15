@@ -308,7 +308,8 @@ func (s *Screen) osc(data []byte) {
 				s.marks = true
 				s.lines[s.cur.y].Output = true
 				s.mark(s.cur.y)
-				if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil {
+				// só um prompt sem comando vira comando (não reabre um bloco antigo)
+				if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil && l.Cmd == CmdIdle {
 					l.Cmd, l.Exit = CmdRunning, 0
 					s.markAbs(abs)
 				}
@@ -320,7 +321,7 @@ func (s *Screen) osc(data []byte) {
 			tok := markToken(opts)
 			if tok == s.o.MarkToken {
 				s.marks = true
-				if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil && l.Cmd == CmdRunning {
+				if abs, l := s.runningAbove(s.pushed + int64(s.cur.y)); l != nil {
 					l.Cmd, l.Exit = CmdDone, exitByte(n)
 					s.markAbs(abs)
 				}
