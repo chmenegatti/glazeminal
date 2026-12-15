@@ -9,7 +9,7 @@ const KEY_NAMES: Record<string, string> = {
   left: '←', right: '→', up: '↑', down: '↓',
   pageup: 'PageUp', pagedown: 'PageDown', home: 'Home', end: 'End', tab: 'Tab',
   enter: 'Enter', space: 'Espaço', insert: 'Insert', delete: 'Delete',
-  equal: '=', minus: '-', comma: ',', plus: '+', escape: 'Esc', backspace: 'Backspace',
+  equal: '=', minus: '-', comma: ',', period: '.', plus: '+', escape: 'Esc', backspace: 'Backspace',
 };
 
 /** "ctrl+shift+t" → "Ctrl+Shift+T" */

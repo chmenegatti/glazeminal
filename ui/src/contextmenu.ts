@@ -24,6 +24,7 @@ const SPECS: Spec[] = [
   ['search', 'Buscar…'],
   ['hints', 'Hints'],
   ['profile_switch', 'Perfil…'],
+  ['theme_switch', 'Tema…'],
   ['preferences', 'Preferências…'],
   ['open_config', 'Abrir configuração…'],
   ['help', 'Ajuda'],
@@ -49,7 +50,7 @@ export function menuItems(keys: Record<string, string[]>, st: MenuState): MenuIt
   return out;
 }
 
-const APP_IDS = ['profile_switch', 'preferences', 'open_config', 'sep', 'hints', 'help'];
+const APP_IDS = ['profile_switch', 'theme_switch', 'preferences', 'open_config', 'sep', 'hints', 'help'];
 
 /** Itens do menu ☰ da barra: o que não tem botão próprio, com atalhos. */
 export function appMenuItems(keys: Record<string, string[]>): MenuItem[] {

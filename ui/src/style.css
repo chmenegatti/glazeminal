@@ -201,3 +201,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .prefs-input.invalid { border-color: #f14c4c; }
 .prefs-via { color: #9cdcfe; font-size: 12px; margin-top: 2px; }
 .prefs-link { background: none; border: 0; color: #4fc1ff; text-decoration: underline; padding: 0; font: inherit; cursor: pointer; }
+
+/* lista de troca de tema: amostra nas cores do tema */
+.tswitch-swatch { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 4px 8px; border-radius: 4px; font: 12px ui-monospace, monospace; }

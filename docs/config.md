@@ -63,6 +63,8 @@ Temas embutidos:
 - `solarized-escuro` e `solarized-claro`;
 - `catppuccin-mocha`, `tokyo-night`, `one-dark`.
 
+**Trocar tema:** **Ctrl+Shift+.** (ou "Tema…" no menu do botão direito ou no ☰) abre a lista de temas com filtro. As setas e o mouse mostram cada tema no terminal na hora, sem gravar nada; Enter grava e Esc (ou o próprio atalho) volta ao tema de antes. Se o perfil ativo define `theme.name`, a escolha vai para o perfil; senão, para o `config.toml`. Na tela de preferências, passar o mouse num tema da galeria também mostra a prévia.
+
 Para criar um tema, salve um arquivo em `~/.config/glazeminal/themes/<nome>.toml` e use `name = "<nome>"` em `[theme]`. Um arquivo com o nome de um tema embutido o substitui. Editar o tema em uso também aplica na hora.
 
 ```toml
@@ -108,6 +110,7 @@ Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o pa
 | `help` | F1 (janela com todos os atalhos em vigor) |
 | `preferences` | Ctrl+, (tela de preferências) |
 | `profile_switch` | Ctrl+Shift+, (lista de troca de perfil) |
+| `theme_switch` | Ctrl+Shift+. (lista de troca de tema com prévia) |
 
 No GNOME/Ubuntu, Ctrl+Alt+D é "mostrar área de trabalho" e não chega ao terminal; use Ctrl+Shift+O. Shift+PageUp e Shift+PageDown rolam o histórico e não são configuráveis.
 

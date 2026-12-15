@@ -7,6 +7,10 @@ const ev = (o: KE) => ({ type: 'keydown', repeat: false, isComposing: false, ctr
   altKey: false, metaKey: false, key: '', getModifierState: () => false, ...o }) as KeyboardEvent;
 
 describe('chordOf', () => {
+  it('ponto vira period (troca de tema)', () => {
+    expect(chordOf(ev({ code: 'Period', ctrlKey: true, shiftKey: true }))).toBe('ctrl+shift+period');
+    expect(DEFAULT_KEYS.theme_switch).toEqual(['ctrl+shift+period']);
+  });
   it('normaliza pelo code', () => {
     expect(chordOf(ev({ code: 'KeyT', ctrlKey: true, shiftKey: true }))).toBe('ctrl+shift+t');
     expect(chordOf(ev({ code: 'ArrowLeft', altKey: true }))).toBe('alt+left');
