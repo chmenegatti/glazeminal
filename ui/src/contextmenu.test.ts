@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { menuItems, nextIndex, rightClickOpensMenu, urlAt, type MenuItem } from './contextmenu';
+import { menuItems, nextIndex, rightClickOpensMenu, urlAt, type MenuItem, appMenuItems } from './contextmenu';
 import { DEFAULT_KEYS } from './keys';
+import { formatChord } from './help';
 
 const ids = (items: MenuItem[]) => items.map((i) => (i === 'sep' ? '|' : i.id));
 const item = (items: MenuItem[], id: string) => items.find((i) => i !== 'sep' && i.id === id) as Exclude<MenuItem, 'sep'>;
@@ -70,5 +71,20 @@ describe('urlAt', () => {
     expect(urlAt(row, 2)).toBe(false);
     expect(urlAt(row, 40)).toBe(true);
     expect(urlAt('', 0)).toBe(false);
+  });
+});
+
+describe('appMenuItems', () => {
+  it('opções da janela na ordem, sem o que tem botão próprio', () => {
+    const items = appMenuItems({});
+    expect(items.map((i) => (i === 'sep' ? 'sep' : i.id))).toEqual(
+      ['profile_switch', 'preferences', 'open_config', 'sep', 'hints', 'help']);
+    expect(items.filter((i) => i !== 'sep').map((i) => (i as { label: string }).label)).toEqual(
+      ['Perfil…', 'Preferências…', 'Abrir configuração…', 'Hints', 'Ajuda']);
+  });
+
+  it('mostra o atalho configurado', () => {
+    const it2 = appMenuItems({ preferences: ['ctrl+comma'] }).find((i) => i !== 'sep' && i.id === 'preferences');
+    expect(it2).toMatchObject({ chord: formatChord('ctrl+comma') });
   });
 });
