@@ -149,15 +149,45 @@ describe('PrefsView: editor de cores', () => {
   it('gravou: fecha sem voltar ao tema antigo; recusou: fica aberto com o aviso', () => {
     editBtn()!.click();
     document.querySelector<HTMLButtonElement>('.te-save')!.click();
-    v.update(state('dracula', { warning: { key: 'theme.edit', text: 'x' } }));
+    v.update(state('dracula', { warning: { key: 'theme.edit', text: 'x' }, reply: 'theme-save' }));
     expect(editor()).not.toBeNull();
     expect(document.querySelector('.te-warn')!.textContent).toBe('x');
     document.querySelector<HTMLButtonElement>('.te-save')!.click();
     sent = [];
-    v.update(state('dracula-copia'));
+    v.update(state('dracula-copia', { reply: 'theme-save' }));
     expect(editor()).toBeNull();
     expect(sent.filter((m) => m.t === 'theme-preview')).toEqual([]);
     expect(document.querySelector('.prefs-themes')).not.toBeNull();
+  });
+
+  it('resposta que não é do theme-save não resolve a gravação', () => {
+    editBtn()!.click();
+    document.querySelector<HTMLButtonElement>('.te-save')!.click();
+    v.update(state());
+    expect(editor()).not.toBeNull();
+    v.update(state('dracula', { warning: { key: 'theme.edit', text: 'tema "x" já existe' }, reply: 'theme-save' }));
+    expect(document.querySelector('.te-warn')!.textContent).toBe('tema "x" já existe');
+  });
+
+  it('gravou sem ativar: fecha e o aviso vai para a linha do tema', () => {
+    editBtn()!.click();
+    document.querySelector<HTMLButtonElement>('.te-save')!.click();
+    v.update(state('dracula', { warning: { key: 'theme.name', text: 'gravado como "x", mas não ativado: y' }, reply: 'theme-save' }));
+    expect(editor()).toBeNull();
+    expect(document.querySelector('.prefs-warn')!.textContent).toContain('não ativado');
+  });
+
+  it('sair da galeria de um perfil devolve a prévia do editor', () => {
+    editBtn()!.click();
+    const hx = document.querySelector<HTMLInputElement>('[data-key="bg"] .te-hex')!;
+    hx.value = '#123456';
+    hx.dispatchEvent(new Event('input'));
+    v.open('perfis');
+    const card = document.querySelector<HTMLElement>('.prefs-theme')!;
+    card.dispatchEvent(new MouseEvent('mouseenter'));
+    document.querySelector<HTMLElement>('.prefs-themes')!.dispatchEvent(new MouseEvent('mouseleave'));
+    const last = sent.filter((m) => m.t === 'theme-preview').at(-1)!;
+    expect((last.colors as { bg: number } | undefined)?.bg).toBe(0x123456);
   });
 
   it('editor de perfil não tem o botão', () => {

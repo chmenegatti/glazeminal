@@ -25,6 +25,7 @@ type prefsReply struct {
 		OK bool `json:"ok"`
 	} `json:"fonts"`
 	Warning *struct{ Key, Text, Profile string } `json:"warning"`
+	Reply   string                               `json:"reply"`
 }
 
 type prefsSink struct {

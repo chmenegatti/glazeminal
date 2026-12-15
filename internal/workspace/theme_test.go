@@ -206,3 +206,61 @@ func TestThemeSaveRefusedWarns(t *testing.T) {
 		t.Fatal("gravou config.toml")
 	}
 }
+
+// a recarga da config (watcher) não apaga a prévia do editor
+func TestThemePreviewSurvivesApply(t *testing.T) {
+	w, _, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	c := colorsOf(th["dracula"])
+	c.BG = 0x101010
+	w.Handle(bridge.ClientMsg{T: "theme-preview", Colors: c})
+	waitFor(t, "fundo editado", func() bool { return w.session(1).Palette().BG == 0x101010 })
+	w.Apply(dracula(t))
+	if bg := w.session(1).Palette().BG; bg != 0x101010 {
+		t.Fatalf("recarga apagou a prévia: BG %#x", bg)
+	}
+	w.Handle(previewMsg(""))
+	waitFor(t, "volta ao dracula", func() bool { return w.session(1).Palette().BG == 0x282a36 })
+}
+
+// Enter na lista grava: a prévia acaba e a recarga pinta o tema novo
+func TestThemeSetEndsPreview(t *testing.T) {
+	w, _, _ := newWSTheme(t)
+	th, _ := config.Themes("")
+	w.Handle(previewMsg("nord"))
+	waitFor(t, "nord", func() bool { return w.session(1).Palette().BG == th["nord"].BG })
+	w.Handle(bridge.ClientMsg{T: "theme-set", Value: json.RawMessage(`"one-dark"`)})
+	l := dracula(t)
+	l.Theme = th["one-dark"]
+	waitFor(t, "gravou", func() bool { w.Apply(l); return w.session(1).Palette().BG == th["one-dark"].BG })
+}
+
+func TestThemeSaveReplyTagged(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	th, _ := config.Themes("")
+	w.Handle(bridge.ClientMsg{T: "prefs-get"})
+	w.Handle(bridge.ClientMsg{T: "theme-save", Name: "Meu", Colors: colorsOf(th["dracula"])})
+	if r := k.next(t, 1); r.Reply != "" {
+		t.Fatalf("prefs-get marcado: %q", r.Reply)
+	}
+	if r := k.next(t, 2); r.Reply != "theme-save" {
+		t.Fatalf("theme-save sem marca: %q", r.Reply)
+	}
+}
+
+// gravou o arquivo mas não ativou (config.toml quebrado): aviso no tema
+func TestThemeSaveWrittenNotActivated(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[[[\n"), 0o644)
+	w, k := newWSPrefs(t, dir)
+	th, _ := config.Themes("")
+	w.Handle(bridge.ClientMsg{T: "theme-save", Name: "Meu", Colors: colorsOf(th["dracula"])})
+	r := k.next(t, 1)
+	if r.Warning == nil || r.Warning.Key != "theme.name" || !strings.Contains(r.Warning.Text, `gravado como "meu", mas não ativado`) {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "themes", "meu.toml")); err != nil {
+		t.Fatal(err)
+	}
+}

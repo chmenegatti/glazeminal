@@ -63,6 +63,9 @@ type Workspace struct {
 	// é um passo só, senão uma prévia que leu a config velha pinta por cima
 	// da recarregada. Fica por fora de w.mu (pego antes dele).
 	themeMu sync.Mutex
+	// preview é o tema em prévia (com themeMu): a recarga da config o mantém
+	// na tela até a prévia acabar ("" ou uma gravação de tema)
+	preview *config.Theme
 
 	mu     sync.Mutex
 	lay    *layout.Layout
@@ -483,6 +486,14 @@ func (w *Workspace) previewTheme(name string) {
 	w.previewWith(name, nil)
 }
 
+// endPreview esquece a prévia sem repintar: quem chama gravou um tema e a
+// recarga da config pinta o novo.
+func (w *Workspace) endPreview() {
+	w.themeMu.Lock()
+	w.preview = nil
+	w.themeMu.Unlock()
+}
+
 // previewWith é a prévia por nome ou, com c, pelas cores do editor.
 func (w *Workspace) previewWith(name string, c *bridge.ThemeColors) {
 	w.themeMu.Lock()
@@ -501,8 +512,11 @@ func (w *Workspace) previewWith(name string, c *bridge.ThemeColors) {
 		th, _ := config.Themes("")
 		l.Theme = th[l.Config.Theme.Name]
 	}
+	w.preview = nil
 	if c != nil {
 		l.Theme = config.Theme{Name: l.Theme.Name, FG: c.FG, BG: c.BG, Cursor: c.Cursor, SelBG: c.Selection, ANSI: c.ANSI}
+		t := l.Theme
+		w.preview = &t
 	} else if name != "" {
 		user := ""
 		if w.o.ConfigDir != "" {
@@ -514,6 +528,7 @@ func (w *Workspace) previewWith(name string, c *bridge.ThemeColors) {
 			return
 		}
 		l.Theme = t
+		w.preview = &t
 	}
 	p := l.Theme.Palette()
 	for _, s := range ss {
@@ -547,11 +562,16 @@ func (w *Workspace) Apply(l config.Loaded) {
 		ss = append(ss, s)
 	}
 	w.mu.Unlock()
-	p := l.Theme.Palette()
+	th := l.Theme         // w.cfg aponta para l: não mexer nele
+	if w.preview != nil { // prévia aberta: a config nova vale, o tema da prévia fica
+		th = *w.preview
+	}
+	p := th.Palette()
 	for _, s := range ss {
 		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
 	}
-	w.sendConfig()
+	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
+		Keys: l.Config.Keys, Selection: th.SelBG, BG: th.BG}))
 }
 
 // Notice mostra (ou, com "", esconde) o aviso de config na janela.

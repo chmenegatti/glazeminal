@@ -14,6 +14,7 @@ export interface PrefsMsg {
   fonts: { mono: string[] | null; all: string[] | null; ok: boolean };
   warning?: { key: string; text: string; profile?: string };
   selected?: string;
+  reply?: string; // 'theme-save' na resposta da gravação do editor
 }
 
 const PREVIEW_END = '\u0000preview'; // timer da volta atrasada da prévia
@@ -113,6 +114,7 @@ export class PrefsView {
     if (!this.previewing) return;
     this.previewing = false;
     this.send({ t: 'theme-preview', name: '' });
+    this.editor?.repreview(); // galeria de perfil com o editor aberto
   }
 
   private themeInfo(name: unknown): ThemeInfo | undefined {
@@ -169,7 +171,7 @@ export class PrefsView {
       else this.warnings.set(w.profile ? `${w.profile}\u0000${w.key}` : w.key, w.text);
     }
     if (m.selected) this.profileSel = m.selected;
-    if (this.editor?.saving) { // resposta do theme-save
+    if (this.editor?.saving && m.reply === 'theme-save') {
       if (m.warning?.key === 'theme.edit') this.editor.fail(m.warning.text);
       else this.editor.saved();
     }

@@ -67,6 +67,11 @@ func SaveTheme(dir, name, base string, t Theme) (string, error) {
 	}
 	themesDir := filepath.Join(dir, "themes")
 	mine := userThemes(themesDir)
+	// "Editar" sem mudar o nome: o arquivo do tema editado, mesmo que o
+	// nome dele não seja o slug do título (tokyo_night.toml, "Tokyo Night")
+	if bp, ok := mine[base]; ok && key != base && key == ThemeKey(themeTitle(bp)) {
+		key = base
+	}
 	path, own := mine[key]
 	switch {
 	case own && key == base:
@@ -90,6 +95,19 @@ func SaveTheme(dir, name, base string, t Theme) (string, error) {
 		return "", err
 	}
 	return key, nil
+}
+
+// themeTitle é o nome de dentro do arquivo de tema ("" se não lê).
+func themeTitle(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	th, err := parseTheme(data, filepath.Base(path))
+	if err != nil {
+		return ""
+	}
+	return th.Name
 }
 
 func formatTheme(name string, t Theme) []byte {

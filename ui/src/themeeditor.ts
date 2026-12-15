@@ -134,6 +134,11 @@ export class ThemeEditor {
     });
   }
 
+  /** manda de novo a prévia das cores editadas (outra prévia a desfez) */
+  repreview(): void {
+    if (!this.closed) this.send({ t: 'theme-preview', colors: this.snapshot() });
+  }
+
   private save(): void {
     if (this.busy) return;
     this.busy = true;

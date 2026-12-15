@@ -90,3 +90,17 @@ func TestSaveThemeEmptyName(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 }
+
+// "Editar" num tema próprio cujo arquivo não é o slug do nome: sobrescreve
+func TestSaveThemeOwnTitleKeyMismatch(t *testing.T) {
+	dir := t.TempDir()
+	th := builtinTheme(t, "dracula")
+	writeConf(t, dir, "themes/tokyo_night.toml", string(formatTheme("Tokyo Night", th)))
+	key, err := SaveTheme(dir, "Tokyo Night", "tokyo_night", th)
+	if err != nil || key != "tokyo_night" {
+		t.Fatalf("key=%q err=%v", key, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "themes", "tokyo-night.toml")); err == nil {
+		t.Fatal("criou tokyo-night.toml")
+	}
+}
