@@ -126,6 +126,7 @@ func Start(o Options) (*Session, error) {
 		done: make(chan int, 1), stop: make(chan struct{}), searchQ: make(chan func(), 16)}
 	s.out.Store(&o.Out)
 	s.scr = screen.New(o.Cols, o.Rows, screen.Options{
+		MarkToken: o.Token,
 		// chamado com a tela travada: só enfileira (cópia) e descarta se a
 		// fila encher; quem escreve no PTY é replyLoop
 		Reply: func(b []byte) {

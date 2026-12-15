@@ -38,6 +38,9 @@ describe('commandItems', () => {
     expect(it0.find((i) => i.kind === 'section')?.label).toBe('Preferências: Geral');
     expect(it0.find((i) => i.id === 'open_config')?.chord).toBe('');
   });
+  it('copiar saída do último comando, sem atalho padrão', () => {
+    expect(commandItems(src(), '').find((i) => i.id === 'copy_output')).toMatchObject({ label: 'Copiar saída do último comando', chord: '' });
+  });
   it('sem perfis, sem grupo de perfil', () => {
     expect(commandItems(src({ profiles: [], activeProfile: '' }), '').some((i) => i.kind === 'profile')).toBe(false);
   });

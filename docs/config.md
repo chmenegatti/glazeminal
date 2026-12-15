@@ -123,6 +123,7 @@ Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o pa
 | `preferences` | Ctrl+, (tela de preferências) |
 | `profile_switch` | Ctrl+Shift+, (lista de troca de perfil) |
 | `theme_switch` | Ctrl+Shift+. (lista de troca de tema com prévia) |
+| `copy_output` | sem atalho (saída do último comando; ver Shell integration) |
 | `command_palette` | Ctrl+Shift+P (paleta de comandos: ações, temas, perfis e seções das preferências) |
 
 No GNOME/Ubuntu, Ctrl+Alt+D é "mostrar área de trabalho" e não chega ao terminal; use Ctrl+Shift+O. Shift+PageUp e Shift+PageDown rolam o histórico e não são configuráveis.
@@ -140,6 +141,8 @@ Com `shell_integration = true` (padrão), o Glazeminal carrega um script pequeno
 
 Os scripts emitem OSC 133 (início do prompt, início e fim de cada comando, com o código de saída) e OSC 7 (diretório atual). Com isso:
 - Ctrl+Shift+↑/↓ pulam entre prompts;
+- uma barra fina à esquerda de cada prompt mostra o status do comando: verde (saiu com 0), vermelha (outro código), cinza (rodando); com o mouse em cima, "Saiu com N" ou "Rodando". As cores vêm do tema (cores 2, 1 e 8). Para caber a barra, cada painel tem uma margem de 4 px à esquerda;
+- botão direito dentro de um comando → **Copiar saída do comando** copia só a saída (sem o prompt e o comando digitado). A ação `copy_output` (sem atalho padrão; pela paleta ou com um atalho em `[keys]`) copia a saída do último comando terminado;
 - um comando longo que termina fora de vista gera aviso (`notify_after`);
 - painel novo abre no diretório certo mesmo com SSH ou subshell.
 

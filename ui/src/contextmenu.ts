@@ -4,7 +4,8 @@
 import { formatChord } from './help';
 
 export type MenuItem = { id: string; label: string; chord?: string; disabled?: boolean } | 'sep';
-export interface MenuState { hasSelection: boolean; link: boolean }
+/** blocks: o painel tem shell integration (marcas de comando) */
+export interface MenuState { hasSelection: boolean; link: boolean; blocks?: boolean }
 
 type Spec = [id: string, label: string] | 'sep';
 
@@ -12,6 +13,7 @@ const SPECS: Spec[] = [
   ['copy', 'Copiar'],
   ['paste', 'Colar'],
   ['select_all', 'Selecionar tudo'],
+  ['copy_output_here', 'Copiar saída do comando'],
   'sep',
   ['open_link', 'Abrir link'],
   ['copy_link', 'Copiar link'],
@@ -40,6 +42,7 @@ export function menuItems(keys: Record<string, string[]>, st: MenuState): MenuIt
     }
     const [id, label] = s;
     if (!st.link && (id === 'open_link' || id === 'copy_link')) continue;
+    if (!st.blocks && id === 'copy_output_here') continue;
     const chord = keys[id]?.[0];
     const it: MenuItem = { id, label };
     if (chord) it.chord = formatChord(chord);

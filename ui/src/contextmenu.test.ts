@@ -7,6 +7,12 @@ const ids = (items: MenuItem[]) => items.map((i) => (i === 'sep' ? '|' : i.id));
 const item = (items: MenuItem[], id: string) => items.find((i) => i !== 'sep' && i.id === id) as Exclude<MenuItem, 'sep'>;
 
 describe('menuItems', () => {
+  it('copiar saída do comando só com shell integration', () => {
+    const on = menuItems(DEFAULT_KEYS, { hasSelection: false, link: false, blocks: true });
+    expect(ids(on).slice(0, 4)).toEqual(['copy', 'paste', 'select_all', 'copy_output_here']);
+    expect(item(on, 'copy_output_here').label).toBe('Copiar saída do comando');
+    expect(ids(menuItems(DEFAULT_KEYS, { hasSelection: false, link: false, blocks: false }))).not.toContain('copy_output_here');
+  });
   it('ordem do spec, sem recortar', () => {
     const all = menuItems(DEFAULT_KEYS, { hasSelection: true, link: true });
     expect(ids(all)).toEqual([
