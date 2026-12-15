@@ -65,6 +65,8 @@ Temas embutidos:
 
 **Trocar tema:** **Ctrl+Shift+.** (ou "Tema…" no menu do botão direito ou no ☰) abre a lista de temas com filtro. As setas e o mouse mostram cada tema no terminal na hora, sem gravar nada; Enter grava e Esc (ou o próprio atalho) volta ao tema de antes. Se o perfil ativo define `theme.name`, a escolha vai para o perfil; senão, para o `config.toml`. Na tela de preferências, passar o mouse num tema da galeria também mostra a prévia.
 
+**Editar cores:** na tela de preferências (Aparência), "Editar cópia…" abaixo da galeria abre um editor das 20 cores do tema em uso (texto, fundo, cursor, seleção e as 16 ANSI), cada uma com o seletor de cor do sistema e um campo hex. Cada mudança aparece no terminal na hora; Cancelar ou Esc voltam ao tema de antes. "Salvar como" grava `~/.config/glazeminal/themes/<arquivo>.toml`, onde o arquivo vem do nome digitado em minúsculas, sem acento e com `-` no lugar de espaços ("Dracula (cópia)" → `dracula-copia.toml`), e ativa o tema (no perfil ativo se ele define o tema, como na troca rápida). Nome de tema de fábrica ou de outro tema seu é recusado. Num tema seu, o botão é "Editar" e salvar com o mesmo nome sobrescreve o arquivo.
+
 Para criar um tema, salve um arquivo em `~/.config/glazeminal/themes/<nome>.toml` e use `name = "<nome>"` em `[theme]`. Um arquivo com o nome de um tema embutido o substitui. Editar o tema em uso também aplica na hora.
 
 ```toml

@@ -14,7 +14,7 @@ export function themeSwatch(t: ThemeInfo): HTMLElement {
   s.style.color = hex(t.fg);
   s.append(h('span', 'tswitch-name', t.name));
   const dots = h('span', 'prefs-dots');
-  for (const a of t.ansi) { const d = h('i'); d.style.background = hex(a); dots.append(d); }
+  for (const a of t.ansi.slice(0, 8)) { const d = h('i'); d.style.background = hex(a); dots.append(d); }
   s.append(dots);
   return s;
 }

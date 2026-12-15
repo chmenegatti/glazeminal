@@ -2,6 +2,7 @@
 // vista para o preview), seções, busca e um controle por campo. Cada
 // mudança vai ao Go (prefs-set), que grava o config.toml; o hot reload
 // aplica e a tela relê o estado (prefs-get).
+import { ThemeEditor } from './themeeditor';
 import type { ThemeInfo } from './themeswitch';
 import { chordOf } from './keys';
 import { coerce, FIELDS, filterFields, formatEnv, parseEnv, PROFILE_FIELDS, SECTIONS, validProfileName, type FieldSpec, type SectionId } from './prefs';
@@ -39,6 +40,7 @@ export class PrefsView {
   private warnings = new Map<string, string>(); // aviso do último prefs-set de cada chave
   private timers = new Map<string, number>();
   private previewing = false; // galeria com um tema em prévia (hover)
+  private editor?: ThemeEditor; // editor de cores aberto (sobrevive a redesenhos)
   private clicked = false; // clicou num tema nesta passada do mouse pela galeria
   private shape = ''; // o que exige redesenhar a lista (seção, busca, erro, fontes)
   private profileSel = ''; // perfil aberto na seção Perfis
@@ -113,11 +115,36 @@ export class PrefsView {
     this.send({ t: 'theme-preview', name: '' });
   }
 
+  private themeInfo(name: unknown): ThemeInfo | undefined {
+    return this.msg?.state.themes.find((t) => t.name === name);
+  }
+
+  /** abre o editor de cores com o tema em vigor como base */
+  private openEditor(): void {
+    const f = this.msg?.state.fields.find((x) => x.key === 'theme.name');
+    const base = this.themeInfo(f?.effective);
+    if (!base) return;
+    this.endPreview();
+    const ed = new ThemeEditor(base, this.send, () => {
+      if (this.editor !== ed) return;
+      this.editor = undefined;
+      this.shape = '';
+      this.render();
+    });
+    this.editor = ed;
+    this.shape = '';
+    this.render();
+    ed.el.querySelector<HTMLInputElement>('.te-name-input')?.focus();
+  }
+
   close(): void {
     if (!this.el) return;
     for (const [k, t] of this.timers) { clearTimeout(t); this.flush(k); }
     this.timers.clear();
     this.endPreview();
+    const ed = this.editor;
+    this.editor = undefined;
+    ed?.cancel(); // volta ao tema de antes
     this.el.remove();
     this.el = this.body = this.search = undefined;
     this.rows.clear();
@@ -142,6 +169,10 @@ export class PrefsView {
       else this.warnings.set(w.profile ? `${w.profile}\u0000${w.key}` : w.key, w.text);
     }
     if (m.selected) this.profileSel = m.selected;
+    if (this.editor?.saving) { // resposta do theme-save
+      if (m.warning?.key === 'theme.edit') this.editor.fail(m.warning.text);
+      else this.editor.saved();
+    }
     this.render();
   }
 
@@ -445,6 +476,7 @@ export class PrefsView {
         break;
       }
       case 'theme': {
+        if (!profile && this.editor) { ctl.append(this.editor.el); break; }
         const grid = h('div', 'prefs-themes');
         grid.addEventListener('mouseleave', () => {
           // depois de um clique a config recarrega em ~100 ms: voltar já
@@ -460,7 +492,7 @@ export class PrefsView {
           b.style.color = hex(th.fg);
           b.append(h('span', 'prefs-theme-name', th.name));
           const dots = h('span', 'prefs-dots');
-          for (const a of th.ansi) { const d = h('i'); d.style.background = hex(a); dots.append(d); }
+          for (const a of th.ansi.slice(0, 8)) { const d = h('i'); d.style.background = hex(a); dots.append(d); }
           b.append(dots);
           b.addEventListener('click', () => { this.clicked = true; set(spec.key, th.name); });
           b.addEventListener('mouseenter', () => {
@@ -473,6 +505,16 @@ export class PrefsView {
           items.set(th.name, b);
         }
         sync = (f) => { for (const [n, b] of items) b.classList.toggle('active', n === f.effective); };
+        if (!profile) {
+          const eb = h('button', 'prefs-btn prefs-theme-edit', 'Editar cópia…');
+          eb.addEventListener('click', () => this.openEditor());
+          ctl.append(eb);
+          const syncGrid = sync;
+          sync = (f) => {
+            syncGrid(f);
+            eb.textContent = this.themeInfo(f.effective)?.user ? 'Editar' : 'Editar cópia…';
+          };
+        }
         break;
       }
       case 'font': {

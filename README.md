@@ -30,7 +30,7 @@
 | Botão direito | Menu: copiar, colar, selecionar tudo, abrir/copiar link, dividir, nova aba, fechar, buscar, hints, preferências, abrir a configuração, ajuda (Shift+botão direito em vim/htop) |
 | Barra de abas | Botões de nova aba, dividir à direita/abaixo e buscar; ☰ abre perfil, tema, preferências, configuração, hints e ajuda |
 
-Configuração pela tela de preferências (Ctrl+,) ou em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
+Configuração pela tela de preferências (Ctrl+,) ou em `~/.config/glazeminal/config.toml`, aplicada ao salvar: tema (10 embutidos + os seus, com editor de cores que salva uma cópia), fonte, cursor, scrollback, shell e atalhos. Referência em [docs/config.md](docs/config.md).
 
 Instalar no menu do usuário, com ícone: `make install-desktop` (binário em `~/.local/bin`, ícones no tema hicolor e `glazeminal.desktop`). O ícone fica em `assets/icons/glazeminal.svg`; `make icons` regera os PNGs.
 
