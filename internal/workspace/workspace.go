@@ -475,6 +475,7 @@ type configMsg struct {
 	Keys      map[string]config.Keys `json:"keys"`
 	Selection uint32                 `json:"selection"`
 	BG        uint32                 `json:"background"`
+	Preview   bool                   `json:"preview,omitempty"` // de uma prévia: o front não relê as preferências
 }
 
 func (w *Workspace) sendConfig() { w.sendConfigTo(w.send) }
@@ -535,7 +536,7 @@ func (w *Workspace) previewWith(name string, c *bridge.ThemeColors) {
 		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
 	}
 	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
-		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG}))
+		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG, Preview: true}))
 }
 
 func (w *Workspace) sendConfigTo(send func([]byte)) {

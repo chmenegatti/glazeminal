@@ -190,6 +190,16 @@ describe('PrefsView: editor de cores', () => {
     expect((last.colors as { bg: number } | undefined)?.bg).toBe(0x123456);
   });
 
+  it('fechar o editor devolve o foco ao botão', () => {
+    editBtn()!.click();
+    document.querySelector<HTMLButtonElement>('.te-cancel')!.click();
+    expect(document.activeElement).toBe(editBtn());
+    editBtn()!.click();
+    document.querySelector<HTMLButtonElement>('.te-save')!.click();
+    v.update(state('dracula', { reply: 'theme-save' }));
+    expect(document.activeElement).toBe(editBtn());
+  });
+
   it('editor de perfil não tem o botão', () => {
     v.open('perfis');
     expect(document.querySelector('.prefs-themes')).not.toBeNull();

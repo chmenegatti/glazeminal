@@ -132,6 +132,8 @@ export class PrefsView {
       this.editor = undefined;
       this.shape = '';
       this.render();
+      // o foco estava no editor, que saiu: sem isso cai no body
+      this.body?.querySelector<HTMLElement>('.prefs-theme-edit')?.focus();
     });
     this.editor = ed;
     this.shape = '';

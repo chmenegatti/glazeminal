@@ -62,8 +62,13 @@ func isBuiltinTheme(key string) bool {
 func SaveTheme(dir, name, base string, t Theme) (string, error) {
 	name = strings.TrimSpace(name)
 	key := ThemeKey(name)
-	if key == "" {
+	switch {
+	case name == "":
 		return "", errors.New("nome vazio")
+	case key == "":
+		return "", errors.New("use letras de a a z ou números no nome")
+	case key == "config": // Themes ignora themes/config.toml
+		return "", fmt.Errorf("%q é nome reservado", key)
 	}
 	themesDir := filepath.Join(dir, "themes")
 	mine := userThemes(themesDir)
@@ -86,7 +91,7 @@ func SaveTheme(dir, name, base string, t Theme) (string, error) {
 		return "", err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, formatTheme(name, t), 0o644); err != nil {
+	if err := writeSynced(tmp, formatTheme(name, t)); err != nil {
 		os.Remove(tmp)
 		return "", err
 	}
@@ -95,6 +100,21 @@ func SaveTheme(dir, name, base string, t Theme) (string, error) {
 		return "", err
 	}
 	return key, nil
+}
+
+// writeSynced grava data em path e força a ida ao disco antes do rename.
+func writeSynced(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err = f.Write(data); err == nil {
+		err = f.Sync()
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	return err
 }
 
 // themeTitle é o nome de dentro do arquivo de tema ("" se não lê).

@@ -31,6 +31,7 @@ export class ThemeEditor {
   private nameInput: HTMLInputElement;
   private warn: HTMLElement;
   private saveBtn: HTMLButtonElement;
+  private cancelBtn: HTMLButtonElement;
   private pending = false; // prévia agendada para o próximo quadro
   private busy = false;
   private closed = false; // depois de fechar, prévia agendada não sai
@@ -49,6 +50,7 @@ export class ThemeEditor {
     this.nameInput.type = 'text';
     this.nameInput.spellcheck = false;
     this.nameInput.value = base.user ? base.title : `${base.title} (cópia)`;
+    this.nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.save(); } });
     label.htmlFor = this.nameInput.id = 'te-name';
     this.warn = h('div', 'te-warn');
     top.append(label, this.nameInput, this.warn);
@@ -70,6 +72,7 @@ export class ThemeEditor {
     const actions = h('div', 'te-actions');
     const cancel = h('button', 'prefs-btn te-cancel', 'Cancelar');
     cancel.addEventListener('click', () => this.cancel());
+    this.cancelBtn = cancel;
     this.saveBtn = h('button', 'prefs-btn te-save', 'Salvar como');
     this.saveBtn.addEventListener('click', () => this.save());
     actions.append(cancel, this.saveBtn);
@@ -79,7 +82,7 @@ export class ThemeEditor {
       if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
-      this.cancel();
+      if (!this.busy) this.cancel(); // gravando: espera a resposta
     });
     this.el = el;
   }
@@ -108,11 +111,13 @@ export class ThemeEditor {
       set(v);
       hex.value = toHex(v);
       hex.classList.remove('invalid');
+      this.syncButtons();
       this.preview();
     });
     hex.addEventListener('input', () => {
       const v = parseHex(hex.value);
       hex.classList.toggle('invalid', v === null);
+      this.syncButtons();
       if (v === null) return;
       set(v);
       pick.value = toHex(v);
@@ -139,10 +144,18 @@ export class ThemeEditor {
     if (!this.closed) this.send({ t: 'theme-preview', colors: this.snapshot() });
   }
 
+  private hasInvalid(): boolean { return this.el?.querySelector('.te-hex.invalid') != null; }
+
+  /** Salvar: nem gravando nem com hex inválido; Cancelar: não gravando */
+  private syncButtons(): void {
+    this.saveBtn.disabled = this.busy || this.hasInvalid();
+    this.cancelBtn.disabled = this.busy;
+  }
+
   private save(): void {
-    if (this.busy) return;
+    if (this.busy || this.hasInvalid()) return;
     this.busy = true;
-    this.saveBtn.disabled = true;
+    this.syncButtons();
     this.warn.textContent = '';
     this.send({ t: 'theme-save', name: this.nameInput.value, colors: this.snapshot(), text: this.base.user ? this.base.name : '' });
   }
@@ -150,7 +163,7 @@ export class ThemeEditor {
   /** gravação recusada ou falhou: avisa e libera o botão */
   fail(text: string): void {
     this.busy = false;
-    this.saveBtn.disabled = false;
+    this.syncButtons();
     this.warn.textContent = text;
   }
 

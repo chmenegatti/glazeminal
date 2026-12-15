@@ -86,7 +86,7 @@ func TestSaveThemeUserOverridesBuiltin(t *testing.T) {
 }
 
 func TestSaveThemeEmptyName(t *testing.T) {
-	if _, err := SaveTheme(t.TempDir(), "  !! ", "", builtinTheme(t, "nord")); err == nil || err.Error() != "nome vazio" {
+	if _, err := SaveTheme(t.TempDir(), "   ", "", builtinTheme(t, "nord")); err == nil || err.Error() != "nome vazio" {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -102,5 +102,18 @@ func TestSaveThemeOwnTitleKeyMismatch(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "themes", "tokyo-night.toml")); err == nil {
 		t.Fatal("criou tokyo-night.toml")
+	}
+}
+
+func TestSaveThemeRefusesConfig(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := SaveTheme(dir, "Config", "", builtinTheme(t, "nord")); err == nil || err.Error() != `"config" é nome reservado` {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestSaveThemeNonLatinName(t *testing.T) {
+	if _, err := SaveTheme(t.TempDir(), "Тема", "", builtinTheme(t, "nord")); err == nil || err.Error() != "use letras de a a z ou números no nome" {
+		t.Fatalf("err=%v", err)
 	}
 }

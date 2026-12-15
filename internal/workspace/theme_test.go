@@ -13,8 +13,9 @@ import (
 )
 
 type configSink struct {
-	mu  sync.Mutex
-	bgs []uint32
+	mu       sync.Mutex
+	bgs      []uint32
+	previews []bool
 }
 
 func (c *configSink) out(b []byte) {
@@ -22,12 +23,14 @@ func (c *configSink) out(b []byte) {
 		return
 	}
 	var m struct {
-		T  string `json:"t"`
-		BG uint32 `json:"background"`
+		T       string `json:"t"`
+		BG      uint32 `json:"background"`
+		Preview bool   `json:"preview"`
 	}
 	if json.Unmarshal(b[1:], &m) == nil && m.T == "config" {
 		c.mu.Lock()
 		c.bgs = append(c.bgs, m.BG)
+		c.previews = append(c.previews, m.Preview)
 		c.mu.Unlock()
 	}
 }
@@ -262,5 +265,20 @@ func TestThemeSaveWrittenNotActivated(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "themes", "meu.toml")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// o config de uma prévia vem marcado: o front não relê as preferências a
+// cada cor mexida
+func TestThemePreviewConfigMarked(t *testing.T) {
+	w, k, _ := newWSTheme(t)
+	_, n := k.last()
+	w.Handle(previewMsg("nord"))
+	waitFor(t, "config da prévia", func() bool { _, m := k.last(); return m == n+1 })
+	w.Apply(dracula(t))
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.previews[n] || k.previews[n+1] {
+		t.Fatalf("marcas: %v", k.previews[n:])
 	}
 }

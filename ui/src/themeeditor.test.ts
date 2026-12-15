@@ -146,4 +146,28 @@ describe('ThemeEditor', () => {
     queued.forEach((f) => f());
     expect(sent.at(-1)).toEqual({ t: 'theme-preview', name: '' });
   });
+
+  it('hex inválido impede salvar até ser corrigido', () => {
+    mk();
+    type(hex('bg'), '#12');
+    expect(btn('.te-save').disabled).toBe(true);
+    type(hex('bg'), '#123456');
+    expect(btn('.te-save').disabled).toBe(false);
+  });
+
+  it('Enter no nome salva', () => {
+    mk();
+    name().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(sent.at(-1)).toMatchObject({ t: 'theme-save', name: 'Dracula (cópia)' });
+  });
+
+  it('durante a gravação, Cancelar e Esc não fecham', () => {
+    const e = mk();
+    btn('.te-save').click();
+    expect(btn('.te-cancel').disabled).toBe(true);
+    name().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(done).toBe(0);
+    e.fail('x');
+    expect(btn('.te-cancel').disabled).toBe(false);
+  });
 });
