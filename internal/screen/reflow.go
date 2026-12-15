@@ -123,13 +123,21 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	type logical struct {
 		cells  []Cell
 		prompt bool
+		cmd    uint8
+		exit   uint8
+		output bool
 	}
 	var logs []logical
 	curLog, curOff := 0, 0
 	var acc []Cell
-	prompt := false
+	prompt, output := false, false
+	var cmd, exit uint8
 	for i, l := range phys {
 		prompt = prompt || l.Prompt
+		output = output || l.Output
+		if l.Cmd != CmdNone && cmd == CmdNone {
+			cmd, exit = l.Cmd, l.Exit
+		}
 		if i == curRow {
 			curLog, curOff = len(logs), len(acc)+cur.x
 			if cur.wrapNext {
@@ -146,8 +154,8 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 			for n > 0 && isBlankCell(&acc[n-1]) {
 				n--
 			}
-			logs = append(logs, logical{cells: acc[:n], prompt: prompt})
-			acc, prompt = nil, false
+			logs = append(logs, logical{cells: acc[:n], prompt: prompt, cmd: cmd, exit: exit, output: output})
+			acc, prompt, output, cmd, exit = nil, false, false, CmdNone, 0
 		}
 	}
 	if len(logs) > curLog {
@@ -167,7 +175,7 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	newCurRow, newCurX, found := 0, 0, false
 	for li, lg := range logs {
 		l := newLine(cols, 0)
-		l.Prompt = lg.prompt
+		l.Prompt, l.Cmd, l.Exit, l.Output = lg.prompt, lg.cmd, lg.exit, lg.output
 		x := 0
 		for ci := 0; ci < len(lg.cells); ci++ {
 			c := lg.cells[ci]

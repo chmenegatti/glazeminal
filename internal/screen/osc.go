@@ -297,12 +297,28 @@ func (s *Screen) osc(data []byte) {
 		kind, param, _ := strings.Cut(arg, ";")
 		switch kind {
 		case "A":
-			s.lines[s.cur.y].Prompt = true
+			s.marks = true
+			l := s.lines[s.cur.y]
+			l.resetMarks()
+			l.Prompt, l.Cmd = true, CmdIdle
+			s.mark(s.cur.y)
 		case "C":
+			s.marks = true
+			s.lines[s.cur.y].Output = true
+			s.mark(s.cur.y)
+			if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil {
+				l.Cmd, l.Exit = CmdRunning, 0
+				s.markAbs(abs)
+			}
 			s.emit(EvCommandStart{Token: markToken(param)})
 		case "D":
+			s.marks = true
 			code, opts, _ := strings.Cut(param, ";")
 			n, _ := strconv.Atoi(code)
+			if abs, l := s.promptAbove(s.pushed + int64(s.cur.y)); l != nil && l.Cmd == CmdRunning {
+				l.Cmd, l.Exit = CmdDone, exitByte(n)
+				s.markAbs(abs)
+			}
 			s.emit(EvCommandEnd{Exit: n, Token: markToken(opts)})
 		}
 	case 8:

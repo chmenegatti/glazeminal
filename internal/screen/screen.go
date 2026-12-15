@@ -74,6 +74,7 @@ type Screen struct {
 	lines      []*Line
 	dirty      []bool
 	anyDirty   bool
+	marks      bool // alguma marca OSC 133 já chegou
 	allDirty   bool
 
 	cur   cursor
@@ -511,7 +512,8 @@ func (s *Screen) scrollUp(top, bot, n int) {
 			first = s.toScrollback(first)
 		} else {
 			first.clear(0, s.cols, s.cur.pen.BG)
-			first.Wrapped, first.Prompt, first.WidePad = false, false, false
+			first.Wrapped, first.WidePad = false, false
+			first.resetMarks()
 		}
 		copy(s.lines[top:bot], s.lines[top+1:bot+1])
 		s.lines[bot] = first
@@ -524,7 +526,8 @@ func (s *Screen) scrollDown(top, bot, n int) {
 	for ; n > 0; n-- {
 		last := s.lines[bot]
 		last.clear(0, s.cols, s.cur.pen.BG)
-		last.Wrapped, last.Prompt, last.WidePad = false, false, false
+		last.Wrapped, last.WidePad = false, false
+		last.resetMarks()
 		copy(s.lines[top+1:bot+1], s.lines[top:bot])
 		s.lines[top] = last
 	}
