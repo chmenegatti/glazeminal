@@ -7,7 +7,7 @@ import { chordOf, DEFAULT_KEYS, Keymap, windowAction } from './keys';
 import { appMenuItems, ContextMenu, menuItems, urlAt } from './contextmenu';
 import { formatChord, HelpOverlay } from './help';
 import { keepZoom } from './prefs';
-import { PrefsView, type PrefsMsg } from './prefsview';
+import { PrefsView, type ExportMsg, type ImportMsg, type PrefsMsg } from './prefsview';
 import { ProfileSwitchView } from './profileswitchview';
 import { ThemeSwitchView } from './themeswitchview';
 import { themeNotice } from './themeswitch';
@@ -302,6 +302,12 @@ export class Panes {
         break;
       case 'search':
         e?.search?.result(c as unknown as SearchResult);
+        break;
+      case 'theme-import':
+        this.prefs.importResult(c as unknown as ImportMsg);
+        break;
+      case 'theme-export':
+        this.prefs.exportResult(c as unknown as ExportMsg);
         break;
       case 'hints':
         if (e) this.showHints(e, (c.hints as Hint[] | undefined) ?? []);

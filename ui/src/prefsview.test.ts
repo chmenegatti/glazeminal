@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 // Prévia de tema na galeria das preferências (hover).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { showNotice } from './notice';
+
+vi.mock('./notice', () => ({ showNotice: vi.fn() }));
 import { PrefsView, type PrefsMsg } from './prefsview';
 
 const th = (name: string) => ({ name, title: name, fg: 0xffffff, bg: 0, cursor: 0, selection: 0, ansi: [], user: false });
@@ -208,5 +211,95 @@ describe('PrefsView: editor de cores', () => {
 
   it('amostras com 8 pontos', () => {
     expect(document.querySelector('.prefs-theme .prefs-dots')!.children.length).toBe(8);
+  });
+});
+
+describe('PrefsView: importar e exportar', () => {
+  let sent: Record<string, unknown>[];
+  let v: PrefsView;
+  const full = (name: string) => ({
+    name, title: name, fg: 0xffffff, bg: 0x101010, cursor: 0xffffff, selection: 0x333333,
+    ansi: Array.from({ length: 16 }, (_, i) => i), user: false,
+  });
+  const state = (files: boolean): PrefsMsg => ({
+    state: {
+      fields: [{ key: 'theme.name', inFile: true, file: 'nord', effective: 'nord', default: 'glazeminal' }],
+      themes: [full('nord')], path: '',
+    },
+    fonts: { mono: null, all: null, ok: false },
+    files,
+  });
+  const btn = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('.prefs-theme-actions button')].find((b) => b.textContent === label);
+  const colors = { fg: 0xf8f8f2, bg: 0x282a36, cursor: 0xf8f8f2, selection: 0x44475a, ansi: Array.from({ length: 16 }, () => 1) };
+
+  beforeEach(() => {
+    sent = [];
+    vi.mocked(showNotice).mockClear();
+    v = new PrefsView((m) => sent.push(m as Record<string, unknown>), () => ({}), () => {});
+    v.open('aparencia');
+    v.update(state(true));
+  });
+  afterEach(() => { v.close(); document.body.replaceChildren(); });
+
+  it('três botões abaixo da galeria; sem diálogo, sem importar arquivo', () => {
+    expect(btn('Importar arquivo…')).toBeDefined();
+    expect(btn('Colar tema…')).toBeDefined();
+    expect(btn('Exportar…')).toBeDefined();
+    v.update(state(false));
+    expect(btn('Importar arquivo…')).toBeUndefined();
+    expect(btn('Colar tema…')).toBeDefined();
+  });
+
+  it('importar arquivo e exportar mandam as mensagens', () => {
+    btn('Importar arquivo…')!.click();
+    btn('Exportar…')!.click();
+    expect(sent.slice(-2)).toEqual([{ t: 'theme-import' }, { t: 'theme-export' }]);
+  });
+
+  it('colar tema: campo com Importar e Cancelar', () => {
+    btn('Colar tema…')!.click();
+    const ta = document.querySelector<HTMLTextAreaElement>('textarea.prefs-paste')!;
+    ta.value = 'palette = 0=#000000';
+    document.querySelector<HTMLButtonElement>('.prefs-paste-ok')!.click();
+    expect(sent.at(-1)).toEqual({ t: 'theme-import', text: 'palette = 0=#000000' });
+    document.querySelector<HTMLButtonElement>('.prefs-paste-cancel')!.click();
+    expect(document.querySelector('textarea.prefs-paste')).toBeNull();
+  });
+
+  it('importou: abre o editor com o nome e faz a prévia', () => {
+    v.importResult({ t: 'theme-import', name: 'Dracula', colors });
+    expect(document.querySelector<HTMLInputElement>('.te-name-input')!.value).toBe('Dracula');
+    expect(sent.at(-1)).toEqual({ t: 'theme-preview', colors });
+  });
+
+  it('segunda importação substitui o editor', () => {
+    v.importResult({ t: 'theme-import', name: 'A', colors });
+    sent = [];
+    v.importResult({ t: 'theme-import', name: 'B', colors: { ...colors, bg: 1 } });
+    expect(document.querySelectorAll('.theme-editor')).toHaveLength(1);
+    expect(document.querySelector<HTMLInputElement>('.te-name-input')!.value).toBe('B');
+    expect(sent).toEqual([{ t: 'theme-preview', colors: { ...colors, bg: 1 } }]);
+  });
+
+  it('erro na importação aparece na linha do tema; cancelado não muda nada', () => {
+    v.importResult({ t: 'theme-import', error: 'formato não reconhecido' });
+    expect(document.querySelector('.prefs-warn')!.textContent).toBe('formato não reconhecido');
+    v.importResult({ t: 'theme-import', cancelled: true });
+    expect(document.querySelector('.theme-editor')).toBeNull();
+  });
+
+  it('exportou: aviso no canto; sem diálogo, copia; erro na linha', async () => {
+    v.exportResult({ t: 'theme-export', path: '/x/nord.toml' });
+    expect(showNotice).toHaveBeenLastCalledWith('Tema exportado em /x/nord.toml');
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    v.exportResult({ t: 'theme-export', text: 'name = "Nord"' });
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledWith('name = "Nord"');
+    await Promise.resolve();
+    expect(showNotice).toHaveBeenLastCalledWith('Tema copiado');
+    v.exportResult({ t: 'theme-export', error: 'permissão negada' });
+    expect(document.querySelector('.prefs-warn')!.textContent).toBe('permissão negada');
   });
 });
