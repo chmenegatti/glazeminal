@@ -182,6 +182,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .pswitch-item.create { color: #9cdcfe; }
 .pswitch-mark { width: 1em; color: #4ec9b0; }
 .pswitch-empty { padding: 6px 8px; color: #999; }
+.cmd-row { flex: 1; display: flex; justify-content: space-between; gap: 16px; min-width: 0; }
+.cmd-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-group { color: #8a8a8a; }
+.cmd-chord { color: #8a8a8a; font-size: 0.9em; white-space: nowrap; }
+.pswitch-item.sel .cmd-group, .pswitch-item.sel .cmd-chord { color: #c8c8c8; }
 
 /* seção Perfis das preferências */
 .prefs-prof-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
