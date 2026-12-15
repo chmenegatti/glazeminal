@@ -20,6 +20,11 @@ type prefsReply struct {
 			InFile bool   `json:"inFile"`
 		} `json:"fields"`
 		Error string `json:"error"`
+		Keys  []struct {
+			Action string   `json:"action"`
+			Keys   []string `json:"keys"`
+			InFile bool     `json:"inFile"`
+		} `json:"keys"`
 	} `json:"state"`
 	Fonts struct {
 		OK bool `json:"ok"`
@@ -237,5 +242,50 @@ func TestPrefsSetProfileWarningNamesProfile(t *testing.T) {
 	defer mu.Unlock()
 	if !strings.Contains(raw[0], `"warning":{"key":"font.size","text":`) || !strings.Contains(raw[0], `"profile":"a"}`) {
 		t.Fatalf("%s", raw[0])
+	}
+}
+
+func keysMsg(t *testing.T, js string) bridge.ClientMsg {
+	t.Helper()
+	var m bridge.ClientMsg
+	if err := json.Unmarshal([]byte(`{"t":"keys-set","keys":`+js+`}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestKeysSetWritesAndReplies(t *testing.T) {
+	dir := t.TempDir()
+	w, k := newWSPrefs(t, dir)
+	w.Handle(keysMsg(t, `{"zoom":["f11"]}`))
+	r := k.next(t, 1)
+	if r.Warning != nil {
+		t.Fatalf("aviso: %+v", r.Warning)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "config.toml"))
+	if !strings.Contains(string(b), `zoom = ["f11"]`) {
+		t.Fatalf("arquivo:\n%s", b)
+	}
+	ok := false
+	for _, ks := range r.State.Keys {
+		if ks.Action == "zoom" {
+			ok = ks.InFile && len(ks.Keys) == 1 && ks.Keys[0] == "f11"
+		}
+	}
+	if !ok {
+		t.Fatalf("zoom no estado: %+v", r.State.Keys)
+	}
+	w.Handle(keysMsg(t, `{"zoom":null}`))
+	k.next(t, 2)
+	if b, _ := os.ReadFile(filepath.Join(dir, "config.toml")); strings.Contains(string(b), "zoom =") {
+		t.Fatalf("null não removeu:\n%s", b)
+	}
+}
+
+func TestKeysSetConflictWarns(t *testing.T) {
+	w, k := newWSPrefs(t, t.TempDir())
+	w.Handle(keysMsg(t, `{"zoom":["ctrl+shift+f"]}`))
+	if r := k.next(t, 1); r.Warning == nil || r.Warning.Key != "keys" || r.Warning.Text == "" {
+		t.Fatalf("%+v", r.Warning)
 	}
 }
