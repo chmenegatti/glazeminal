@@ -20,7 +20,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 #area { position: relative; flex: 1; overflow: hidden; }
 #area .pane { position: absolute; box-sizing: border-box; overflow: hidden; }
 #area .pane.focused { outline: 1px solid #569cd6; outline-offset: -1px; }
-#area .pane canvas.grid { display: block; width: 100%; height: 100%; }
+#area .pane canvas.grid { position: absolute; top: 0; display: block; height: 100%; }
+#area .pane .gutter { position: absolute; left: 0; top: 0; height: 100%; }
+#area .pane .cmdbar { position: absolute; left: 0; width: 3px; border-radius: 1px; }
 #area .pane.bell { filter: brightness(1.4); }
 #area.sync .pane::after { content: '⇄'; position: absolute; top: 2px; right: 6px; color: #d7ba7d;
   font-size: 14px; pointer-events: none; }

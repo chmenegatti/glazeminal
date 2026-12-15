@@ -102,6 +102,14 @@ export class Renderer {
   onDrawn?: (n: number) => void;
   /** chamado quando o cursor muda de lugar (posiciona o textarea do IME) */
   onCursor?: () => void;
+  /** chamado quando as marcas de bloco (ou as cores delas) mudam */
+  onMarks?: () => void;
+  /** estado do comando por linha visível (bits 0-1) e início da saída (bit 2) */
+  marks = new Uint8Array(0);
+  /** código de saída por linha visível */
+  exits = new Uint8Array(0);
+  /** a shell integration já mandou marcas neste painel */
+  blocks = false;
   viewport = 0;
   sblen = 0;
 
@@ -174,6 +182,8 @@ export class Renderer {
     this.gattr = new Uint16Array(n);
     this.gsel = new Uint8Array(n);
     this.glink = new Uint16Array(n);
+    this.marks = new Uint8Array(rows);
+    this.exits = new Uint8Array(rows);
     this.clusters.clear();
     this.resizeCanvas();
   }
@@ -194,6 +204,9 @@ export class Renderer {
   }
 
   /** o canvas mudou de tamanho na página (layout novo, aba que voltou) */
+  /** cor da paleta em vigor (0–255 ANSI, 256 fg, 257 bg) em CSS */
+  paletteCSS(i: number): string { return css(this.palette[i]); }
+
   refit(): void {
     this.resizeCanvas();
     this.markAll();
@@ -204,6 +217,7 @@ export class Renderer {
     clearInterval(this.blinkTimer);
     this.onDrawn = undefined;
     this.onCursor = undefined;
+    this.onMarks = undefined;
   }
 
   markAll(): void {
@@ -212,7 +226,9 @@ export class Renderer {
   }
 
   apply(f: DecodedFrame): void {
+    let marksChanged = false;
     if (f.cols !== this.cols || f.rows !== this.rows) {
+      marksChanged = true;
       this.alloc(f.cols, f.rows);
       for (let y = 0; y < f.rows; y++) this.dirty.add(y);
     }
@@ -222,6 +238,7 @@ export class Renderer {
       this.matchCol = matchColors(f.palette);
       this.glyphs.clear();
       if (bgChanged) this.resizeCanvas(); // repinta a sobra abaixo/à direita do grid
+      marksChanged = true; // cores das barras
       for (let y = 0; y < this.rows; y++) this.dirty.add(y);
     }
     if (f.reverse !== this.reverse) {
@@ -239,6 +256,11 @@ export class Renderer {
       this.glink.set(l.link, o);
       for (let x = 0; x < this.cols; x++) this.clusters.delete(o + x);
       for (const [x, s] of l.clusters) this.clusters.set(o + x, s);
+      if (this.marks[l.y] !== l.mark || this.exits[l.y] !== l.exit) {
+        this.marks[l.y] = l.mark;
+        this.exits[l.y] = l.exit;
+        marksChanged = true;
+      }
       this.dirty.add(l.y);
     }
     if (f.cx !== this.cur.x || f.cy !== this.cur.y) {
@@ -250,6 +272,8 @@ export class Renderer {
     this.onCursor?.();
     this.viewport = f.viewport;
     this.sblen = f.sblen;
+    this.blocks = f.marks;
+    if (marksChanged) this.onMarks?.();
     this.pending++;
     if (!this.firstApply) this.firstApply = performance.now();
     if (this.desync) this.draw();

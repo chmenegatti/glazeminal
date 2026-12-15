@@ -63,9 +63,12 @@ export function dividers(root: NodeSnap, area: Rect): Divider[] {
   return out;
 }
 
+/** margem à esquerda de cada painel para as barras de status dos comandos */
+export const GUTTER = 4;
+
 export function gridOf(r: Rect, cell: { w: number; h: number }): { cols: number; rows: number } {
   return {
-    cols: Math.max(2, Math.floor(r.w / cell.w)),
+    cols: Math.max(2, Math.floor((r.w - GUTTER) / cell.w)),
     rows: Math.max(1, Math.floor(r.h / cell.h)),
   };
 }

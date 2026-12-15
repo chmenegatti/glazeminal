@@ -13,16 +13,33 @@ import { ThemeSwitchView } from './themeswitchview';
 import { CommandPaletteView } from './commandview';
 import { themeNotice } from './themeswitch';
 import type { SectionId } from './prefs';
-import { dividers, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
+import { dividers, GUTTER, gridOf, paneRects, ratioAt, type LayoutSnap, type Rect, leavesOf } from './layout';
 import { Renderer, type FontSpec } from './renderer';
 import type { Control } from './transport';
 import { SearchBar, type SearchResult } from './search';
 import { HintOverlay, type Hint } from './hints';
 import { showNotice } from './notice';
+import { gutterBars } from './gutter';
+
+const BAR_COLOR = { ok: 2, err: 1, run: 8 } as const;
+
+/** redesenha as barras de status dos comandos na margem do painel */
+function paintGutter(g: HTMLDivElement, r: Renderer): void {
+  g.style.background = r.paletteCSS(257);
+  const h = r.cellSize().h;
+  g.replaceChildren(...gutterBars(r.marks, r.exits).map((b) => {
+    const el = document.createElement('div');
+    el.className = `cmdbar ${b.kind}`;
+    el.title = b.title;
+    Object.assign(el.style, { top: `${b.row * h}px`, height: `${h}px`, background: r.paletteCSS(BAR_COLOR[b.kind]) });
+    return el;
+  }));
+}
 
 interface Entry {
   view: PaneView;
   div: HTMLDivElement;
+  gutter: HTMLDivElement;
   detach: () => void;
   grid: string;
   rect: string;
@@ -433,15 +450,21 @@ export class Panes {
     const canvas = document.createElement('canvas');
     canvas.className = 'grid';
     canvas.style.cursor = 'text';
-    div.appendChild(canvas);
+    const gutter = document.createElement('div');
+    gutter.className = 'gutter';
+    gutter.style.width = `${GUTTER}px`;
+    canvas.style.left = `${GUTTER}px`;
+    canvas.style.width = `calc(100% - ${GUTTER}px)`;
+    div.append(gutter, canvas);
     this.area.appendChild(div);
     const renderer = new Renderer(canvas, this.font, this.desync);
     renderer.setSelectionBG(this.selection);
     const view: PaneView = { pane: id, canvas, renderer, modes: { mouse: false } };
     renderer.onDrawn = (n) => this.ctx.send({ t: 'ack', pane: id, n });
     renderer.onCursor = () => { if (this.focused() === view) this.kb?.placeIME(); };
+    renderer.onMarks = () => paintGutter(gutter, renderer);
     const detach = this.kb ? attachMouse(view, this.ctx, this.kb) : () => {};
-    this.entries.set(id, { view, div, detach, grid: '', rect: '' });
+    this.entries.set(id, { view, div, gutter, detach, grid: '', rect: '' });
   }
 
   /** posiciona os painéis da aba ativa e manda resize de quem mudou */
