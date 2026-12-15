@@ -80,7 +80,7 @@ describe('perfis', () => {
     expect(PROFILE_FIELDS.every((f) => f.section === 'perfis')).toBe(true);
     expect(PROFILE_FIELDS.find((f) => f.key === 'env')?.control.kind).toBe('lines');
   });
-  it('Perfis é a última seção', () => {
-    expect(SECTIONS[SECTIONS.length - 1]).toEqual(['perfis', 'Perfis']);
+  it('Perfis vem antes de Atalhos, a última seção', () => {
+    expect(SECTIONS.slice(-2)).toEqual([['perfis', 'Perfis'], ['atalhos', 'Atalhos']]);
   });
 });

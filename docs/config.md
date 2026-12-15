@@ -96,6 +96,14 @@ Teclas aceitas:
 
 Se duas ações usam a mesma tecla, vence a que você escreveu no `[keys]` (o padrão da outra perde a tecla). Se as duas foram escritas por você, fica a primeira em ordem alfabética. Nos dois casos a janela mostra um aviso.
 
+**Pela tela:** a seção **Atalhos** das preferências (Ctrl+,) lista as ações agrupadas como na ajuda (F1), com os atalhos de cada uma:
+- **+** espera a combinação: aperte-a (Esc cancela; só modificadores não contam). Ela entra na hora.
+- Se a combinação já é de outra ação, a tela pergunta "Já usado em … Substituir?"; substituir tira a tecla da outra ação na mesma gravação.
+- Combinação que os programas do terminal usam (letra sem modificador, Shift+letra, Ctrl+letra) pede confirmação: depois dela, o programa deixa de receber a tecla.
+- **×** numa etiqueta remove aquele atalho; a ação pode ficar sem nenhum (grava `[]`).
+- **↺ Padrão** apaga a linha da ação do `[keys]`; **Restaurar todos** apaga todas, depois de confirmar. Se o padrão de uma ação está hoje em outra, nada é gravado e o aviso aparece na linha.
+- A busca das preferências também acha ações pelo nome ou pela tecla (`ctrl+shift+f`).
+
 | Ação | Padrão |
 |---|---|
 | `new_tab` | Ctrl+Shift+T |
@@ -156,7 +164,7 @@ Com `restore_session = true` (padrão), fechar a janela e abrir de novo traz de 
 
 ## Tela de preferências
 
-**Ctrl+,** (ou "Preferências…" no menu do botão direito) abre um painel à direita com duas seções:
+**Ctrl+,** (ou "Preferências…" no menu do botão direito) abre um painel à direita com as seções Geral, Aparência, Perfis e Atalhos (esta descrita em [Atalhos](#atalhos)):
 - **Geral:** shell, linhas de histórico, shell integration, aviso de comando longo, restauração de sessão.
 - **Aparência:** tema (com amostra das cores), fonte (lista das fontes do sistema pelo `fc-list`; sem ele, texto livre), tamanho, altura da linha, ligaduras, espaço interno e cursor.
 
