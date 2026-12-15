@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -291,7 +292,7 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.action(m)
 	case "key", "text", "paste":
 		w.input(m)
-	case "prefs-get", "prefs-set", "profile-op":
+	case "prefs-get", "prefs-set", "profile-op", "theme-preview", "theme-set":
 		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
 	case "focus": // foco da janela: vai para o painel em foco
 		w.mu.Lock()
@@ -469,6 +470,44 @@ type configMsg struct {
 }
 
 func (w *Workspace) sendConfig() { w.sendConfigTo(w.send) }
+
+// previewTheme mostra o tema name em todos os painéis sem gravar nada
+// (cores que um app definiu ficam). "" volta ao tema da config; nome
+// desconhecido não muda nada.
+func (w *Workspace) previewTheme(name string) {
+	w.mu.Lock()
+	cfg := w.cfg
+	ss := make([]*session.Session, 0, len(w.sess))
+	for _, s := range w.sess {
+		ss = append(ss, s)
+	}
+	w.mu.Unlock()
+	l := config.Loaded{Config: config.Default()}
+	if cfg != nil {
+		l = *cfg
+	} else {
+		th, _ := config.Themes("")
+		l.Theme = th[l.Config.Theme.Name]
+	}
+	if name != "" {
+		user := ""
+		if w.o.ConfigDir != "" {
+			user = filepath.Join(w.o.ConfigDir, "themes")
+		}
+		th, _ := config.Themes(user)
+		t, ok := th[strings.ToLower(name)]
+		if !ok {
+			return
+		}
+		l.Theme = t
+	}
+	p := l.Theme.Palette()
+	for _, s := range ss {
+		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
+	}
+	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
+		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG}))
+}
 
 func (w *Workspace) sendConfigTo(send func([]byte)) {
 	w.mu.Lock()
