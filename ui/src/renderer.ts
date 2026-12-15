@@ -41,6 +41,24 @@ function css(rgb: number): string {
 type GlyphCanvas = OffscreenCanvas | HTMLCanvasElement;
 interface Glyph { canvas: GlyphCanvas; w: number }
 
+// Chaves do cache de glifos. Um glifo começa pelo próprio texto (nunca
+// vazio); um trecho com ligadura começa por \u0000, que texto de célula não
+// tem. (Antes o trecho começava por "R\u0000" e a letra R caía nele.)
+export function glyphKey(text: string, bold: boolean, italic: boolean, fg: string, wide: boolean): string {
+  return `${text}\u0000${bold ? 1 : 0}\u0000${italic ? 1 : 0}\u0000${fg}\u0000${wide ? 1 : 0}`;
+}
+
+export function runKey(text: string, bold: boolean, italic: boolean, fg: string, cells: number): string {
+  return `\u0000${text}\u0000${bold ? 1 : 0}\u0000${italic ? 1 : 0}\u0000${fg}\u0000${cells}`;
+}
+
+export const isRunKey = (key: string): boolean => key.startsWith('\u0000');
+
+export function parseRunKey(key: string): { text: string; bold: boolean; italic: boolean; fg: string; cells: number } {
+  const [, text, b, it, fg, n] = key.split('\u0000');
+  return { text, bold: b === '1', italic: it === '1', fg, cells: Number(n) };
+}
+
 function newCanvas(w: number, h: number): GlyphCanvas {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
   const c = document.createElement('canvas');
@@ -287,7 +305,7 @@ export class Renderer {
   }
 
   private rasterize(key: string): Glyph {
-    if (key.startsWith('R\u0000')) return this.rasterizeRun(key);
+    if (isRunKey(key)) return this.rasterizeRun(key);
     const [text, b, it, fgs, wide] = key.split('\u0000');
     const w = Math.ceil(this.cw * (wide === '1' ? 2 : 1) * this.dpr) + 2;
     const h = Math.ceil(this.ch * this.dpr);
@@ -304,13 +322,12 @@ export class Renderer {
   /** trecho de n células como um texto só; w = 0 se a largura não bate
    * com n células (a fonte não é monoespaçada ali): desenha célula a célula */
   private rasterizeRun(key: string): Glyph {
-    const [, text, b, it, fgs, n] = key.split('\u0000');
-    const cells = Number(n);
+    const { text, bold, italic, fg: fgs, cells } = parseRunKey(key);
     const w = Math.ceil(this.cw * cells * this.dpr) + 2;
     const h = Math.ceil(this.ch * this.dpr);
     const c = newCanvas(w, h);
     const g = c.getContext('2d') as CanvasRenderingContext2D;
-    g.font = this.fontCSS(b === '1', it === '1');
+    g.font = this.fontCSS(bold, italic);
     if (Math.abs(g.measureText(text).width - cells * this.cw) > 0.5) return { canvas: c, w: 0 };
     g.scale(this.dpr, this.dpr);
     g.fillStyle = fgs;
@@ -376,7 +393,7 @@ export class Renderer {
         const { fg } = this.colors(i);
         let text = '';
         for (let k = x; k < end; k++) text += this.text(base + k);
-        const g = this.glyphs.get(`R\u0000${text}\u0000${a & A.bold ? 1 : 0}\u0000${a & A.italic ? 1 : 0}\u0000${css(fg)}\u0000${end - x}`);
+        const g = this.glyphs.get(runKey(text, (a & A.bold) !== 0, (a & A.italic) !== 0, css(fg), end - x));
         if (g.w > 0) {
           if (!(a & A.invisible)) {
             ctx.globalAlpha = a & A.dim ? 0.5 : 1;
@@ -392,7 +409,7 @@ export class Renderer {
       const wide = (a & A.wideHead) !== 0;
       const t = this.text(i);
       if (t !== ' ' && !(a & A.invisible)) {
-        const key = `${t}\u0000${a & A.bold ? 1 : 0}\u0000${a & A.italic ? 1 : 0}\u0000${css(fg)}\u0000${wide ? 1 : 0}`;
+        const key = glyphKey(t, (a & A.bold) !== 0, (a & A.italic) !== 0, css(fg), wide);
         const g = this.glyphs.get(key);
         ctx.globalAlpha = a & A.dim ? 0.5 : 1;
         ctx.drawImage(g.canvas, x * cw, py, g.w / this.dpr, ch);
@@ -510,7 +527,7 @@ export class Renderer {
     if (t !== ' ') {
       const a = this.gattr[i];
       const bg = this.colors(i).bg;
-      const key = `${t}\u0000${a & A.bold ? 1 : 0}\u0000${a & A.italic ? 1 : 0}\u0000${css(bg)}\u0000${wide ? 1 : 0}`;
+      const key = glyphKey(t, (a & A.bold) !== 0, (a & A.italic) !== 0, css(bg), wide);
       const g = this.glyphs.get(key);
       ctx.drawImage(g.canvas, px, py, g.w / this.dpr, ch);
     }
