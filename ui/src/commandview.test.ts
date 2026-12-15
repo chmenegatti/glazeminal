@@ -57,6 +57,14 @@ describe('CommandPaletteView', () => {
     expect(labels()[0]).toBe('Tema: dracula');
   });
 
+  it('estado novo mantém o item selecionado, não o índice', () => {
+    type('ar');
+    press(q(), 'ArrowUp'); // última linha
+    const before = document.querySelector('.pswitch-item.sel .cmd-label')?.textContent;
+    v.update(state('dracula'));
+    expect(document.querySelector('.pswitch-item.sel .cmd-label')?.textContent).toBe(before);
+  });
+
   it('com estado, a primeira linha continua selecionada (não o tema em vigor)', () => {
     v.update(state('nord'));
     expect(document.querySelector('.pswitch-item.sel .cmd-label')?.textContent).toBe('Nova aba');
