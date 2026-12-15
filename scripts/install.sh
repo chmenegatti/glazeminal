@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Instala o Glazeminal no menu do usuário (~/.local), sem sudo.
+#   ./install.sh              instala (ou atualiza)
+#   ./install.sh --uninstall  remove o que foi instalado (a config em
+#                             ~/.config/glazeminal fica)
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+bin=$HOME/.local/bin
+apps=$HOME/.local/share/applications
+icons=$HOME/.local/share/icons/hicolor
+sizes="16 32 48 64 128 256 512"
+
+refresh() {
+  command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -qt "$icons" 2>/dev/null || true
+  command -v update-desktop-database >/dev/null && update-desktop-database -q "$apps" 2>/dev/null || true
+}
+
+if [ "${1:-}" = "--uninstall" ]; then
+  rm -f "$bin/glazeminal" "$apps/glazeminal.desktop" "$icons/scalable/apps/glazeminal.svg"
+  for s in $sizes; do rm -f "$icons/${s}x${s}/apps/glazeminal.png"; done
+  refresh
+  echo "Glazeminal removido (a config em ~/.config/glazeminal ficou)."
+  exit 0
+fi
+
+install -Dm755 "$src/glazeminal" "$bin/glazeminal"
+for s in $sizes; do install -Dm644 "$src/icons/glazeminal-$s.png" "$icons/${s}x${s}/apps/glazeminal.png"; done
+install -Dm644 "$src/icons/glazeminal.svg" "$icons/scalable/apps/glazeminal.svg"
+install -Dm644 "$src/glazeminal.desktop" "$apps/glazeminal.desktop"
+refresh
+echo "Glazeminal $("$bin/glazeminal" --version | cut -d' ' -f2) instalado em $bin."
+case ":$PATH:" in *":$bin:"*) ;; *) echo "Aviso: $bin não está no PATH; o menu funciona, mas para chamar no terminal adicione-o." ;; esac

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Confere os pacotes que o `make dist` deixou em dist/ (rode `make dist` antes).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+V=$(cat VERSION)
+VDEB=${V//-/\~}
+TAR=dist/glazeminal-$V-linux-amd64.tar.gz
+DEB=dist/glazeminal_${VDEB}_amd64.deb
+fail() { echo "FALHOU: $*" >&2; exit 1; }
+
+for f in "$TAR" "$DEB" dist/SHA256SUMS; do [ -f "$f" ] || fail "falta $f"; done
+
+list=$(tar -tzf "$TAR")
+for f in glazeminal install.sh glazeminal.desktop icons/glazeminal.svg icons/glazeminal-256.png; do
+  grep -qx "glazeminal-$V/$f" <<<"$list" || fail "tarball sem $f"
+done
+
+[ "$(dpkg-deb -f "$DEB" Version)" = "$VDEB" ] || fail "Version do .deb"
+[ "$(dpkg-deb -f "$DEB" Architecture)" = amd64 ] || fail "Architecture do .deb"
+[ "$(dpkg-deb -f "$DEB" Depends)" = "libwebkitgtk-6.0-4 | libwebkit2gtk-4.1-0" ] || fail "Depends do .deb"
+contents=$(dpkg-deb -c "$DEB" | awk '{print $6}')
+for f in ./usr/bin/glazeminal ./usr/share/applications/glazeminal.desktop \
+  ./usr/share/icons/hicolor/256x256/apps/glazeminal.png ./usr/share/icons/hicolor/scalable/apps/glazeminal.svg; do
+  grep -qx "$f" <<<"$contents" || fail ".deb sem $f"
+done
+
+(cd dist && sha256sum -c --quiet SHA256SUMS) || fail "SHA256SUMS"
+
+# install.sh num HOME temporário, chamado de outro diretório
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+tar -xzf "$TAR" -C "$tmp"
+mkdir "$tmp/home" "$tmp/outro"
+(cd "$tmp/outro" && HOME="$tmp/home" "$tmp/glazeminal-$V/install.sh" >/dev/null)
+for f in .local/bin/glazeminal .local/share/applications/glazeminal.desktop \
+  .local/share/icons/hicolor/256x256/apps/glazeminal.png .local/share/icons/hicolor/scalable/apps/glazeminal.svg; do
+  [ -f "$tmp/home/$f" ] || fail "install.sh não instalou $f"
+done
+[ "$("$tmp/home/.local/bin/glazeminal" --version)" = "glazeminal $V" ] || fail "binário instalado sem a versão"
+(cd "$tmp/outro" && HOME="$tmp/home" "$tmp/glazeminal-$V/install.sh" --uninstall >/dev/null)
+left=$(find "$tmp/home" -type f -name 'glazeminal*')
+[ -z "$left" ] || fail "--uninstall deixou: $left"
+(cd "$tmp/outro" && HOME="$tmp/home" "$tmp/glazeminal-$V/install.sh" --uninstall >/dev/null) || fail "--uninstall de novo falhou"
+
+echo "dist ok: $(basename "$TAR") $(basename "$DEB")"
