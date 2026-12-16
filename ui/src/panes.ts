@@ -6,6 +6,7 @@ import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboa
 import { chordOf, DEFAULT_KEYS, Keymap, shortcutFor, windowAction } from './keys';
 import { appMenuItems, ContextMenu, menuItems, urlAt } from './contextmenu';
 import { appVersion, formatChord, HelpOverlay } from './help';
+import { AboutOverlay, type UpdateMsg } from './about';
 import { keepZoom } from './prefs';
 import { PrefsView, type ExportMsg, type ImportMsg, type PrefsMsg } from './prefsview';
 import { ProfileSwitchView } from './profileswitchview';
@@ -184,6 +185,9 @@ export class Panes {
 
   private keys: Record<string, string[]> = DEFAULT_KEYS; // atalhos em vigor (ajuda)
   private help?: HelpOverlay;
+  private about?: AboutOverlay;
+  /** último resultado da verificação de atualizações (Sobre e menu ☰) */
+  private update?: UpdateMsg;
   private menu = new ContextMenu();
   private strip = document.createElement('div');
   private tbButtons: HTMLButtonElement[] = [];
@@ -200,8 +204,7 @@ export class Panes {
 
   /** Ctrl+, : abre a tela de preferências (ou traz o foco de volta a ela) */
   openPrefs(section?: SectionId): void {
-    this.help?.destroy();
-    this.help = undefined;
+    this.closeOverlays();
     this.switcher.close();
     this.themes.close();
     this.palette.close();
@@ -210,8 +213,7 @@ export class Panes {
 
   /** Ctrl+Shift+, : lista de troca de perfil (fecha as preferências) */
   openProfiles(): void {
-    this.help?.destroy();
-    this.help = undefined;
+    this.closeOverlays();
     this.prefs.close();
     this.themes.close();
     this.palette.close();
@@ -220,8 +222,7 @@ export class Panes {
 
   /** Ctrl+Shift+. : lista de troca de tema com prévia */
   openThemes(): void {
-    this.help?.destroy();
-    this.help = undefined;
+    this.closeOverlays();
     this.prefs.close();
     this.switcher.close();
     this.palette.close();
@@ -230,8 +231,7 @@ export class Panes {
 
   /** Ctrl+Shift+P : paleta de comandos */
   openPalette(): void {
-    this.help?.destroy();
-    this.help = undefined;
+    this.closeOverlays();
     this.prefs.close();
     this.switcher.close();
     this.themes.close();
@@ -283,6 +283,7 @@ export class Panes {
       case 'search': if (target) this.openSearch(target); return;
       case 'hints': if (target) this.ctx.send({ t: 'hints', pane: target.pane }); return;
       case 'help': this.toggleHelp(); return;
+      case 'about': this.toggleAbout(); return;
       case 'preferences': this.openPrefs(); return;
       case 'profile_switch': this.openProfiles(); return;
       case 'theme_switch': this.openThemes(); return;
@@ -293,6 +294,36 @@ export class Panes {
     if (s) this.kb?.run(s);
   }
 
+  /** fecha a ajuda e o Sobre */
+  private closeOverlays(): void {
+    this.help?.destroy();
+    this.help = undefined;
+    this.about?.destroy();
+    this.about = undefined;
+  }
+
+  /** resultado da verificação de atualizações vindo do Go */
+  setUpdate(u: UpdateMsg): void {
+    this.update = u;
+    this.about?.setUpdate(u);
+  }
+
+  /** abre ou fecha o Sobre (menu ☰) */
+  toggleAbout(): void {
+    if (this.about) {
+      this.closeOverlays();
+      this.kb?.focus();
+      return;
+    }
+    this.closeOverlays();
+    this.prefs.close();
+    this.switcher.close();
+    this.themes.close();
+    this.palette.close();
+    this.about = new AboutOverlay(appVersion(location.search), this.update,
+      (m) => this.ctx.send(m as never), () => this.toggleAbout());
+  }
+
   /** abre ou fecha a ajuda (F1) */
   toggleHelp(): void {
     if (this.help) {
@@ -301,6 +332,7 @@ export class Panes {
       this.kb?.focus();
       return;
     }
+    this.closeOverlays();
     this.help = new HelpOverlay(this.keys, () => this.toggleHelp(), appVersion(location.search));
   }
 
@@ -328,7 +360,13 @@ export class Panes {
     }
     if (e.type === 'keyup') {
       if (this.swallow.delete(e.code)) return true;
-      return this.hints !== undefined || this.help !== undefined;
+      return this.hints !== undefined || this.help !== undefined || this.about !== undefined;
+    }
+    if (this.about && e.type === 'keydown') {
+      // modal: Esc fecha; o resto não vai ao terminal
+      this.swallow.add(e.code);
+      if (e.key === 'Escape') this.toggleAbout();
+      return true;
     }
     if (this.help && e.type === 'keydown') {
       // modal: Esc ou a tecla da ajuda fecham; o resto não vai ao terminal
@@ -584,7 +622,7 @@ export class Panes {
       if (was) return; // o clique que fechou o ☰ não reabre
       const r = this.tabbar.getBoundingClientRect();
       menuBtn.classList.add('open');
-      this.menu.open(window.innerWidth, r.bottom, appMenuItems(this.keys), (id) => this.runAction(id),
+      this.menu.open(window.innerWidth, r.bottom, appMenuItems(this.keys, this.update?.state === 'available'), (id) => this.runAction(id),
         () => { menuBtn.classList.remove('open'); this.kb?.focus(); });
     });
     // pointerdown vem antes do mousedown que fecha o menu aberto

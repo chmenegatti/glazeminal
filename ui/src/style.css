@@ -260,3 +260,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .keys-add { margin-left: 0; padding: 1px 9px; }
 .keys-capture { color: #9cdcfe; font-style: italic; }
 .keys-ask { color: #e2c08d; font-size: 12px; width: 100%; }
+
+/* Sobre (menu ☰): usa a caixa da ajuda */
+.about { max-width: 560px; }
+.about-version { margin-left: 10px; font-size: 13px; font-weight: normal; color: #999; }
+.about-desc { margin: 0 0 14px; color: #ccc; line-height: 1.5; }
+.about-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; }
+.about-facts dt { color: #888; }
+.about-facts dd { margin: 0; }
+.about a { color: #6cb6ff; text-decoration: none; cursor: pointer; }
+.about a:hover { text-decoration: underline; }
+.about button {
+  font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 5px; cursor: pointer;
+  border: 1px solid #555; background: #333; color: #eee;
+}
+.about button:hover:not(:disabled) { background: #3d3d3d; }
+.about button:disabled { opacity: .6; cursor: default; }
+.about-update { display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid #3a3a3a; }
+.about-status { color: #bbb; }
+.about-extra { margin-top: 10px; }
+.about-notes {
+  margin: 0 0 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; font: inherit; font-size: 12px;
+  color: #ccc; background: #1d1d1d; border: 1px solid #333; border-radius: 5px; padding: 8px 10px;
+}
