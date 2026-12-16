@@ -2,6 +2,7 @@ package screen
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
 	"net/url"
@@ -23,6 +24,10 @@ type EvColorsChanged struct{}
 // início da saída de um comando e o seu fim, vindos da shell integration.
 // Token é a opção glz=… que os scripts do Glazeminal mandam junto.
 type EvCommandStart struct{ Token string }
+
+// EvShowImage (OSC 7777;glz=…;show;<base64>) pede a visualização rápida
+// de uma imagem; só sai com a senha do glz do painel (Options.GlzToken).
+type EvShowImage struct{ Path string }
 type EvCommandEnd struct {
 	Exit  int
 	Token string
@@ -35,6 +40,7 @@ func (EvTitle) isEvent()         {}
 func (EvCwd) isEvent()           {}
 func (EvClipboard) isEvent()     {}
 func (EvColorsChanged) isEvent() {}
+func (EvShowImage) isEvent()     {}
 
 // Palette tem as 256 cores indexadas e as cores padrão, em 0xRRGGBB.
 type Palette struct {
@@ -193,6 +199,8 @@ func (s *Screen) osc(data []byte) {
 	}
 	arg := string(rest)
 	switch n {
+	case 7777:
+		s.glzOSC(arg)
 	case 0, 2:
 		if len(arg) > MaxTitleBytes {
 			arg = strings.ToValidUTF8(arg[:MaxTitleBytes], "")
@@ -413,4 +421,25 @@ func markToken(opts string) string {
 		}
 	}
 	return ""
+}
+
+// glzOSC trata OSC 7777;glz=<senha>;<verbo>;<payload>, do comando glz. Sem
+// a senha do painel (um cat de arquivo), não faz nada.
+func (s *Screen) glzOSC(arg string) {
+	parts := strings.SplitN(arg, ";", 3)
+	if len(parts) != 3 || s.o.GlzToken == "" {
+		return
+	}
+	tok, ok := strings.CutPrefix(parts[0], "glz=")
+	if !ok || subtle.ConstantTimeCompare([]byte(tok), []byte(s.o.GlzToken)) != 1 {
+		return
+	}
+	if parts[1] != "show" {
+		return
+	}
+	p, err := base64.StdEncoding.DecodeString(parts[2])
+	if err != nil || len(p) == 0 || p[0] != '/' {
+		return
+	}
+	s.emit(EvShowImage{Path: string(p)})
 }
