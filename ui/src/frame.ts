@@ -10,10 +10,12 @@ export interface FrameLine {
   link: Uint16Array;
   selected: Uint8Array;
   clusters: Map<number, string>;
-  /** bits 0-1: estado do comando no prompt (0 nenhum, 1 sem comando, 2 rodando, 3 terminou); bit 2: início da saída */
+  /** bits 0-1: estado do comando no prompt (0 nenhum, 1 sem comando, 2 rodando, 3 terminou); bit 2: início da saída; bit 3: há linhas recolhidas logo abaixo */
   mark: number;
   /** código de saída (com estado 3) */
   exit: number;
+  /** linhas recolhidas logo abaixo desta (bit 3 de mark) */
+  folded: number;
 }
 
 export interface DecodedFrame {
@@ -34,7 +36,7 @@ export interface DecodedFrame {
   lines: FrameLine[];
 }
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 const HEADER = 30;
 const CELL = 20;
 const PALETTE = 259;
@@ -78,7 +80,8 @@ export function decodeFrame(buf: ArrayBuffer): DecodedFrame {
     const ncl = dv.getUint16(o + 2, true);
     const mark = dv.getUint8(o + 4);
     const exit = dv.getUint8(o + 5);
-    o += 6;
+    const folded = dv.getUint32(o + 6, true);
+    o += 10;
     const clusters = new Map<number, string>();
     for (let k = 0; k < ncl; k++) {
       const x = dv.getUint16(o, true);
@@ -98,6 +101,7 @@ export function decodeFrame(buf: ArrayBuffer): DecodedFrame {
       clusters,
       mark,
       exit,
+      folded,
     };
     for (let x = 0; x < cols; x++, o += CELL) {
       const ch = dv.getUint32(o, true);
