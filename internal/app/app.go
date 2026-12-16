@@ -86,7 +86,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 			log.Printf("glazeminal: vigiar %s: %v", dir, err)
 		}
 	}()
-	srv, err := bridge.NewServer(Assets(), func(c *bridge.Conn) {
+	srv, err := bridge.NewServer(Assets(), nil, func(c *bridge.Conn) {
 		// a primeira conexão e as de página recarregada ligam o front às
 		// mesmas sessões; o primeiro resize cria a primeira aba
 		ws.Reattach(func(b []byte) { c.Send(b) })

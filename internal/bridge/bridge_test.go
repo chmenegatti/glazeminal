@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"flag"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -119,7 +120,7 @@ func TestEncodeControl(t *testing.T) {
 var assets = fstest.MapFS{"index.html": {Data: []byte("<html>ok</html>")}}
 
 func TestServerRejectsBadToken(t *testing.T) {
-	srv, err := NewServer(assets, func(*Conn) {})
+	srv, err := NewServer(assets, nil, func(*Conn) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +160,7 @@ var errConflict = os.ErrExist
 
 func TestSecondConnReplacesFirst(t *testing.T) {
 	var active, maxActive, calls atomic.Int32
-	srv, _ := NewServer(assets, func(c *Conn) {
+	srv, _ := NewServer(assets, nil, func(c *Conn) {
 		calls.Add(1)
 		n := active.Add(1)
 		for {
@@ -211,7 +212,7 @@ func waitCond(t *testing.T, cond func() bool) {
 
 func TestRoundTrip(t *testing.T) {
 	got := make(chan ClientMsg, 1)
-	srv, _ := NewServer(assets, func(c *Conn) {
+	srv, _ := NewServer(assets, nil, func(c *Conn) {
 		m, err := c.Recv()
 		if err != nil {
 			return
@@ -259,5 +260,36 @@ func TestEncodeFrameClampsLongStrings(t *testing.T) {
 		if binary.LittleEndian.Uint16(b[o+2+n:]) != 1 {
 			t.Fatal("linha seguinte desalinhada")
 		}
+	}
+}
+
+func TestMediaBehindToken(t *testing.T) {
+	media := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(r.URL.Path)) })
+	srv, err := NewServer(assets, media, func(*Conn) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	get := func(u string) (int, string) {
+		res, err := http.Get(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
+	}
+	if code, body := get(srv.URL() + "media/abc/0"); code != 200 || body != "/abc/0" {
+		t.Fatalf("%d %q", code, body)
+	}
+	base := strings.TrimSuffix(srv.URL(), "/")
+	host := base[:strings.LastIndex(base, "/")]
+	if code, _ := get(host + "/errado/media/abc/0"); code != http.StatusForbidden {
+		t.Fatalf("token errado: %d", code)
+	}
+	none, _ := NewServer(assets, nil, func(*Conn) {})
+	defer none.Close()
+	if code, _ := get(none.URL() + "media/abc/0"); code != http.StatusNotFound {
+		t.Fatalf("sem mídia: %d", code)
 	}
 }

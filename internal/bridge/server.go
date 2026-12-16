@@ -43,7 +43,9 @@ type Conn struct {
 	mu  sync.Mutex
 }
 
-func NewServer(assets fs.FS, onConn func(c *Conn)) (*Server, error) {
+// NewServer sobe a ponte: o front embutido, o WebSocket e, em /media/, as
+// imagens da visualização rápida (media nil = 404), tudo atrás do token.
+func NewServer(assets fs.FS, media http.Handler, onConn func(c *Conn)) (*Server, error) {
 	tok := make([]byte, 16)
 	if _, err := rand.Read(tok); err != nil {
 		return nil, err
@@ -62,6 +64,16 @@ func NewServer(assets fs.FS, onConn func(c *Conn)) (*Server, error) {
 		}
 		if rest == "/ws" {
 			s.serveWS(w, r)
+			return
+		}
+		if m, ok := strings.CutPrefix(rest, "/media/"); ok {
+			if media == nil {
+				http.NotFound(w, r)
+				return
+			}
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = "/" + m
+			media.ServeHTTP(w, r2)
 			return
 		}
 		r2 := r.Clone(r.Context())
