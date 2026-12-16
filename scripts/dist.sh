@@ -24,6 +24,7 @@ tar -C "$work" --owner=0 --group=0 -czf "dist/glazeminal-$V-linux-amd64.tar.gz" 
 # .deb
 d=$work/deb
 install -Dm755 bin/glazeminal "$d/usr/bin/glazeminal"
+ln -s glazeminal "$d/usr/bin/glz"
 install -Dm644 assets/glazeminal.desktop "$d/usr/share/applications/glazeminal.desktop"
 install -Dm644 assets/icons/glazeminal.svg "$d/usr/share/icons/hicolor/scalable/apps/glazeminal.svg"
 for s in $SIZES; do

@@ -23,6 +23,7 @@ for f in ./usr/bin/glazeminal ./usr/share/applications/glazeminal.desktop \
   ./usr/share/icons/hicolor/256x256/apps/glazeminal.png ./usr/share/icons/hicolor/scalable/apps/glazeminal.svg; do
   grep -qx "$f" <<<"$contents" || fail ".deb sem $f"
 done
+dpkg-deb -c "$DEB" | grep -q ' \./usr/bin/glz -> glazeminal$' || fail ".deb sem o link /usr/bin/glz"
 
 (cd dist && sha256sum -c --quiet SHA256SUMS) || fail "SHA256SUMS"
 
@@ -37,10 +38,13 @@ for f in .local/bin/glazeminal .local/share/applications/glazeminal.desktop \
   [ -f "$tmp/home/$f" ] || fail "install.sh não instalou $f"
 done
 [ "$("$tmp/home/.local/bin/glazeminal" --version)" = "glazeminal $V" ] || fail "binário instalado sem a versão"
+[ "$(readlink "$tmp/home/.local/bin/glz")" = glazeminal ] || fail "install.sh não criou o link glz"
+code=0; "$tmp/home/.local/bin/glz" >/dev/null 2>&1 || code=$?
+[ "$code" = 2 ] || fail "glz sem argumentos saiu com $code (esperado 2: uso)"
 # Exec com caminho absoluto: ~/.local/bin pode não estar no PATH da sessão
 grep -qx "Exec=$tmp/home/.local/bin/glazeminal" "$tmp/home/.local/share/applications/glazeminal.desktop" || fail ".desktop instalado sem o caminho do binário"
 (cd "$tmp/outro" && HOME="$tmp/home" "$tmp/glazeminal-$V/install.sh" --uninstall >/dev/null)
-left=$(find "$tmp/home" -type f -name 'glazeminal*')
+left=$(find "$tmp/home" \( -type f -name 'glazeminal*' \) -o \( -type l -name glz \))
 [ -z "$left" ] || fail "--uninstall deixou: $left"
 (cd "$tmp/outro" && HOME="$tmp/home" "$tmp/glazeminal-$V/install.sh" --uninstall >/dev/null) || fail "--uninstall de novo falhou"
 

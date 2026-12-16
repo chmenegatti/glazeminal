@@ -9,6 +9,7 @@ ui:
 
 build: ui
 	CGO_ENABLED=0 go build -ldflags "-X main.version=$(VERSION)" -o $(BIN) ./cmd/glazeminal
+	ln -sf glazeminal bin/glz
 
 test:
 	go vet ./...
@@ -30,6 +31,7 @@ icons:
 # Instala binário, ícones e atalho no menu do usuário (~/.local).
 install-desktop: build
 	install -Dm755 $(BIN) $(HOME)/.local/bin/glazeminal
+	ln -sf glazeminal $(HOME)/.local/bin/glz
 	for s in $(ICON_SIZES); do \
 		install -Dm644 assets/icons/glazeminal-$$s.png \
 			$(HOME)/.local/share/icons/hicolor/$${s}x$${s}/apps/glazeminal.png; done
