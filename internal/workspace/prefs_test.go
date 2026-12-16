@@ -72,7 +72,7 @@ func setMsg(name, value string) bridge.ClientMsg {
 func TestPrefsGetSendsState(t *testing.T) {
 	w, k := newWSPrefs(t, t.TempDir())
 	w.Handle(bridge.ClientMsg{T: "prefs-get"})
-	if r := k.next(t, 1); len(r.State.Fields) != 13 || r.State.Error != "" {
+	if r := k.next(t, 1); len(r.State.Fields) != 14 || r.State.Error != "" {
 		t.Fatalf("%+v", r)
 	}
 }
