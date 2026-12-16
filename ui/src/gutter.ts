@@ -39,7 +39,10 @@ export function foldStateAt(marks: Uint8Array, row: number): 'collapse' | 'expan
   for (let r = Math.min(row, marks.length - 1); r >= 0; r--) {
     if (marks[r] & FOLDED) return 'expand';
     const st = marks[r] & 3;
-    if (st !== 0) return st === DONE ? 'collapse' : undefined;
+    if (st === 0) continue;
+    // prompt de várias linhas: o recolhido fica marcado na última linha do comando
+    for (let d = r + 1; d < marks.length && (marks[d] & 3) === 0; d++) if (marks[d] & FOLDED) return 'expand';
+    return st === DONE ? 'collapse' : undefined;
   }
   return 'collapse';
 }

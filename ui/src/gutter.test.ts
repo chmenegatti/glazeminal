@@ -34,5 +34,6 @@ describe('recolher', () => {
   });
   it('comando de várias linhas: recolhido marcado na última', () => {
     expect(foldStateAt(Uint8Array.from([3, 8, 1]), 1)).toBe('expand');
+    expect(foldStateAt(Uint8Array.from([3, 8, 1]), 0)).toBe('expand'); // clique na 1ª linha do prompt
   });
 });

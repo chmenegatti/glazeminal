@@ -315,3 +315,32 @@ func TestFoldMouseMode(t *testing.T) {
 		t.Fatal("recolheu na tela com o mouse do app ligado")
 	}
 }
+
+func TestFoldPartialFrame(t *testing.T) {
+	s := New(40, 6, Options{})
+	s.Write([]byte(foldSample))
+	s.Fold(0)
+	s.TakeFrame()
+	s.Write([]byte("x"))
+	f := s.TakeFrame()
+	if len(f.Lines) > 2 {
+		t.Fatalf("frame com %d linhas para uma tecla", len(f.Lines))
+	}
+	for _, l := range f.Lines {
+		if l.Y == f.CursorY && l.Cells[2].Ch == 'x' {
+			return
+		}
+	}
+	t.Fatalf("a tecla não veio na linha do cursor (%d): %+v", f.CursorY, f.Lines)
+}
+
+func TestFoldCursorOnHiddenLine(t *testing.T) {
+	s := New(20, 6, Options{})
+	s.Write([]byte(foldSample))
+	s.Fold(0)
+	s.Write([]byte("\x1b[2;1H")) // cursor na linha "a", sem escrever
+	f := s.TakeFrame()
+	if len(s.folds) != 0 || f.CursorY != 1 || dumpRows(s)[1] != "a" {
+		t.Fatalf("cursor %d, folds %v, tela %q", f.CursorY, s.folds, dumpRows(s))
+	}
+}
