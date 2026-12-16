@@ -72,15 +72,12 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 		ws.Apply(l)
 		ws.Notice(strings.Join(l.Warnings, "\n"))
 	}
-	checkOn := true
-	if l, err := config.Load(dir); err != nil {
+	l, err := config.Load(dir)
+	if err != nil {
 		ws.Apply(config.Fallback())
-		checkOn = config.Fallback().Config.CheckUpdates
-		apply(l, err)
-	} else {
-		checkOn = l.Config.CheckUpdates
-		apply(l, nil)
 	}
+	apply(l, err)
+	checkOn := autoCheckOn(l, err)
 	// verificação de atualizações ao abrir: em segundo plano, nunca segura
 	// a janela; a opção vale como estava ao abrir
 	go autoCheck(ctx, checkOn, owner, state.Dir(), check, time.Now, ws.UpdateResult)

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { AboutOverlay, statusText, toastText } from './about';
+import { AboutOverlay, statusText, toastText, wantsToast } from './about';
 
 const buttons = () => [...document.querySelectorAll('button')];
 const byText = (t: string) => buttons().find((b) => b.textContent === t)!;
@@ -75,5 +75,17 @@ describe('AboutOverlay', () => {
     expect(closed).toBe(1);
     o.destroy();
     expect(document.querySelector('.help-overlay')).toBeNull();
+  });
+});
+
+describe('wantsToast', () => {
+  const a = { state: 'available', version: '0.2.0', toast: true } as const;
+  it('só available da automática', () => {
+    expect(wantsToast(a, false)).toBe(true);
+    expect(wantsToast({ ...a, toast: false }, false)).toBe(false);
+    expect(wantsToast({ state: 'latest', toast: true }, false)).toBe(false);
+  });
+  it('não cobre um aviso da config na tela (o menu ☰ já avisa)', () => {
+    expect(wantsToast(a, true)).toBe(false);
   });
 });

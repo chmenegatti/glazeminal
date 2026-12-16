@@ -1,7 +1,7 @@
 import type { UIConfig } from './config';
 import { DEFAULT_FONT_FAMILY } from './font';
-import { showNotice } from './notice';
-import { toastText, type UpdateMsg } from './about';
+import { noticeShown, showNotice } from './notice';
+import { toastText, wantsToast, type UpdateMsg } from './about';
 import { attachKeyboard, type InputCtx } from './input';
 import { Panes, type LayoutMsg } from './panes';
 import { type FontSpec } from './renderer';
@@ -71,7 +71,7 @@ transport.onControl = (c: Control) => {
     case 'update': {
       const u = c as unknown as UpdateMsg;
       panes.setUpdate(u);
-      if (u.toast && u.state === 'available') showNotice(toastText(u));
+      if (wantsToast(u, noticeShown())) showNotice(toastText(u));
       break;
     }
     case 'clipboard':

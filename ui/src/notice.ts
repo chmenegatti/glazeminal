@@ -2,6 +2,9 @@
 let box: HTMLDivElement | null = null;
 let timer = 0;
 
+/** há um aviso na tela */
+export function noticeShown(): boolean { return box !== null; }
+
 export function showNotice(text: string): void {
   clearTimeout(timer);
   if (!text) { box?.remove(); box = null; return; }
