@@ -86,3 +86,18 @@ func TestGlzSequenceReachesShowImage(t *testing.T) {
 	defer s.Close()
 	waitFor(t, "visualização", func() bool { return len(sh.all()) == 1 && sh.all()[0] == p })
 }
+
+// Ctrl+clique num nome solto de imagem (saída do ls) abre a visualização
+func TestOpenAtBareImageName(t *testing.T) {
+	k, sh := newSink(), &shows{}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "azul.png"), nil, 0o644)
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf 'azul.png'; sleep 30"}, Dir: dir, Cols: 40, Rows: 5, Out: k.out, ShowImage: sh.show})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.Dump(), "azul.png") })
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Op: "open", Col: 2, Row: 0}})
+	waitFor(t, "visualização", func() bool { return len(sh.all()) == 1 && sh.all()[0] == filepath.Join(dir, "azul.png") })
+}
