@@ -44,8 +44,7 @@ func (s *Screen) runningAbove(abs int64) (int64, *Line) {
 // markAbs suja a linha absoluta se ela está visível (sem mexer na seleção:
 // mudou só a marca, não o texto).
 func (s *Screen) markAbs(abs int64) {
-	y := int(abs - s.absOfVisible(0))
-	if y >= 0 && y < s.rows {
+	if y := s.visibleOfAbs(abs); y >= 0 {
 		s.dirty[y] = true
 		s.anyDirty = true
 	}
@@ -84,22 +83,8 @@ func (s *Screen) OutputText(row int) (string, bool) {
 	if p == nil || (p.Cmd != CmdRunning && p.Cmd != CmdDone) {
 		return "", false
 	}
-	// fim do bloco: antes do próximo prompt, ou a linha do cursor
-	end := s.pushed + int64(s.cur.y)
-	for a := pa + 1; a <= s.lastAbs(); a++ {
-		if l := s.lineAt(a); l != nil && l.Prompt {
-			end = a - 1
-			break
-		}
-	}
-	start := int64(-1)
-	for a := pa; a <= end; a++ {
-		if l := s.lineAt(a); l != nil && l.Output {
-			start = a
-			break
-		}
-	}
-	if start < 0 {
+	start, end, ok := s.blockRange(pa)
+	if !ok {
 		return "", true // comando que não chegou a mandar 133;C na saída
 	}
 	var out strings.Builder

@@ -251,11 +251,10 @@ func (s *Screen) showCurrent() {
 		return
 	}
 	abs := s.srch.matches[s.srch.cur].start.abs
-	top := s.absOfVisible(0)
-	if abs >= top && abs < top+int64(s.rows) {
+	if s.visibleOfAbs(abs) >= 0 {
 		return
 	}
-	s.viewport = min(max(int(s.pushed-abs)+s.rows/2, 0), s.sb.n)
+	s.viewport = s.viewportAt(abs, s.rows/2)
 }
 
 // markMatches acrescenta os bits de busca às células da linha abs.

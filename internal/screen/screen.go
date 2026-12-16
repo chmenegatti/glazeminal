@@ -77,8 +77,9 @@ type Screen struct {
 	lines      []*Line
 	dirty      []bool
 	anyDirty   bool
-	marks      bool  // alguma marca OSC 133 já chegou
-	blockFloor int64 // ED 2 (clear): busca de prompt não sobe além daqui
+	marks      bool        // alguma marca OSC 133 já chegou
+	blockFloor int64       // ED 2 (clear): busca de prompt não sobe além daqui
+	folds      []foldRange // saídas recolhidas (folds.go), ordenadas
 	allDirty   bool
 
 	cur   cursor
