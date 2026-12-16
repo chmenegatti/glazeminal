@@ -124,7 +124,7 @@ Mudanças de cada versão em [CHANGELOG.md](CHANGELOG.md).
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `em-andamento`. Fases 0–3c concluídas e primeira versão de teste (0.1.0-rc.1); editor de atalhos (#34), paleta de comandos (#36) e status/cópia por comando (#37, parte 1) prontos; próximas: recolher a saída (#37, parte 2), depois mídia, IA, MCP e plugins. Plano em [PLANO.md](PLANO.md); spike inicial em [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md).
+**Status** — `em-andamento`. Fases 0–3c concluídas e primeira versão de teste (0.1.0-rc.1); editor de atalhos (#34), paleta de comandos (#36) e blocos por comando (#37: status, cópia e recolher a saída) prontos; próximas: mídia, IA, MCP e plugins. Plano em [PLANO.md](PLANO.md); spike inicial em [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md).
 
 **Notas**
 - Glaze: pure-Go port do webview/webview via purego; WKWebView (macOS), WebKitGTK (Linux), WebView2 (Windows). Projeto de fev/2026, 1 mantenedor.
