@@ -2,6 +2,7 @@ package screen
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -177,5 +178,140 @@ func TestFoldKeepsCopyAndJump(t *testing.T) {
 	}
 	if !s.JumpPrompt(-1) || dumpRows(s)[0] != "$ cmd" {
 		t.Fatalf("pulo 2: %q", dumpRows(s))
+	}
+}
+
+// foldOnScreen: bloco recolhido na tela (linhas 1–3 escondidas), sem histórico.
+func foldOnScreen(t *testing.T) *Screen {
+	t.Helper()
+	s := New(20, 6, Options{Scrollback: 100})
+	s.Write([]byte(foldSample))
+	if !s.Fold(0) {
+		t.Fatal("não recolheu")
+	}
+	return s
+}
+
+func TestFoldOpensOnWrite(t *testing.T) {
+	s := foldOnScreen(t)
+	s.Write([]byte("\x1b7\x1b[3;1HX\x1b8")) // escreve na linha 2 (escondida)
+	if len(s.folds) != 0 {
+		t.Fatalf("continua recolhido: %v", s.folds)
+	}
+	if got := dumpRows(s); got[2] != "X" {
+		t.Fatalf("tela: %q", got)
+	}
+}
+
+func TestFoldOpensOnErase(t *testing.T) {
+	s := foldOnScreen(t)
+	s.Write([]byte("\x1b7\x1b[3;1H\x1b[2K\x1b8"))
+	if len(s.folds) != 0 {
+		t.Fatal("EL não abriu")
+	}
+	s = foldOnScreen(t)
+	s.Write([]byte("\x1b7\x1b[2;6r\x1b[2;1H\x1b[M\x1b[r\x1b8")) // DL numa região com escondidas
+	if len(s.folds) != 0 {
+		t.Fatal("DL não abriu")
+	}
+}
+
+func TestFoldKeepsOnScroll(t *testing.T) {
+	s := foldOnScreen(t)
+	for range 10 {
+		s.Write([]byte("y\r\n"))
+	}
+	if len(s.folds) != 1 {
+		t.Fatal("rolar a tela abriu o bloco")
+	}
+}
+
+func TestFoldOpensOnSearch(t *testing.T) {
+	s := foldOnScreen(t)
+	if n := s.Search(regexp.MustCompile(`^b$`)); n != 1 {
+		t.Fatalf("achou %d", n)
+	}
+	if len(s.folds) != 0 {
+		t.Fatal("busca não abriu")
+	}
+	if got := dumpRows(s); got[2] != "b" {
+		t.Fatalf("tela: %q", got)
+	}
+}
+
+func TestFoldDroppedOnClearResizeRIS(t *testing.T) {
+	for name, act := range map[string]func(*Screen){
+		"ED 2":   func(s *Screen) { s.Write([]byte("\x1b[2J")) },
+		"ED 3":   func(s *Screen) { s.Write([]byte("\x1b[3J")) },
+		"resize": func(s *Screen) { s.Resize(30, 8) },
+		"RIS":    func(s *Screen) { s.Write([]byte("\x1bc")) },
+	} {
+		s := New(20, 6, Options{Scrollback: 100})
+		for range 10 {
+			s.Write([]byte("h\r\n"))
+		}
+		s.Write([]byte(foldSample))
+		if !s.Fold(1) {
+			t.Fatalf("%s: não recolheu", name)
+		}
+		s.Write([]byte("\r\n"))
+		for range 8 {
+			s.Write([]byte("y\r\n")) // bloco vai para o histórico
+		}
+		act(s)
+		if len(s.folds) != 0 {
+			t.Fatalf("%s: continua recolhido", name)
+		}
+	}
+}
+
+func TestFoldAltScreen(t *testing.T) {
+	s := foldOnScreen(t)
+	s.Write([]byte("\x1b[?1049h"))
+	if len(s.folds) != 0 {
+		t.Fatal("tela alternativa com bloco recolhido")
+	}
+	if s.Fold(0) {
+		t.Fatal("recolheu na tela alternativa")
+	}
+}
+
+func TestFoldPrunedWhenHistoryDrops(t *testing.T) {
+	s := New(20, 6, Options{Scrollback: 5})
+	s.Write([]byte(foldSample))
+	s.Fold(0)
+	for range 50 {
+		s.Write([]byte("z\r\n"))
+	}
+	if len(s.folds) != 0 {
+		t.Fatalf("intervalo velho ficou: %v", s.folds)
+	}
+	s.ScrollViewport(100)
+	_ = s.Dump()
+	s.TakeFrame()
+}
+
+func TestFoldMouseMode(t *testing.T) {
+	s := New(20, 6, Options{Scrollback: 100})
+	s.Write([]byte(foldSample))
+	s.Write([]byte("\r\n"))
+	for range 8 {
+		s.Write([]byte("y\r\n"))
+	}
+	s.Write([]byte(foldSample)) // segundo bloco, na tela
+	s.ScrollViewport(100)
+	if !s.Fold(0) { // primeiro bloco, no histórico
+		t.Fatal("não recolheu o do histórico")
+	}
+	s.ScrollViewport(-100)
+	if !s.Fold(1) { // segundo, na tela (linha 1)
+		t.Fatal("não recolheu o da tela")
+	}
+	s.Write([]byte("\x1b[?1000h"))
+	if len(s.folds) != 1 || s.folds[0].end >= s.pushed {
+		t.Fatalf("modo de mouse: %v", s.folds)
+	}
+	if s.Fold(1) {
+		t.Fatal("recolheu na tela com o mouse do app ligado")
 	}
 }

@@ -176,6 +176,9 @@ func (s *Screen) Fold(row int) bool {
 		if p.Cmd != CmdDone {
 			return false
 		}
+		if s.modes.Mouse != MouseOff && end >= s.pushed {
+			return false // na tela, o clique do app tem que bater com a linha dele
+		}
 		end = min(end, s.pushed+int64(s.cur.y)-1)
 		if start <= pa || start > end {
 			return false
@@ -202,4 +205,42 @@ func (s *Screen) foldedBelow(abs int64) uint32 {
 		}
 	}
 	return 0
+}
+
+// unfoldRange abre os blocos que pegam [a, b] (texto mudou lá).
+func (s *Screen) unfoldRange(a, b int64) {
+	kept := s.folds[:0]
+	for _, f := range s.folds {
+		if f.end < a || f.start > b {
+			kept = append(kept, f)
+		}
+	}
+	if len(kept) != len(s.folds) {
+		s.folds = kept
+		s.viewport = min(s.viewport, s.maxViewport())
+		s.markAll()
+	}
+}
+
+// unfoldScreen abre os blocos que pegam a tela atual.
+func (s *Screen) unfoldScreen() {
+	if len(s.folds) > 0 {
+		s.unfoldRange(s.pushed, s.lastAbs())
+	}
+}
+
+// unfoldAll abre tudo (clear, reset, resize, tela alternativa).
+func (s *Screen) unfoldAll() {
+	if len(s.folds) > 0 {
+		s.folds = nil
+		s.viewport = min(s.viewport, s.maxViewport())
+		s.markAll()
+	}
+}
+
+// pruneFolds descarta os blocos cuja linha de cima saiu do histórico.
+func (s *Screen) pruneFolds() {
+	for len(s.folds) > 0 && s.folds[0].start <= s.firstAbs() {
+		s.folds = s.folds[1:]
+	}
 }

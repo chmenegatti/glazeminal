@@ -102,6 +102,7 @@ func (s *Screen) enterAlt(clear bool) {
 	}
 	// cursor da principal: âncora do reflow num resize dentro da alternativa
 	// (o 1049 também o restaura ao sair)
+	s.unfoldAll()
 	s.altCursor = s.cur
 	s.mainLines = s.lines
 	if len(s.altLines) != s.rows || (len(s.altLines) > 0 && len(s.altLines[0].Cells) != s.cols) {
@@ -203,6 +204,9 @@ func (s *Screen) setDECMode(mode int, on bool) {
 	case 9, 1000, 1002, 1003:
 		if on {
 			s.modes.Mouse = MouseTracking(mode)
+			if !s.modes.AltScreen {
+				s.unfoldScreen() // o clique do app tem que bater com a linha dele
+			}
 		} else if s.modes.Mouse == MouseTracking(mode) {
 			s.modes.Mouse = MouseOff
 		}

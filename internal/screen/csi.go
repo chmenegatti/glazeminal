@@ -114,6 +114,7 @@ func (s *Screen) esc(inter []byte, final byte) {
 }
 
 func (s *Screen) fullReset() {
+	s.unfoldAll()
 	s.dropMatches()
 	s.cur = cursor{}
 	s.saved = cursor{}
@@ -286,6 +287,7 @@ func (s *Screen) eraseDisplay(mode int) {
 		s.eraseRect(0, 0, s.cols, s.cur.y)
 		s.eraseRect(0, s.cur.y, s.cur.x+1, s.cur.y+1)
 	case 2:
+		s.unfoldAll()
 		s.eraseRect(0, 0, s.cols, s.rows)
 		for _, l := range s.lines {
 			l.resetMarks() // clear: os blocos que estavam na tela somem com ela
@@ -295,6 +297,7 @@ func (s *Screen) eraseDisplay(mode int) {
 		s.blockFloor = s.pushed
 		s.dropMatches()
 	case 3:
+		s.unfoldAll()
 		s.clearScrollback()
 		s.dropMatches()
 	}
@@ -317,6 +320,9 @@ func (s *Screen) deleteChars(n int) {
 
 // scrollUpNoHistory rola sem mandar linhas para o scrollback (DL, SU).
 func (s *Screen) scrollUpNoHistory(top, bot, n int) {
+	if len(s.folds) > 0 {
+		s.unfoldRange(s.pushed+int64(top), s.pushed+int64(bot))
+	}
 	n = min(n, bot-top+1)
 	for ; n > 0; n-- {
 		first := s.lines[top]
