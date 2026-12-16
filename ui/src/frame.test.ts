@@ -6,7 +6,7 @@ import { decodeFrame } from './frame';
 const bin = readFileSync(fileURLToPath(new URL('../../internal/bridge/testdata/frame_v4.bin', import.meta.url)));
 const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
 
-describe('decodeFrame (contrato com internal/bridge, frame v3)', () => {
+describe('decodeFrame (contrato com internal/bridge, frame v4)', () => {
   const f = decodeFrame(buf);
 
   it('lê o cabeçalho', () => {

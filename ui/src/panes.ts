@@ -19,12 +19,14 @@ import type { Control } from './transport';
 import { SearchBar, type SearchResult } from './search';
 import { HintOverlay, type Hint } from './hints';
 import { showNotice } from './notice';
-import { gutterBars } from './gutter';
+import { foldChips, foldStateAt, gutterBars } from './gutter';
 
 const BAR_COLOR = { ok: 2, err: 1, run: 8 } as const;
 
-/** redesenha as barras de status dos comandos na margem do painel */
-function paintGutter(g: HTMLDivElement, r: Renderer): void {
+/** redesenha as barras de status dos comandos na margem do painel e os
+ * avisos de saída recolhida; clicar na barra de um comando terminado ou no
+ * aviso chama fold(row) */
+function paintGutter(g: HTMLDivElement, chips: HTMLDivElement, r: Renderer, fold: (row: number) => void): void {
   g.style.background = r.paletteCSS(257);
   const h = r.cellSize().h;
   g.replaceChildren(...gutterBars(r.marks, r.exits).map((b) => {
@@ -32,6 +34,24 @@ function paintGutter(g: HTMLDivElement, r: Renderer): void {
     el.className = `cmdbar ${b.kind}`;
     el.title = b.title;
     Object.assign(el.style, { top: `${b.row * h}px`, height: `${h}px`, background: r.paletteCSS(BAR_COLOR[b.kind]) });
+    if (b.kind !== 'run') {
+      el.classList.add('foldable');
+      el.title += r.folded[b.row] > 0 || r.marks[b.row] & 8 ? ' · clique para mostrar a saída' : ' · clique para recolher a saída';
+      el.addEventListener('click', () => fold(b.row));
+    }
+    return el;
+  }));
+  chips.replaceChildren(...foldChips(r.folded).map((c) => {
+    const el = document.createElement('div');
+    el.className = 'foldchip';
+    el.textContent = c.text;
+    el.title = 'Mostrar saída';
+    Object.assign(el.style, {
+      top: `${c.row * h}px`, height: `${h}px`, lineHeight: `${h}px`, fontSize: `${Math.min(12, Math.max(h - 4, 8))}px`,
+      color: r.paletteCSS(8), background: r.paletteCSS(257), borderColor: r.paletteCSS(8),
+    });
+    el.addEventListener('mousedown', (e) => e.preventDefault());
+    el.addEventListener('click', () => fold(c.row));
     return el;
   }));
 }
@@ -230,7 +250,11 @@ export class Panes {
   contextMenu(v: PaneView, x: number, y: number, at: MenuAt): void {
     this.hints?.destroy();
     this.hints = undefined;
-    const items = menuItems(this.keys, { hasSelection: v.renderer.hasSelection(), link: at.link !== 0 || urlAt(at.text, at.col), blocks: v.renderer.blocks });
+    const r = v.renderer;
+    const items = menuItems(this.keys, {
+      hasSelection: r.hasSelection(), link: at.link !== 0 || urlAt(at.text, at.col), blocks: r.blocks,
+      fold: r.blocks ? foldStateAt(r.marks, at.row) : undefined,
+    });
     this.menu.open(x, y, items, (id) => this.runMenu(v, id, at), () => this.kb?.focus());
   }
 
@@ -241,6 +265,7 @@ export class Panes {
       case 'open_link': this.ctx.send({ t: 'open-at', pane, sel, link: at.link, text: at.text }); return;
       case 'copy_link': this.ctx.send({ t: 'copy-link', pane, sel, link: at.link, text: at.text }); return;
       case 'copy_output_here': this.ctx.send({ t: 'copy-output', pane, sel }); return;
+      case 'fold': this.ctx.send({ t: 'fold', pane, sel }); return;
     }
     this.runAction(id, v);
   }
@@ -457,14 +482,18 @@ export class Panes {
     gutter.style.width = `${GUTTER}px`;
     canvas.style.left = `${GUTTER}px`;
     canvas.style.width = `calc(100% - ${GUTTER}px)`;
-    div.append(gutter, canvas);
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    chips.style.left = `${GUTTER}px`;
+    div.append(gutter, canvas, chips);
     this.area.appendChild(div);
     const renderer = new Renderer(canvas, this.font, this.desync);
     renderer.setSelectionBG(this.selection);
     const view: PaneView = { pane: id, canvas, renderer, modes: { mouse: false } };
     renderer.onDrawn = (n) => this.ctx.send({ t: 'ack', pane: id, n });
     renderer.onCursor = () => { if (this.focused() === view) this.kb?.placeIME(); };
-    renderer.onMarks = () => paintGutter(gutter, renderer);
+    const fold = (row: number) => this.ctx.send({ t: 'fold', pane: id, sel: { op: 'open', col: 0, row, mode: 0 } });
+    renderer.onMarks = () => paintGutter(gutter, chips, renderer, fold);
     const detach = this.kb ? attachMouse(view, this.ctx, this.kb) : () => {};
     this.entries.set(id, { view, div, gutter, detach, grid: '', rect: '' });
   }

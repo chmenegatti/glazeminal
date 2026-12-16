@@ -15,3 +15,31 @@ export function gutterBars(marks: Uint8Array, exits: Uint8Array): Bar[] {
   }
   return out;
 }
+
+const FOLDED = 8;
+
+/** aviso de saída recolhida: "▸ 1 linha", "▸ 12.345 linhas" */
+export function foldLabel(n: number): string {
+  return `▸ ${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ${n === 1 ? 'linha' : 'linhas'}`;
+}
+
+export interface Chip { row: number; text: string }
+
+/** avisos nas linhas que têm linhas recolhidas logo abaixo */
+export function foldChips(folded: Uint32Array): Chip[] {
+  const out: Chip[] = [];
+  folded.forEach((n, row) => { if (n > 0) out.push({ row, text: foldLabel(n) }); });
+  return out;
+}
+
+/** Item do menu para a linha clicada: sobe até o prompt mais próximo. Com
+ * linha recolhida no caminho, "expand"; prompt de comando terminado,
+ * "collapse"; sem prompt na visão, "collapse" (o Go decide e avisa). */
+export function foldStateAt(marks: Uint8Array, row: number): 'collapse' | 'expand' | undefined {
+  for (let r = Math.min(row, marks.length - 1); r >= 0; r--) {
+    if (marks[r] & FOLDED) return 'expand';
+    const st = marks[r] & 3;
+    if (st !== 0) return st === DONE ? 'collapse' : undefined;
+  }
+  return 'collapse';
+}

@@ -23,6 +23,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 #area .pane canvas.grid { position: absolute; top: 0; display: block; height: 100%; }
 #area .pane .gutter { position: absolute; left: 0; top: 0; height: 100%; }
 #area .pane .cmdbar { position: absolute; left: 0; width: 3px; border-radius: 1px; }
+#area .pane .cmdbar.foldable { cursor: pointer; }
+#area .pane .chips { position: absolute; top: 0; right: 0; height: 100%; pointer-events: none; }
+#area .pane .foldchip { position: absolute; right: 6px; padding: 0 6px; box-sizing: border-box; border: 1px solid;
+  border-radius: 3px; font-family: system-ui, sans-serif; white-space: nowrap; cursor: pointer; pointer-events: auto; opacity: .85; }
+#area .pane .foldchip:hover { opacity: 1; }
 #area .pane.bell { filter: brightness(1.4); }
 #area.sync .pane::after { content: '⇄'; position: absolute; top: 2px; right: 6px; color: #d7ba7d;
   font-size: 14px; pointer-events: none; }

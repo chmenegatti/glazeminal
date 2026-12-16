@@ -108,6 +108,8 @@ export class Renderer {
   marks = new Uint8Array(0);
   /** código de saída por linha visível */
   exits = new Uint8Array(0);
+  /** linhas recolhidas logo abaixo, por linha visível */
+  folded = new Uint32Array(0);
   /** a shell integration já mandou marcas neste painel */
   blocks = false;
   viewport = 0;
@@ -186,6 +188,7 @@ export class Renderer {
     this.glink = new Uint16Array(n);
     this.marks = new Uint8Array(rows);
     this.exits = new Uint8Array(rows);
+    this.folded = new Uint32Array(rows);
     this.clusters.clear();
     this.resizeCanvas();
   }
@@ -258,9 +261,10 @@ export class Renderer {
       this.glink.set(l.link, o);
       for (let x = 0; x < this.cols; x++) this.clusters.delete(o + x);
       for (const [x, s] of l.clusters) this.clusters.set(o + x, s);
-      if (this.marks[l.y] !== l.mark || this.exits[l.y] !== l.exit) {
+      if (this.marks[l.y] !== l.mark || this.exits[l.y] !== l.exit || this.folded[l.y] !== l.folded) {
         this.marks[l.y] = l.mark;
         this.exits[l.y] = l.exit;
+        this.folded[l.y] = l.folded;
         marksChanged = true;
       }
       this.dirty.add(l.y);
