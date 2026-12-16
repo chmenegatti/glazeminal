@@ -92,9 +92,19 @@ describe('appMenuItems', () => {
   it('opções da janela na ordem, sem o que tem botão próprio', () => {
     const items = appMenuItems({});
     expect(items.map((i) => (i === 'sep' ? 'sep' : i.id))).toEqual(
-      ['profile_switch', 'theme_switch', 'preferences', 'open_config', 'sep', 'hints', 'help']);
+      ['profile_switch', 'theme_switch', 'preferences', 'open_config', 'sep', 'hints', 'help', 'about']);
     expect(items.filter((i) => i !== 'sep').map((i) => (i as { label: string }).label)).toEqual(
-      ['Perfil…', 'Tema…', 'Preferências…', 'Abrir configuração…', 'Hints', 'Ajuda']);
+      ['Perfil…', 'Tema…', 'Preferências…', 'Abrir configuração…', 'Hints', 'Ajuda', 'Sobre']);
+  });
+
+  it('Sobre avisa quando há versão nova', () => {
+    const about = (items: MenuItem[]) => items.find((i) => i !== 'sep' && i.id === 'about') as { label: string };
+    expect(about(appMenuItems({})).label).toBe('Sobre');
+    expect(about(appMenuItems({}, true)).label).toBe('Sobre · nova versão');
+  });
+
+  it('Sobre não entra no menu do botão direito', () => {
+    expect(menuItems({}, { hasSelection: false, link: false }).some((i) => i !== 'sep' && i.id === 'about')).toBe(false);
   });
 
   it('mostra o atalho configurado', () => {

@@ -2,6 +2,11 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+- **Sobre** no menu ☰: versão, autor e links do projeto, com botão "Verificar atualizações". Ao abrir, o Glazeminal consulta as releases do GitHub no máximo uma vez por dia e avisa se houver versão nova (só avisa; não baixa nada). Desliga com `check_updates = false` ou nas Preferências.
+
 ## [0.1.0-rc.1] — 2026-12-15
 
 Primeira versão de teste, para uso diário em Linux. Mídia, chat de IA, servidor MCP e plugins ainda não existem.
