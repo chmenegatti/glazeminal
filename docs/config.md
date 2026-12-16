@@ -33,6 +33,10 @@ notify_after = 10
 # "Restauração de sessão").
 restore_session = true
 
+# Consulta o GitHub ao abrir, no máximo uma vez por dia, e avisa se houver
+# versão nova. Não baixa nada (ver "Atualizações").
+check_updates = true
+
 [font]
 family = "JetBrains Mono"  # vazio = pilha padrão (JetBrains Mono, Nerd Fonts, DejaVu Sans Mono…)
 size = 14                  # 6–72; Ctrl+= / Ctrl+- / Ctrl+0 partem daqui
@@ -160,6 +164,17 @@ Com `restore_session = true` (padrão), fechar a janela e abrir de novo traz de 
 - Diretório que não existe mais abre no `$HOME`. Arquivo ilegível ou com mais de 32 painéis é ignorado (abre uma aba normal).
 - `glazeminal -- comando` não lê, não grava e não apaga a sessão. Com uma janela já aberta, a segunda abre sem restaurar e sem gravar.
 - `restore_session = false` desliga a leitura e a gravação (o arquivo antigo fica onde está).
+
+## Atualizações
+
+Com `check_updates = true` (padrão), ao abrir o Glazeminal consulta as [releases no GitHub](https://github.com/chmenegatti/glazeminal/releases), no máximo uma vez por dia. Achando versão nova, mostra um aviso no canto e o item do menu ☰ vira "Sobre · nova versão"; o painel **Sobre** mostra a versão, as notas e um botão para abrir a release no navegador.
+
+- **Só avisa:** nada é baixado nem instalado. Para atualizar, baixe o pacote da release (ou rode o `install.sh` de novo).
+- **Uma janela só:** com várias janelas, só a que guarda a sessão consulta. Abrir com `glazeminal -- comando` não consulta.
+- **Botão "Verificar atualizações"** no Sobre consulta na hora, mesmo com a opção desligada.
+- **O que é enviado:** só o pedido à API pública do GitHub, com `User-Agent: glazeminal/<versão>`. Nenhum identificador seu ou da máquina.
+- Versão de desenvolvimento (compilada sem `make`) nunca consulta.
+- O horário da última consulta fica em `~/.local/state/glazeminal/update.json`.
 
 ## Busca, hints e links
 

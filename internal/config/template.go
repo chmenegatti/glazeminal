@@ -30,6 +30,10 @@ const template = `# Configuração do Glazeminal. Descomente e mude o que quiser
 # "Restauração de sessão").
 # restore_session = true
 
+# Consulta o GitHub ao abrir, no máximo uma vez por dia, e avisa se houver
+# versão nova. Não baixa nada (ver "Atualizações").
+# check_updates = true
+
 # Perfil ativo: profiles/<nome>.toml sobrepõe tema, fonte, shell e
 # histórico (Ctrl+Shift+, troca). Vazio = sem perfil.
 # profile = ""

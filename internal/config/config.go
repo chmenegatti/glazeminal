@@ -25,10 +25,12 @@ type Config struct {
 	NotifyAfter int
 	// RestoreSession reabre abas, splits e cwds da última sessão
 	RestoreSession bool
-	Font           Font
-	Theme          ThemeRef
-	Cursor         Cursor
-	Keys           map[string]Keys // ação → teclas normalizadas
+	// CheckUpdates consulta o GitHub ao abrir, no máximo uma vez por dia
+	CheckUpdates bool
+	Font         Font
+	Theme        ThemeRef
+	Cursor       Cursor
+	Keys         map[string]Keys // ação → teclas normalizadas
 	// Profile é o perfil ativo (profiles/<nome>.toml); vazio = nenhum
 	Profile string
 }
@@ -88,7 +90,7 @@ var Actions = []string{
 
 func Default() Config {
 	return Config{
-		Scrollback: 10_000, ShellIntegration: true, NotifyAfter: 10, RestoreSession: true,
+		Scrollback: 10_000, ShellIntegration: true, NotifyAfter: 10, RestoreSession: true, CheckUpdates: true,
 		Font:   Font{Size: 14, LineHeight: 1.2},
 		Theme:  ThemeRef{Name: "glazeminal"},
 		Cursor: Cursor{Style: "block", Blink: true},
@@ -145,6 +147,7 @@ type file struct {
 	ShellInt   *bool   `toml:"shell_integration"`
 	NotifyAft  *int    `toml:"notify_after"`
 	Restore    *bool   `toml:"restore_session"`
+	Updates    *bool   `toml:"check_updates"`
 	Font       struct {
 		Family     *string  `toml:"family"`
 		Size       *float64 `toml:"size"`
@@ -273,6 +276,9 @@ func (f file) apply(c *Config, wk func(key, format string, a ...any)) {
 	}
 	if v := f.Restore; v != nil {
 		c.RestoreSession = *v
+	}
+	if v := f.Updates; v != nil {
+		c.CheckUpdates = *v
 	}
 	if v := f.Font.Family; v != nil {
 		c.Font.Family = strings.TrimSpace(*v)
