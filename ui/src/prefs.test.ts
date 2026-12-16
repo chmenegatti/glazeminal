@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { coerce, FIELDS, filterFields, formatEnv, keepZoom, normalize, parseEnv, PROFILE_FIELDS, SECTIONS, validProfileName, type FieldSpec } from './prefs';
 
-const KEYS = ['shell', 'scrollback', 'shell_integration', 'notify_after', 'restore_session', 'theme.name',
+const KEYS = ['shell', 'scrollback', 'shell_integration', 'notify_after', 'restore_session', 'check_updates', 'theme.name',
   'font.family', 'font.size', 'font.line_height', 'font.ligatures', 'font.padding', 'cursor.style', 'cursor.blink'];
 const spec = (k: string) => FIELDS.find((f) => f.key === k) as FieldSpec;
 
 describe('FIELDS', () => {
-  it('as 13 chaves do Go, na ordem do spec', () => {
+  it('as 14 chaves do Go, na ordem do spec', () => {
     // mesma ordem de config.PrefKeys no Go
     expect(FIELDS.map((f) => f.key)).toEqual(KEYS);
   });
@@ -21,8 +21,8 @@ describe('filterFields', () => {
     expect(k('LINHA')).toEqual(expect.arrayContaining(['font.line_height', 'scrollback']));
     expect(k('line_height')).toEqual(['font.line_height']);
     expect(k('historico')).toContain('scrollback');
-    expect(k('')).toHaveLength(13);
-    expect(k('  ')).toHaveLength(13);
+    expect(k('')).toHaveLength(14);
+    expect(k('  ')).toHaveLength(14);
     expect(k('xyzzy')).toEqual([]);
   });
   it('normalize tira acento e caixa', () => {

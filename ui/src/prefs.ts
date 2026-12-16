@@ -31,6 +31,7 @@ export const FIELDS: FieldSpec[] = [
   { key: 'shell_integration', section: 'geral', label: 'Shell integration', desc: 'Marcas de prompt e comando em bash, zsh e fish: pular entre prompts, avisos de comando longo.', control: { kind: 'toggle' }, newPanesOnly: true },
   { key: 'notify_after', section: 'geral', label: 'Avisar comando longo após (s)', desc: 'Notifica quando um comando que durou isso termina fora de vista. 0 = nunca.', control: { kind: 'number', min: 0, max: 86_400, step: 1 } },
   { key: 'restore_session', section: 'geral', label: 'Restaurar sessão ao abrir', desc: 'Reabre abas, divisões e o diretório de cada painel da última vez.', control: { kind: 'toggle' } },
+  { key: 'check_updates', section: 'geral', label: 'Verificar atualizações ao abrir', desc: 'Consulta o GitHub no máximo uma vez por dia e avisa se houver versão nova. Não baixa nada.', control: { kind: 'toggle' } },
   { key: 'theme.name', section: 'aparencia', label: 'Tema', desc: 'Cores do terminal. Temas próprios ficam em ~/.config/glazeminal/themes.', control: { kind: 'theme' } },
   { key: 'font.family', section: 'aparencia', label: 'Fonte', desc: 'Família da fonte. Vazio = pilha padrão (JetBrains Mono, DejaVu Sans Mono…).', control: { kind: 'font' } },
   { key: 'font.size', section: 'aparencia', label: 'Tamanho', desc: 'Tamanho da fonte em px (6 a 72). Ctrl+= e Ctrl+- partem daqui.', control: { kind: 'number', min: 6, max: 72, step: 0.5 } },

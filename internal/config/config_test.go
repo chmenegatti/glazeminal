@@ -217,6 +217,16 @@ func TestRestoreDefault(t *testing.T) {
 	}
 }
 
+func TestCheckUpdates(t *testing.T) {
+	if !Default().CheckUpdates {
+		t.Fatal("check_updates deveria vir ligado")
+	}
+	c, _ := mustParse(t, "check_updates = false\n")
+	if c.CheckUpdates {
+		t.Fatal("check_updates = false ignorado")
+	}
+}
+
 func TestEnsureFileCreatesCommentedDefaults(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "glazeminal")
 	p, err := EnsureFile(dir)

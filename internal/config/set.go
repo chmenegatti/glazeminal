@@ -18,6 +18,7 @@ var PrefKeys = []struct{ Key, Kind string }{
 	{"shell_integration", "bool"},
 	{"notify_after", "int"},
 	{"restore_session", "bool"},
+	{"check_updates", "bool"},
 	{"theme.name", "string"},
 	{"font.family", "string"},
 	{"font.size", "float"},

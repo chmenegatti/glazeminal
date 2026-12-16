@@ -31,7 +31,7 @@ func TestPrefsInvalidValueShowsFile(t *testing.T) {
 
 func TestPrefsMissingFileDefaults(t *testing.T) {
 	st := Prefs(t.TempDir())
-	if len(st.Fields) != 13 || st.Error != "" {
+	if len(st.Fields) != 14 || st.Error != "" {
 		t.Fatalf("%d campos, erro %q", len(st.Fields), st.Error)
 	}
 	for _, f := range st.Fields {

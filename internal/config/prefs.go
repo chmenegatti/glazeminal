@@ -67,7 +67,7 @@ type PrefsState struct {
 func prefValues(c Config) map[string]any {
 	return map[string]any{
 		"shell": c.ShellLine, "scrollback": c.Scrollback, "shell_integration": c.ShellIntegration,
-		"notify_after": c.NotifyAfter, "restore_session": c.RestoreSession, "theme.name": c.Theme.Name,
+		"notify_after": c.NotifyAfter, "restore_session": c.RestoreSession, "check_updates": c.CheckUpdates, "theme.name": c.Theme.Name,
 		"font.family": c.Font.Family, "font.size": c.Font.Size, "font.line_height": c.Font.LineHeight,
 		"font.ligatures": c.Font.Ligatures, "font.padding": c.Font.Padding,
 		"cursor.style": c.Cursor.Style, "cursor.blink": c.Cursor.Blink,
