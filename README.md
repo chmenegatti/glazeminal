@@ -77,6 +77,7 @@ make install-desktop    # instala em ~/.local, com ícone e atalho no menu
 - Fechar e abrir de novo restaura abas, splits e diretórios.
 - Links e URLs sublinham ao passar o mouse; Ctrl+clique abre.
 - Ligaduras opcionais, zoom de fonte, sincronizar a digitação entre painéis.
+- Visualização rápida de imagens: `glz show foto.png`, ou Ctrl+clique num caminho de imagem; setas passam pela pasta (ver [docs/glz.md](docs/glz.md)).
 - Sobre no menu ☰, com aviso de versão nova (consulta o GitHub no máximo uma vez por dia; desliga nas Preferências).
 
 ## Atalhos padrão

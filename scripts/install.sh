@@ -16,6 +16,7 @@ refresh() {
 }
 
 if [ "${1:-}" = "--uninstall" ]; then
+  [ -L "$bin/glz" ] && rm -f "$bin/glz" # só o nosso link, nunca um glz de outro programa
   rm -f "$bin/glazeminal" "$apps/glazeminal.desktop" "$icons/scalable/apps/glazeminal.svg"
   for s in $sizes; do rm -f "$icons/${s}x${s}/apps/glazeminal.png"; done
   refresh
@@ -24,6 +25,8 @@ if [ "${1:-}" = "--uninstall" ]; then
 fi
 
 install -Dm755 "$src/glazeminal" "$bin/glazeminal"
+# glz: o mesmo binário (glz show foto.png); não pisa num glz que não seja link
+if [ -L "$bin/glz" ] || [ ! -e "$bin/glz" ]; then ln -sfn glazeminal "$bin/glz"; fi
 for s in $sizes; do install -Dm644 "$src/icons/glazeminal-$s.png" "$icons/${s}x${s}/apps/glazeminal.png"; done
 install -Dm644 "$src/icons/glazeminal.svg" "$icons/scalable/apps/glazeminal.svg"
 # Exec com caminho absoluto: na 1ª instalação ~/.local/bin ainda não está
