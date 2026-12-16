@@ -17,6 +17,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/hints"
 	"github.com/chmenegatti/glazeminal/internal/input"
+	"github.com/chmenegatti/glazeminal/internal/media"
 	"github.com/chmenegatti/glazeminal/internal/opener"
 	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/creack/pty"
@@ -49,6 +50,12 @@ type Options struct {
 	// OnCwd recebe o caminho de cada OSC 7 local aceito. Chamado com a
 	// tela travada: quem recebe não pode chamar de volta a sessão.
 	OnCwd func(path string)
+	// GlzToken é a senha do comando glz deste painel: vai ao ambiente como
+	// GLAZEMINAL_GLZ e o OSC 7777 só vale com ela ("" = glz desligado).
+	GlzToken string
+	// ShowImage abre a visualização rápida de uma imagem (caminho absoluto
+	// já existente); nil = imagem abre como qualquer arquivo (xdg-open).
+	ShowImage func(path string) error
 }
 
 type Session struct {
@@ -97,7 +104,7 @@ func defaultCmd() []string {
 	return []string{sh, "-l"}
 }
 
-func childEnv(base []string) []string {
+func childEnv(base []string, glz string) []string {
 	if base == nil {
 		base = os.Environ()
 	}
@@ -105,13 +112,17 @@ func childEnv(base []string) []string {
 	for _, e := range base {
 		k, _, _ := strings.Cut(e, "=")
 		switch k {
-		case "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION":
+		case "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "GLAZEMINAL_GLZ":
 			continue
 		}
 		env = append(env, e)
 	}
-	return append(env, "TERM=xterm-256color", "COLORTERM=truecolor",
+	env = append(env, "TERM=xterm-256color", "COLORTERM=truecolor",
 		"TERM_PROGRAM=glazeminal", "TERM_PROGRAM_VERSION="+screen.Version)
+	if glz != "" {
+		env = append(env, "GLAZEMINAL_GLZ="+glz)
+	}
+	return env
 }
 
 func Start(o Options) (*Session, error) {
@@ -127,6 +138,7 @@ func Start(o Options) (*Session, error) {
 	s.out.Store(&o.Out)
 	s.scr = screen.New(o.Cols, o.Rows, screen.Options{
 		MarkToken: o.Token,
+		GlzToken:  o.GlzToken,
 		// chamado com a tela travada: só enfileira (cópia) e descarta se a
 		// fila encher; quem escreve no PTY é replyLoop
 		Reply: func(b []byte) {
@@ -143,7 +155,7 @@ func Start(o Options) (*Session, error) {
 	}
 	s.cmd = exec.Command(o.Cmd[0], o.Cmd[1:]...)
 	s.cmd.Dir = o.Dir
-	s.cmd.Env = childEnv(o.Env)
+	s.cmd.Env = childEnv(o.Env, o.GlzToken)
 	ptmx, err := pty.StartWithSize(s.cmd, &pty.Winsize{Cols: uint16(o.Cols), Rows: uint16(o.Rows)})
 	if err != nil {
 		return nil, fmt.Errorf("iniciando %s: %w", o.Cmd[0], err)
@@ -199,6 +211,8 @@ func (s *Session) onEvent(e screen.Event) {
 			go s.o.OnCommand(ev.Exit, time.Since(s.cmdStart))
 		}
 		s.cmdStart = time.Time{}
+	case screen.EvShowImage:
+		go s.showImage(ev.Path) // tela travada aqui
 	case screen.EvBell:
 		s.send(bridge.EncodeControl(map[string]any{"t": "bell", "pane": s.o.Pane}))
 	case screen.EvClipboard:
@@ -440,12 +454,48 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 // open valida text com o opener (caminho relativo ao cwd do painel) e
 // abre; o que não pode ser aberto vira aviso na janela.
 func (s *Session) open(text, kind string) {
+	if p, ok := s.imagePath(text, kind); ok {
+		s.showImage(p)
+		return
+	}
 	target, err := opener.Target(text, kind, s.Cwd())
 	if err == nil && s.o.Open != nil {
 		err = s.o.Open(target)
 	}
 	if err != nil {
 		s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": err.Error()}))
+	}
+}
+
+// imagePath diz se o alvo é uma imagem local (caminho ou link file://)
+// que vai para a visualização rápida, com o caminho absoluto.
+func (s *Session) imagePath(text, kind string) (string, bool) {
+	if s.o.ShowImage == nil {
+		return "", false
+	}
+	p := text
+	if kind == "url" {
+		var ok bool
+		if p, ok = media.LocalFilePath(text); !ok {
+			return "", false
+		}
+	} else if kind != "path" {
+		return "", false
+	}
+	if !media.IsImage(p) {
+		return "", false
+	}
+	t, err := opener.Target(p, "path", s.Cwd())
+	return t, err == nil
+}
+
+// showImage abre a visualização rápida; erro vira aviso no canto.
+func (s *Session) showImage(path string) {
+	if s.o.ShowImage == nil {
+		return
+	}
+	if err := s.o.ShowImage(path); err != nil {
+		s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Não foi possível abrir: " + err.Error()}))
 	}
 }
 

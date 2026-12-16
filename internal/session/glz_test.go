@@ -1,0 +1,88 @@
+package session
+
+import (
+	"encoding/base64"
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+)
+
+type shows struct {
+	mu   sync.Mutex
+	list []string
+	err  error
+}
+
+func (s *shows) show(p string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.list = append(s.list, p)
+	return s.err
+}
+
+func (s *shows) all() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.list...)
+}
+
+func TestGlzEnv(t *testing.T) {
+	if !slices.Contains(childEnv(nil, "abc"), "GLAZEMINAL_GLZ=abc") {
+		t.Fatal("sem GLAZEMINAL_GLZ")
+	}
+	base := []string{"GLAZEMINAL_GLZ=velha", "HOME=/h"}
+	env := childEnv(base, "nova")
+	if slices.Contains(env, "GLAZEMINAL_GLZ=velha") || !slices.Contains(env, "GLAZEMINAL_GLZ=nova") {
+		t.Fatalf("herdou a senha de fora: %v", env)
+	}
+	if slices.ContainsFunc(childEnv(base, ""), func(e string) bool { return strings.HasPrefix(e, "GLAZEMINAL_GLZ=") }) {
+		t.Fatal("senha vazia não deve ir ao ambiente")
+	}
+}
+
+func TestOpenImageGoesToShowImage(t *testing.T) {
+	k, o, sh := newSink(), &opens{}, &shows{}
+	dir := t.TempDir()
+	img := filepath.Join(dir, "a b.png")
+	os.WriteFile(img, nil, 0o644)
+	os.WriteFile(filepath.Join(dir, "x.txt"), nil, 0o644)
+	s, err := Start(Options{Cmd: []string{"sleep", "30"}, Dir: dir, Cols: 40, Rows: 5, Out: k.out, Open: o.open, ShowImage: sh.show})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Handle(bridge.ClientMsg{T: "open", Text: "a b.png", Kind: "path"})
+	s.Handle(bridge.ClientMsg{T: "open", Text: (&url.URL{Scheme: "file", Path: img}).String(), Kind: "url"})
+	s.Handle(bridge.ClientMsg{T: "open", Text: "x.txt", Kind: "path"})
+	s.Handle(bridge.ClientMsg{T: "open", Text: "https://x/a.png", Kind: "url"})
+	if got := sh.all(); !reflect.DeepEqual(got, []string{img, img}) {
+		t.Fatalf("visualização: %v", got)
+	}
+	if got := o.all(); !reflect.DeepEqual(got, []string{filepath.Join(dir, "x.txt"), "https://x/a.png"}) {
+		t.Fatalf("xdg-open: %v", got)
+	}
+	sh.err = errors.New("sumiu")
+	s.Handle(bridge.ClientMsg{T: "open", Text: "a b.png", Kind: "path"})
+	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "Não foi possível abrir: sumiu") })
+}
+
+func TestGlzSequenceReachesShowImage(t *testing.T) {
+	k, sh := newSink(), &shows{}
+	p := "/tmp/z ç;%#😀.png"
+	seq := `\033]7777;glz=k;show;` + base64.StdEncoding.EncodeToString([]byte(p)) + `\007`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf '" + seq + "'; sleep 30"}, Cols: 40, Rows: 5,
+		Out: k.out, GlzToken: "k", ShowImage: sh.show})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "visualização", func() bool { return len(sh.all()) == 1 && sh.all()[0] == p })
+}

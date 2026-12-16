@@ -1,6 +1,7 @@
 package screen
 
 import (
+	"encoding/base64"
 	"reflect"
 	"strings"
 	"testing"
@@ -137,4 +138,35 @@ func TestOSC7RawPathFallback(t *testing.T) {
 	if len(got) != 2 || got[0].Path != "/tmp/50%" || got[1].Path != "/tmp/a b" {
 		t.Fatalf("%+v", got)
 	}
+}
+
+func TestOSC7777Show(t *testing.T) {
+	path := "/tmp/z ç;%#😀.png"
+	b64 := base64.StdEncoding.EncodeToString([]byte(path))
+	var got []string
+	s := New(80, 24, Options{GlzToken: "seg", Event: func(e Event) {
+		if ev, ok := e.(EvShowImage); ok {
+			got = append(got, ev.Path)
+		}
+	}})
+	s.Write([]byte("\x1b]7777;glz=seg;show;" + b64 + "\x07"))
+	s.Write([]byte("\x1b]7777;glz=errada;show;" + b64 + "\x1b\\")) // cat de arquivo
+	s.Write([]byte("\x1b]7777;show;" + b64 + "\x07"))
+	s.Write([]byte("\x1b]7777;glz=seg;show;%%%\x07"))                                                          // base64 ruim
+	s.Write([]byte("\x1b]7777;glz=seg;show;" + base64.StdEncoding.EncodeToString([]byte("rel.png")) + "\x07")) // relativo
+	s.Write([]byte("\x1b]7777;glz=seg;tocar;" + b64 + "\x07"))                                                 // verbo desconhecido
+	if len(got) != 1 || got[0] != path {
+		t.Fatalf("%q", got)
+	}
+	for _, r := range s.VisibleRunes() {
+		if strings.TrimSpace(string(r)) != "" {
+			t.Fatalf("sujou a tela: %q", string(r))
+		}
+	}
+	s2 := New(80, 24, Options{Event: func(e Event) {
+		if _, ok := e.(EvShowImage); ok {
+			t.Fatal("sem senha configurada")
+		}
+	}})
+	s2.Write([]byte("\x1b]7777;glz=;show;" + b64 + "\x07"))
 }

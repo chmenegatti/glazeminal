@@ -27,6 +27,9 @@ type Options struct {
 	// MarkToken, se não vazio, é o glz=… que a shell integration manda em
 	// OSC 133;C/D: sem ele, a sequência (um cat de arquivo) não marca bloco.
 	MarkToken string
+	// GlzToken é a senha do comando glz (GLAZEMINAL_GLZ) que o OSC 7777 tem
+	// de trazer; vazio = OSC 7777 ignorado.
+	GlzToken string
 }
 
 const maxClusters = 100_000
