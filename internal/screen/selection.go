@@ -28,8 +28,6 @@ type selection struct {
 
 const wordDelims = " \t()[]{}<>\"'│`|,;"
 
-func (s *Screen) absOfVisible(row int) int64 { return s.pushed - int64(s.viewport) + int64(row) }
-
 // lineAt devolve a linha absoluta, ou nil se já saiu do histórico.
 func (s *Screen) lineAt(abs int64) *Line {
 	if abs >= s.pushed {

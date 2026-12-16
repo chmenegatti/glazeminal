@@ -68,7 +68,7 @@ func (s *Screen) ScrollViewport(delta int) {
 	if s.modes.AltScreen {
 		return
 	}
-	v := min(max(s.viewport+delta, 0), s.sb.n)
+	v := min(max(s.viewport+delta, 0), s.maxViewport())
 	if v != s.viewport {
 		s.viewport = v
 		s.markAll()
@@ -106,6 +106,12 @@ func (s *Screen) clearScrollback() {
 
 // visibleLine devolve a linha y como o usuário a vê, considerando o viewport.
 func (s *Screen) visibleLine(y int) *Line {
+	if len(s.folds) > 0 {
+		if l := s.lineAt(s.absOfVisible(y)); l != nil {
+			return l
+		}
+		return newLine(s.cols, 0)
+	}
 	if s.viewport == 0 {
 		return s.lines[y]
 	}
@@ -133,10 +139,10 @@ func (s *Screen) JumpPrompt(dir int) bool {
 	}
 	for abs := top + step; abs >= first && abs < s.pushed+int64(s.rows); abs += step {
 		l := s.lineAt(abs)
-		if l == nil || !l.Prompt {
+		if l == nil || !l.Prompt || s.hidden(abs) {
 			continue
 		}
-		v := min(max(int(s.pushed-abs), 0), s.sb.n)
+		v := s.viewportAt(abs, 0)
 		if v == s.viewport {
 			return false
 		}
