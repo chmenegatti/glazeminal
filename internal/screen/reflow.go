@@ -36,6 +36,7 @@ func (s *Screen) Resize(cols, rows int) {
 	copy(s.tabs, oldTabs)
 	s.top, s.bot = 0, rows-1
 	s.dirty = make([]bool, rows)
+	s.folds = nil
 	s.viewport = 0
 	s.clampCursor()
 	s.saved.x, s.saved.y = min(s.saved.x, cols-1), min(s.saved.y, rows-1)

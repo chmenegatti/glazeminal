@@ -87,6 +87,9 @@ func (s *Screen) Cursor() (x, y int) {
 func (s *Screen) toScrollback(l *Line) *Line {
 	old := s.sb.push(l)
 	s.pushed++
+	if len(s.folds) > 0 {
+		s.pruneFolds()
+	}
 	if old == nil || len(old.Cells) != s.cols {
 		return newLine(s.cols, s.cur.pen.BG)
 	}

@@ -251,6 +251,10 @@ func (s *Screen) showCurrent() {
 		return
 	}
 	abs := s.srch.matches[s.srch.cur].start.abs
+	if i := s.foldAt(abs); i >= 0 {
+		f := s.folds[i]
+		s.unfoldRange(f.start, f.end)
+	}
 	if s.visibleOfAbs(abs) >= 0 {
 		return
 	}

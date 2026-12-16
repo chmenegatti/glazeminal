@@ -214,6 +214,9 @@ func (s *Screen) reply(b []byte) {
 }
 
 func (s *Screen) mark(y int) {
+	if len(s.folds) > 0 {
+		s.unfoldRange(s.pushed+int64(y), s.pushed+int64(y))
+	}
 	s.dirty[y] = true
 	s.anyDirty = true
 	if s.sel.active && s.rowTouchesSel(s.pushed+int64(y)) {
@@ -516,6 +519,7 @@ func (s *Screen) scrollUp(top, bot, n int) {
 		if top == 0 && bot == s.rows-1 && !s.modes.AltScreen {
 			first = s.toScrollback(first)
 		} else {
+			s.unfoldRange(s.pushed+int64(top), s.pushed+int64(bot))
 			first.clear(0, s.cols, s.cur.pen.BG)
 			first.Wrapped, first.WidePad = false, false
 			first.resetMarks()
@@ -528,6 +532,9 @@ func (s *Screen) scrollUp(top, bot, n int) {
 
 func (s *Screen) scrollDown(top, bot, n int) {
 	n = min(n, bot-top+1)
+	if len(s.folds) > 0 {
+		s.unfoldRange(s.pushed+int64(top), s.pushed+int64(bot))
+	}
 	for ; n > 0; n-- {
 		last := s.lines[bot]
 		last.clear(0, s.cols, s.cur.pen.BG)
