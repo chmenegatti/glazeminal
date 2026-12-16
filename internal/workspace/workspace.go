@@ -23,6 +23,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/layout"
+	"github.com/chmenegatti/glazeminal/internal/media"
 	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/chmenegatti/glazeminal/internal/session"
 	"github.com/chmenegatti/glazeminal/internal/shellint"
@@ -51,6 +52,9 @@ type Options struct {
 	// CheckUpdate consulta as releases (botão do Sobre); nil = sem
 	// verificação (a tela recebe o estado "dev")
 	CheckUpdate func(context.Context) update.Result
+	// Media guarda a visualização rápida aberta e é servido pela ponte
+	// (nil = sem visualização: imagens abrem no visualizador do sistema)
+	Media *media.Registry
 }
 
 // StateStore é o arquivo da sessão (internal/state.Store).
@@ -154,6 +158,11 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 		// a tela está travada aqui: anota em outra goroutine
 		OnCwd: func(p string) { go w.noteCwd(id, p) },
 		Open:  w.o.Open,
+		// senha do glz deste painel (GLAZEMINAL_GLZ)
+		GlzToken: rand.Text(),
+	}
+	if w.o.Media != nil {
+		so.ShowImage = func(p string) error { return w.showImage(id, p) }
 	}
 	if c := w.cfg; c != nil {
 		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade
@@ -315,6 +324,8 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.input(m)
 	case "prefs-get", "prefs-set", "keys-set", "profile-op", "theme-preview", "theme-set", "theme-save":
 		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
+	case "quicklook-close", "quicklook-open":
+		w.quicklookMsg(m)
 	case "update-check":
 		w.checkUpdate()
 	case "theme-import", "theme-export":
