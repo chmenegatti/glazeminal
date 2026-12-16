@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	ProtocolVersion = 3
+	ProtocolVersion = 4
 	HeaderBytes     = 30
 	CellBytes       = 20
 	paletteEntries  = 259
@@ -25,7 +25,7 @@ const (
 //	flags u8 (bit0 paleta, bit1 título, bit2 vídeo reverso, bit3 marcas de shell integration)
 //	viewport u32 | sblen u32 | nrows u16
 //	[paleta: 259 × u32 (256, fg, bg, cursor)] [título: u16 len + UTF-8]
-//	nrows × ( y u16 | nclusters u16 | mark u8 (bits0-1 estado do comando, bit2 início da saída) | exit u8 | nclusters × (x u16 | len u16 | UTF-8) | cols × célula )
+//	nrows × ( y u16 | nclusters u16 | mark u8 (bits0-1 estado do comando, bit2 início da saída, bit3 recolhidas abaixo) | exit u8 | folded u32 | nclusters × (x u16 | len u16 | UTF-8) | cols × célula )
 //	célula (20 bytes): ch u32 (bit31 = selecionada) | fg u32 | bg u32 | ul u32 | attr u16 | link u16
 func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 	size := HeaderBytes
@@ -36,7 +36,7 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 		size += 2 + len(*f.Title)
 	}
 	for _, l := range f.Lines {
-		size += 6 + len(l.Cells)*CellBytes
+		size += 10 + len(l.Cells)*CellBytes
 		for _, c := range l.Clusters {
 			size += 4 + len(c)
 		}
@@ -92,6 +92,7 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 		b = le.AppendUint16(b, uint16(l.Y))
 		b = le.AppendUint16(b, uint16(len(l.Clusters)))
 		b = append(b, l.Mark, l.Exit)
+		b = le.AppendUint32(b, l.Folded)
 		for x := range l.Cells { // ordem estável por coluna
 			if s, ok := l.Clusters[x]; ok {
 				s = clamp16(s)

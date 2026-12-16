@@ -619,3 +619,15 @@ func TestCopyOutput(t *testing.T) {
 	p.Handle(bridge.ClientMsg{T: "copy-output", Sel: &bridge.SelMsg{Op: "open", Row: 0}})
 	waitFor(t, "aviso", func() bool { return n.hasControl(`"t":"toast"`, "Nenhum comando aqui") })
 }
+
+func TestFoldMsg(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033]133;A\007$ ls\r\n\033]133;C\007aa\r\nbb\r\ncc\r\n\033]133;D;0\007\033]133;A\007$ '; sleep 3`}, Cols: 40, Rows: 6, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "cc") })
+	s.Handle(bridge.ClientMsg{T: "fold", Sel: &bridge.SelMsg{Row: 0}})
+	waitFor(t, "recolhido", func() bool { return !strings.Contains(s.scr.Dump(), "bb") })
+}
