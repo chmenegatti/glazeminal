@@ -13,6 +13,7 @@ import (
 	"github.com/chmenegatti/glazeminal/assets/icons"
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/config"
+	"github.com/chmenegatti/glazeminal/internal/media"
 	"github.com/chmenegatti/glazeminal/internal/notify"
 	"github.com/chmenegatti/glazeminal/internal/opener"
 	"github.com/chmenegatti/glazeminal/internal/state"
@@ -52,12 +53,13 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	}
 	owner := st != nil
 	check := checkFunc(update.Checker{Current: ver, API: os.Getenv("GLAZEMINAL_UPDATE_API")}, state.Dir(), owner, time.Now)
+	reg := &media.Registry{} // visualização rápida: o workspace monta, a ponte serve
 	ws := workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
 		Notify: notify.Send, Open: opener.Open,
 		State: st, ConfigDir: config.Dir(), Files: files,
-		CheckUpdate: check,
+		CheckUpdate: check, Media: reg,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
@@ -86,7 +88,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 			log.Printf("glazeminal: vigiar %s: %v", dir, err)
 		}
 	}()
-	srv, err := bridge.NewServer(Assets(), nil, func(c *bridge.Conn) {
+	srv, err := bridge.NewServer(Assets(), reg, func(c *bridge.Conn) {
 		// a primeira conexão e as de página recarregada ligam o front às
 		// mesmas sessões; o primeiro resize cria a primeira aba
 		ws.Reattach(func(b []byte) { c.Send(b) })
