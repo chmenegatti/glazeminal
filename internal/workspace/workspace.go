@@ -8,6 +8,7 @@
 package workspace
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"log"
@@ -25,6 +26,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/chmenegatti/glazeminal/internal/session"
 	"github.com/chmenegatti/glazeminal/internal/shellint"
+	"github.com/chmenegatti/glazeminal/internal/update"
 )
 
 type Options struct {
@@ -46,6 +48,9 @@ type Options struct {
 	// Files são os diálogos de arquivo (importar/exportar tema); nil = sem
 	// diálogo (webrun): importa só texto colado, exporta para o clipboard
 	Files FileDialogs
+	// CheckUpdate consulta as releases (botão do Sobre); nil = sem
+	// verificação (a tela recebe o estado "dev")
+	CheckUpdate func(context.Context) update.Result
 }
 
 // StateStore é o arquivo da sessão (internal/state.Store).
@@ -95,6 +100,10 @@ type Workspace struct {
 	savePending bool                     // saveT armado e ainda não disparou
 	removed     bool                     // o usuário fechou o último painel: não grava mais
 	stMu        sync.Mutex               // serializa gravar e apagar o arquivo
+
+	upd      *update.Result // último resultado da verificação de atualizações
+	updToast bool           // aviso de versão nova à espera da primeira tela
+	attached bool           // alguma tela já conectou (Reattach)
 }
 
 // layoutMsg é o controle {t:"layout"} mandado ao front.
@@ -305,6 +314,8 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.input(m)
 	case "prefs-get", "prefs-set", "keys-set", "profile-op", "theme-preview", "theme-set", "theme-save":
 		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
+	case "update-check":
+		w.checkUpdate()
 	case "theme-import", "theme-export":
 		go w.themeFile(m) // diálogo modal: fora da fila e do Handle
 	case "focus": // foco da janela: vai para o painel em foco
@@ -606,6 +617,9 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	if n != "" {
 		out(bridge.EncodeControl(map[string]string{"t": "notice", "text": n}))
 	}
+	w.mu.Lock()
+	w.resendUpdate(out)
+	w.mu.Unlock()
 	w.publishTo(out)
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))
