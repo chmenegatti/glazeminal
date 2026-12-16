@@ -217,7 +217,7 @@ func (s *Screen) mark(y int) {
 	if len(s.folds) > 0 {
 		s.unfoldRange(s.pushed+int64(y), s.pushed+int64(y))
 	}
-	s.dirty[y] = true
+	s.dirtyScreenRow(y)
 	s.anyDirty = true
 	if s.sel.active && s.rowTouchesSel(s.pushed+int64(y)) {
 		s.clearSel() // saída sobre a seleção a invalida
@@ -230,13 +230,25 @@ func (s *Screen) markAll() {
 	s.anyDirty = true
 }
 
+// dirtyScreenRow suja a linha y da tela; dirty é indexado por linha
+// visível, que só difere da linha da tela com bloco recolhido na tela.
+func (s *Screen) dirtyScreenRow(y int) {
+	if s.foldsOnScreen() {
+		if v := s.visibleOfAbs(s.pushed + int64(y)); v >= 0 {
+			s.dirty[v] = true
+		}
+		return
+	}
+	s.dirty[y] = true
+}
+
 func (s *Screen) markRange(top, bot int) {
 	if top == 0 && bot == s.rows-1 {
 		s.markAll()
 		return
 	}
 	for y := top; y <= bot; y++ {
-		s.dirty[y] = true
+		s.dirtyScreenRow(y)
 	}
 	s.anyDirty = true
 }

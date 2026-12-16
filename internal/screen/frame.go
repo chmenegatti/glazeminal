@@ -35,6 +35,11 @@ func (s *Screen) TakeFrame() *Frame {
 	if s.syncActive() {
 		return nil
 	}
+	if len(s.folds) > 0 && !s.modes.AltScreen {
+		// cursor movido para dentro de um bloco recolhido: abre
+		a := s.pushed + int64(s.cur.y)
+		s.unfoldRange(a, a)
+	}
 	visible := s.modes.CursorVisible && s.viewport == 0
 	cy := s.cursorRow()
 	cursorMoved := s.cur.x != s.sent.x || cy != s.sent.y || visible != s.sent.visible ||
@@ -54,9 +59,6 @@ func (s *Screen) TakeFrame() *Frame {
 		s.dirty[s.sent.y] = true
 	}
 	s.dirty[cy] = true
-	if s.foldsOnScreen() {
-		s.allDirty = true // linha da tela ≠ linha visível
-	}
 	var inSel func(col int, abs int64) bool // seleção calculada uma vez por frame
 	for y := 0; y < s.rows; y++ {
 		if !s.allDirty && !s.dirty[y] {

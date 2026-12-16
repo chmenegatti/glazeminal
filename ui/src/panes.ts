@@ -36,7 +36,7 @@ function paintGutter(g: HTMLDivElement, chips: HTMLDivElement, r: Renderer, fold
     Object.assign(el.style, { top: `${b.row * h}px`, height: `${h}px`, background: r.paletteCSS(BAR_COLOR[b.kind]) });
     if (b.kind !== 'run') {
       el.classList.add('foldable');
-      el.title += r.folded[b.row] > 0 || r.marks[b.row] & 8 ? ' · clique para mostrar a saída' : ' · clique para recolher a saída';
+      el.title += foldStateAt(r.marks, b.row) === 'expand' ? ' · clique para mostrar a saída' : ' · clique para recolher a saída';
       el.addEventListener('click', () => fold(b.row));
     }
     return el;
