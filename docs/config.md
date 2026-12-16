@@ -143,6 +143,7 @@ Os scripts emitem OSC 133 (início do prompt, início e fim de cada comando, com
 - Ctrl+Shift+↑/↓ pulam entre prompts;
 - uma barra fina à esquerda de cada prompt mostra o status do comando: verde (saiu com 0), vermelha (outro código), cinza (rodando); com o mouse em cima, "Saiu com N" ou "Rodando". As cores vêm do tema (cores 2, 1 e 8). Para caber a barra, cada painel tem uma margem de 4 px à esquerda;
 - botão direito dentro de um comando → **Copiar saída do comando** copia só a saída (sem o prompt e o comando digitado). A ação `copy_output` (sem atalho padrão; pela paleta ou com um atalho em `[keys]`) copia a saída do último comando terminado;
+- clicar na barra de um comando terminado (ou botão direito → **Recolher saída**) recolhe a saída: fica só a linha do comando, com um aviso "▸ N linhas" à direita; clicar no aviso (ou **Mostrar saída**) abre de novo. A saída recolhida some também da rolagem, da busca visual e dos hints, mas continua no histórico: copiar a saída e selecionar por cima dela pegam o texto escondido. Ela abre sozinha quando um programa escreve nela, quando a busca acha algo lá dentro ou quando um programa liga o mouse; `clear`, redimensionar a janela, o reset do terminal e a tela alternativa (vim, less) abrem tudo;
 - um comando longo que termina fora de vista gera aviso (`notify_after`);
 - painel novo abre no diretório certo mesmo com SSH ou subshell.
 
