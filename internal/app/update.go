@@ -5,6 +5,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/update"
 )
 
@@ -21,6 +22,13 @@ func checkFunc(c update.Checker, stateDir string, owner bool, now func() time.Ti
 		}
 		return r
 	}
+}
+
+// autoCheckOn diz se a verificação ao abrir roda com a config lida na
+// partida. Config com erro não consulta: quem desligou check_updates e errou
+// outra linha não pode acabar falando com o GitHub.
+func autoCheckOn(l config.Loaded, err error) bool {
+	return err == nil && l.Config.CheckUpdates
 }
 
 // autoCheck é a verificação ao abrir: com a opção ligada, só na janela dona

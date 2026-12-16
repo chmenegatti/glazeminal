@@ -120,3 +120,17 @@ func TestUpdateCheckingNotStored(t *testing.T) {
 	close(release)
 	waitFor(t, "resultado na tela nova", func() bool { return len(l2.updates()) == 1 })
 }
+
+// resultado que chega enquanto a tela reconecta (saída descartada) não se
+// perde: vai à tela nova no fim do Reattach, com o aviso.
+func TestUpdateResultDuringReattachNotLost(t *testing.T) {
+	w, _ := newWSUpdate(t, nil)
+	reattachHook = func() { w.UpdateResult(avail, true) }
+	t.Cleanup(func() { reattachHook = nil })
+	l := &ctrlLog{}
+	w.Reattach(l.out)
+	u := l.updates()
+	if len(u) != 1 || !strings.Contains(u[0], `"state":"available"`) || !strings.Contains(u[0], `"toast":true`) {
+		t.Fatalf("tela nova: %v", u)
+	}
+}

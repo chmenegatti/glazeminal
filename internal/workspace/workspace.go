@@ -101,9 +101,10 @@ type Workspace struct {
 	removed     bool                     // o usuário fechou o último painel: não grava mais
 	stMu        sync.Mutex               // serializa gravar e apagar o arquivo
 
-	upd      *update.Result // último resultado da verificação de atualizações
-	updToast bool           // aviso de versão nova à espera da primeira tela
-	attached bool           // alguma tela já conectou (Reattach)
+	upd         *update.Result // último resultado da verificação de atualizações
+	updToast    bool           // aviso de versão nova à espera da primeira tela
+	attached    bool           // alguma tela já conectou (Reattach)
+	reattaching bool           // Reattach em curso: w.send está descartando
 }
 
 // layoutMsg é o controle {t:"layout"} mandado ao front.
@@ -610,6 +611,9 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	// chega antes do frame cheio nem antes do layout.
 	discard := func([]byte) {}
 	w.out.Store(&discard)
+	w.mu.Lock()
+	w.reattaching = true // resultado de atualização que chegar agora espera o fim
+	w.mu.Unlock()
 	w.sendConfigTo(out)
 	w.mu.Lock()
 	n := w.notice
@@ -617,9 +621,6 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	if n != "" {
 		out(bridge.EncodeControl(map[string]string{"t": "notice", "text": n}))
 	}
-	w.mu.Lock()
-	w.resendUpdate(out)
-	w.mu.Unlock()
 	w.publishTo(out)
 	w.mu.Lock()
 	ss := make([]*session.Session, 0, len(w.sess))
@@ -630,8 +631,20 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	for _, s := range ss {
 		s.Reattach(out)
 	}
+	if reattachHook != nil {
+		reattachHook()
+	}
 	w.out.Store(&out)
+	// por último: o resultado de atualização que chegou durante a troca
+	// (saída descartada) também vai
+	w.mu.Lock()
+	w.reattaching = false
+	w.resendUpdate(out)
+	w.mu.Unlock()
 }
+
+// reattachHook roda no fim do Reattach, com a saída ainda descartada (teste)
+var reattachHook func()
 
 // commandDone avisa (notificação + marca na aba) quando um comando longo
 // termina num painel sem foco ou com a janela sem foco.

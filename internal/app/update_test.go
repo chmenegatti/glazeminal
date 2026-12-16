@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/update"
 )
 
@@ -90,5 +92,22 @@ func TestCheckFuncSavesOnlyOwnerAndOK(t *testing.T) {
 	checkFunc(update.Checker{API: bad.URL, Current: "0.1.0"}, failed, true, fixedNow)(context.Background())
 	if _, saved := update.LastCheck(failed); saved {
 		t.Fatal("falha gravou horário")
+	}
+}
+
+// config quebrada não liga a consulta: quem desligou check_updates e errou
+// outra linha não consulta o GitHub.
+func TestAutoCheckOn(t *testing.T) {
+	on := config.Default()
+	off := config.Default()
+	off.CheckUpdates = false
+	if !autoCheckOn(config.Loaded{Config: on}, nil) {
+		t.Fatal("ligada")
+	}
+	if autoCheckOn(config.Loaded{Config: off}, nil) {
+		t.Fatal("desligada")
+	}
+	if autoCheckOn(config.Loaded{Config: on}, errors.New("linha 3: sintaxe")) {
+		t.Fatal("config com erro não deveria consultar")
 	}
 }

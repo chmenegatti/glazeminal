@@ -30,6 +30,13 @@ export function statusText(u: UpdateMsg | undefined, version: string): string {
   }
 }
 
+/** se o resultado pede o aviso do canto: só versão nova achada ao abrir,
+ * e sem cobrir um aviso (erro da config) que está na tela: o menu ☰ já
+ * mostra "Sobre · nova versão". */
+export function wantsToast(u: UpdateMsg, noticeShown: boolean): boolean {
+  return !!u.toast && u.state === 'available' && !noticeShown;
+}
+
 /** aviso do canto quando a verificação ao abrir acha versão nova */
 export function toastText(u: UpdateMsg): string {
   return `Glazeminal ${u.version ?? ''} disponível — veja em Sobre (menu ☰)`;

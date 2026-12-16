@@ -10,13 +10,17 @@ import (
 // UpdateResult guarda r como o último resultado da verificação de
 // atualizações e o manda à tela. toast pede o aviso do canto (só a
 // verificação automática): se nenhuma tela conectou ainda, o aviso fica
-// pendente para a primeira. Recargas reenviam o resultado sem aviso.
+// pendente para a primeira. Durante um Reattach (saída descartada) o
+// resultado espera e vai no fim dele. Recargas reenviam sem aviso.
 func (w *Workspace) UpdateResult(r update.Result, toast bool) {
 	w.mu.Lock()
 	w.upd = &r
-	if toast && !w.attached {
-		w.updToast = true
-		toast = false
+	if w.reattaching || !w.attached {
+		if toast {
+			w.updToast = true
+		}
+		w.mu.Unlock()
+		return
 	}
 	w.mu.Unlock()
 	w.send(updateMsg(r, toast))
