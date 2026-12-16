@@ -27,6 +27,8 @@ var kinds = []struct {
 }{ // em ordem de prioridade: sobreposição fica com o primeiro
 	{"url", regexp.MustCompile(`(?:https?|file)://[^\s<>"'` + "`" + `]+|mailto:[^\s<>"'@]+@[^\s<>"']+`)},
 	{"path", regexp.MustCompile(`(?:~|\.{1,2})?/[\w.\-/~+@%]*[\w\-~+@%]|[\w.\-]+/[\w.\-/+@%]*[\w\-+@%]`)},
+	// nome solto de imagem (como o ls mostra): só com extensão de imagem
+	{"path", regexp.MustCompile(`[\w\-+@%][\w.\-+@%]*\.(?i:png|jpe?g|gif|webp|svg|bmp|ico|avif)`)},
 	{"ip", regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b|\[[0-9a-fA-F:]+\](?::\d{1,5})?`)},
 	{"hash", regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)},
 }
@@ -115,6 +117,11 @@ func overlaps(taken [][2]int, a, e int) bool {
 func valid(kind, line string, a, e int) bool {
 	s := line[a:e]
 	switch kind {
+	case "path":
+		// nome solto (sem /): não pode seguir com mais nome (x.png.bak)
+		if !strings.Contains(s, "/") && e < len(line) && (line[e] == '.' || isWord(line[e])) {
+			return false
+		}
 	case "hash":
 		return strings.ContainsAny(s, "0123456789") && strings.ContainsAny(s, "abcdef")
 	case "ip":
@@ -154,4 +161,8 @@ func Labels(n int) []string {
 		}
 	}
 	return out
+}
+
+func isWord(c byte) bool {
+	return c == '_' || c == '-' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }

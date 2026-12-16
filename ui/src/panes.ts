@@ -7,6 +7,7 @@ import { chordOf, DEFAULT_KEYS, Keymap, shortcutFor, windowAction } from './keys
 import { appMenuItems, ContextMenu, menuItems, urlAt } from './contextmenu';
 import { appVersion, formatChord, HelpOverlay } from './help';
 import { AboutOverlay, type UpdateMsg } from './about';
+import { QuickLookOverlay, type QuickLookMsg } from './quicklook';
 import { keepZoom } from './prefs';
 import { PrefsView, type ExportMsg, type ImportMsg, type PrefsMsg } from './prefsview';
 import { ProfileSwitchView } from './profileswitchview';
@@ -186,6 +187,7 @@ export class Panes {
   private keys: Record<string, string[]> = DEFAULT_KEYS; // atalhos em vigor (ajuda)
   private help?: HelpOverlay;
   private about?: AboutOverlay;
+  private quicklook?: QuickLookOverlay;
   /** último resultado da verificação de atualizações (Sobre e menu ☰) */
   private update?: UpdateMsg;
   private menu = new ContextMenu();
@@ -294,12 +296,31 @@ export class Panes {
     if (s) this.kb?.run(s);
   }
 
-  /** fecha a ajuda e o Sobre */
+  /** fecha a ajuda, o Sobre e a visualização rápida */
   private closeOverlays(): void {
     this.help?.destroy();
     this.help = undefined;
     this.about?.destroy();
     this.about = undefined;
+    this.quicklook?.destroy();
+    this.quicklook = undefined;
+  }
+
+  /** visualização rápida de imagem pedida pelo Go (glz show, Ctrl+clique) */
+  private openQuickLook(m: QuickLookMsg): void {
+    this.closeOverlays();
+    this.hints?.destroy();
+    this.hints = undefined;
+    this.prefs.close();
+    this.switcher.close();
+    this.themes.close();
+    this.palette.close();
+    if (this.menu.isOpen) this.menu.close();
+    this.quicklook = new QuickLookOverlay(m, (msg) => this.ctx.send(msg as never), () => {
+      this.quicklook?.destroy();
+      this.quicklook = undefined;
+      this.kb?.focus();
+    });
   }
 
   /** resultado da verificação de atualizações vindo do Go */
@@ -360,7 +381,13 @@ export class Panes {
     }
     if (e.type === 'keyup') {
       if (this.swallow.delete(e.code)) return true;
-      return this.hints !== undefined || this.help !== undefined || this.about !== undefined;
+      return this.hints !== undefined || this.help !== undefined || this.about !== undefined
+        || this.quicklook !== undefined;
+    }
+    if (this.quicklook && e.type === 'keydown') {
+      // modal: as teclas da visualização; o resto não vai ao terminal
+      this.swallow.add(e.code);
+      return this.quicklook.key(e);
     }
     if (this.about && e.type === 'keydown') {
       // modal: Esc fecha; o resto não vai ao terminal
@@ -405,6 +432,9 @@ export class Panes {
   control(c: Control): void {
     const e = this.entries.get(Number(c.pane));
     switch (c.t) {
+      case 'quicklook':
+        this.openQuickLook(c as unknown as QuickLookMsg);
+        return;
       case 'prefs':
         this.prefs.update(c as unknown as PrefsMsg);
         this.switcher.update(c as unknown as PrefsMsg);

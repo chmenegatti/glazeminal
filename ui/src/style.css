@@ -283,3 +283,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
   margin: 0 0 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; font: inherit; font-size: 12px;
   color: #ccc; background: #1d1d1d; border: 1px solid #333; border-radius: 5px; padding: 8px 10px;
 }
+
+/* Visualização rápida de imagens (glz show, Ctrl+clique num caminho) */
+.quicklook {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  background: rgba(0, 0, 0, .82); color: #ddd; font: 13px/1.45 system-ui, sans-serif;
+}
+.ql-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 24px; }
+.ql-stage img { max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: auto; box-shadow: 0 6px 30px rgba(0, 0, 0, .5); }
+.quicklook.actual .ql-stage { overflow: auto; align-items: flex-start; justify-content: flex-start; }
+.quicklook.actual .ql-stage img { max-width: none; max-height: none; margin: auto; }
+.ql-error { text-align: center; color: #bbb; }
+.ql-error p { margin: 4px 0; }
+.ql-error p + p { color: #888; font-size: 12px; }
+.ql-bar { flex: none; padding: 8px 16px 10px; background: rgba(20, 20, 20, .9); border-top: 1px solid #333; font-size: 12px; }
+.ql-line { display: flex; gap: 16px; }
+.ql-pos { margin-left: auto; color: #999; }
+.ql-help { margin-top: 3px; color: #777; }

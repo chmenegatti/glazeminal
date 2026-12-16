@@ -122,3 +122,11 @@ func TestIPNotVersion(t *testing.T) {
 		t.Fatalf("%v", k)
 	}
 }
+
+// nome solto de imagem (saída do ls) também é caminho; outros nomes soltos não
+func TestFindBareImageName(t *testing.T) {
+	hs := Find(rows("azul.png  leia.txt  minha-foto_2.JPG  README.md  x.png.bak  ./a/b.png"))
+	if got := texts(hs); !slices.Equal(got, []string{"path:./a/b.png", "path:azul.png", "path:minha-foto_2.JPG"}) {
+		t.Fatal(got)
+	}
+}

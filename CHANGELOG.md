@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [Não lançado]
 
 ### Adicionado
+- **Visualização rápida de imagens**: `glz show foto.png` (ou `glz show <pasta>`), Ctrl+clique e hints num caminho de imagem abrem a imagem por cima da janela, com ← → pelas imagens da pasta, Espaço para o tamanho real e O para o visualizador do sistema. `glz` é o próprio Glazeminal com outro nome (ver `docs/glz.md`).
 - **Sobre** no menu ☰: versão, autor e links do projeto, com botão "Verificar atualizações". Ao abrir, o Glazeminal consulta as releases do GitHub no máximo uma vez por dia e avisa se houver versão nova (só avisa; não baixa nada). Desliga com `check_updates = false` ou nas Preferências.
 
 ## [0.1.0-rc.1] — 2026-12-15
