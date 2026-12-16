@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 // Barras dos blocos acompanham a altura da linha (fonte nova).
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { decodeFrame } from './frame';
 import { Renderer } from './renderer';
 
 function fakeCtx() {
@@ -11,7 +14,7 @@ function fakeCtx() {
 }
 
 describe('Renderer', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
   it('fonte nova avisa as barras (a altura da linha mudou)', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx() as never);
@@ -19,6 +22,24 @@ describe('Renderer', () => {
     const onMarks = vi.fn();
     r.onMarks = onMarks;
     r.setFont({ family: 'mono', sizePx: 15, lineHeight: 1.2 });
+    expect(onMarks).toHaveBeenCalled();
+    r.destroy();
+  });
+
+  it('linhas recolhidas por linha e aviso quando mudam', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0); // sem desenho: só o estado
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx() as never);
+    const bin = readFileSync(resolve(process.cwd(), '../internal/bridge/testdata/frame_v4.bin')) // happy-dom: import.meta.url não é file:;
+    const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+    const r = new Renderer(document.createElement('canvas'), { family: 'mono', sizePx: 14, lineHeight: 1.2 });
+    r.apply(decodeFrame(buf));
+    expect(r.folded[1]).toBe(70000);
+    const onMarks = vi.fn();
+    r.onMarks = onMarks;
+    const f = decodeFrame(buf);
+    f.lines[0].folded = 5; // mesma marca, outra contagem
+    r.apply(f);
+    expect(r.folded[1]).toBe(5);
     expect(onMarks).toHaveBeenCalled();
     r.destroy();
   });

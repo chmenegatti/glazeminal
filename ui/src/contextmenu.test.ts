@@ -13,6 +13,14 @@ describe('menuItems', () => {
     expect(item(on, 'copy_output_here').label).toBe('Copiar saída do comando');
     expect(ids(menuItems(DEFAULT_KEYS, { hasSelection: false, link: false, blocks: false }))).not.toContain('copy_output_here');
   });
+  it('recolher ou mostrar a saída conforme o bloco', () => {
+    const col = menuItems(DEFAULT_KEYS, { hasSelection: false, link: false, blocks: true, fold: 'collapse' });
+    expect(ids(col).slice(3, 5)).toEqual(['copy_output_here', 'fold']);
+    expect(item(col, 'fold').label).toBe('Recolher saída');
+    const exp = menuItems(DEFAULT_KEYS, { hasSelection: false, link: false, blocks: true, fold: 'expand' });
+    expect(item(exp, 'fold').label).toBe('Mostrar saída');
+    expect(ids(menuItems(DEFAULT_KEYS, { hasSelection: false, link: false, blocks: true }))).not.toContain('fold');
+  });
   it('ordem do spec, sem recortar', () => {
     const all = menuItems(DEFAULT_KEYS, { hasSelection: true, link: true });
     expect(ids(all)).toEqual([

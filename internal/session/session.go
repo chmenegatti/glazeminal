@@ -411,8 +411,8 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 	case "copy":
 		s.send(bridge.EncodeControl(map[string]any{"t": "copy", "pane": s.o.Pane, "text": s.scr.SelectionText()}))
 	case "fold": // recolhe/abre a saída do comando na linha clicada
-		if m.Sel != nil {
-			s.scr.Fold(m.Sel.Row)
+		if m.Sel != nil && !s.scr.Fold(m.Sel.Row) {
+			s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Nada para recolher aqui"}))
 		}
 	case "copy-output": // bloco do comando na linha clicada; sem sel, o último comando
 		row := -1

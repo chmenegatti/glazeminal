@@ -630,4 +630,6 @@ func TestFoldMsg(t *testing.T) {
 	waitFor(t, "saída", func() bool { return strings.Contains(s.scr.Dump(), "cc") })
 	s.Handle(bridge.ClientMsg{T: "fold", Sel: &bridge.SelMsg{Row: 0}})
 	waitFor(t, "recolhido", func() bool { return !strings.Contains(s.scr.Dump(), "bb") })
+	s.Handle(bridge.ClientMsg{T: "fold", Sel: &bridge.SelMsg{Row: 1}}) // prompt sem comando
+	waitFor(t, "aviso", func() bool { return k.hasControl(`"t":"toast"`, "Nada para recolher aqui") })
 }
