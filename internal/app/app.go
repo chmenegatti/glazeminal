@@ -6,7 +6,9 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/chmenegatti/glazeminal/assets/icons"
 	"github.com/chmenegatti/glazeminal/internal/bridge"
@@ -14,6 +16,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/notify"
 	"github.com/chmenegatti/glazeminal/internal/opener"
 	"github.com/chmenegatti/glazeminal/internal/state"
+	"github.com/chmenegatti/glazeminal/internal/update"
 	"github.com/chmenegatti/glazeminal/internal/workspace"
 	"github.com/chmenegatti/glazeminal/ui"
 	"github.com/crgimenes/glaze"
@@ -23,6 +26,9 @@ type Options struct {
 	Debug bool
 	Cmd   []string // vazio = $SHELL -l
 	Query string   // parâmetros da página, ex.: perf=1&desync=1
+	// Version é a versão do binário ("dev" ou vazio = sem verificação de
+	// atualizações)
+	Version string
 }
 
 // Assets devolve o front compilado, com index.html na raiz.
@@ -37,13 +43,21 @@ func Assets() fs.FS {
 // Serve sobe a ponte com o workspace de painéis, sem janela (a janela, ou
 // tools/webrun para testar num navegador).
 // st guarda a sessão entre aberturas (nil = sem restauração); files são os
-// diálogos de arquivo da janela (nil = sem diálogo, como no webrun).
-func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files workspace.FileDialogs, onTitle func(string), onQuit func()) (*bridge.Server, *workspace.Workspace, error) {
+// diálogos de arquivo da janela (nil = sem diálogo, como no webrun); ver é
+// a versão do binário, para a verificação de atualizações. Só a janela dona
+// da sessão (st != nil) verifica ao abrir e grava o horário da consulta.
+func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files workspace.FileDialogs, onTitle func(string), onQuit func(), ver string) (*bridge.Server, *workspace.Workspace, error) {
+	if ver == "" {
+		ver = "dev"
+	}
+	owner := st != nil
+	check := checkFunc(update.Checker{Current: ver, API: os.Getenv("GLAZEMINAL_UPDATE_API")}, state.Dir(), owner, time.Now)
 	ws := workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
 		Notify: notify.Send, Open: opener.Open,
 		State: st, ConfigDir: config.Dir(), Files: files,
+		CheckUpdate: check,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
@@ -58,12 +72,18 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 		ws.Apply(l)
 		ws.Notice(strings.Join(l.Warnings, "\n"))
 	}
+	checkOn := true
 	if l, err := config.Load(dir); err != nil {
 		ws.Apply(config.Fallback())
+		checkOn = config.Fallback().Config.CheckUpdates
 		apply(l, err)
 	} else {
+		checkOn = l.Config.CheckUpdates
 		apply(l, nil)
 	}
+	// verificação de atualizações ao abrir: em segundo plano, nunca segura
+	// a janela; a opção vale como estava ao abrir
+	go autoCheck(ctx, checkOn, owner, state.Dir(), check, time.Now, ws.UpdateResult)
 	go func() {
 		if err := config.Watch(ctx, dir, apply, nil); err != nil {
 			log.Printf("glazeminal: vigiar %s: %v", dir, err)
@@ -104,7 +124,7 @@ func Run(opts Options) error {
 	defer cancel()
 	srv, ws, err := Serve(ctx, opts.Cmd, openState(opts.Cmd), glazeFiles{w},
 		func(t string) { w.Dispatch(func() { w.SetTitle(t) }) },
-		func() { w.Dispatch(w.Terminate) })
+		func() { w.Dispatch(w.Terminate) }, opts.Version)
 	if err != nil {
 		return err
 	}

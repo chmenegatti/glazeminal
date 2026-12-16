@@ -36,7 +36,7 @@ func main() {
 	if *desync {
 		q = append(q, "desync=1")
 	}
-	if err := app.Run(app.Options{Debug: *debug, Cmd: flag.Args(), Query: strings.Join(q, "&")}); err != nil {
+	if err := app.Run(app.Options{Debug: *debug, Cmd: flag.Args(), Query: strings.Join(q, "&"), Version: version}); err != nil {
 		log.Fatal(err)
 	}
 }
