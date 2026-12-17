@@ -6,7 +6,9 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -14,8 +16,11 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/media"
+	"github.com/chmenegatti/glazeminal/internal/mpris"
 	"github.com/chmenegatti/glazeminal/internal/notify"
 	"github.com/chmenegatti/glazeminal/internal/opener"
+	"github.com/chmenegatti/glazeminal/internal/player"
+	"github.com/chmenegatti/glazeminal/internal/radio"
 	"github.com/chmenegatti/glazeminal/internal/state"
 	"github.com/chmenegatti/glazeminal/internal/update"
 	"github.com/chmenegatti/glazeminal/internal/workspace"
@@ -54,12 +59,34 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	owner := st != nil
 	check := checkFunc(update.Checker{Current: ver, API: os.Getenv("GLAZEMINAL_UPDATE_API")}, state.Dir(), owner, time.Now)
 	reg := &media.Registry{} // visualização rápida: o workspace monta, a ponte serve
-	ws := workspace.New(workspace.Options{
+	// mini-player: estado no Go, som na tela; rádio pelo repasse (mesma
+	// origem para o espectro) e músicas por um registro próprio
+	ua := "Glazeminal/" + ver
+	music := &media.Registry{}
+	relay := &radio.Relay{UA: ua}
+	cat := &radio.Catalog{UA: ua}
+	var ws *workspace.Workspace
+	pl := player.New(player.Options{
+		Send:   func(v any) { ws.SendControl(v) },
+		Search: cat.Search,
+		Click:  func(uuid string) { cat.Click(context.Background(), uuid) },
+		Relay:  relay, Music: music,
+		Store: player.Store{Path: filepath.Join(state.Dir(), "player.json")},
+		MPRIS: func(c mpris.Controller) (player.MPRISServer, error) {
+			addr, err := notify.SessionAddress()
+			if err != nil {
+				return nil, err
+			}
+			return mpris.Start(addr, c)
+		},
+	})
+	relay.OnTitle = pl.Title
+	ws = workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
 		Notify: notify.Send, Open: opener.Open,
 		State: st, ConfigDir: config.Dir(), Files: files,
-		CheckUpdate: check, Media: reg,
+		CheckUpdate: check, Media: reg, Player: pl,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
@@ -88,7 +115,8 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 			log.Printf("glazeminal: vigiar %s: %v", dir, err)
 		}
 	}()
-	srv, err := bridge.NewServer(Assets(), reg, func(c *bridge.Conn) {
+	routes := map[string]http.Handler{"media": reg, "music": music, "radio": relay}
+	srv, err := bridge.NewServer(Assets(), routes, func(c *bridge.Conn) {
 		// a primeira conexão e as de página recarregada ligam o front às
 		// mesmas sessões; o primeiro resize cria a primeira aba
 		ws.Reattach(func(b []byte) { c.Send(b) })

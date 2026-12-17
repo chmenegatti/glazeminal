@@ -20,6 +20,7 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   hints: ['ctrl+shift+h'],
   new_tab: ['ctrl+shift+t'],
   paste: ['ctrl+shift+v'],
+  player: ['ctrl+shift+m'],
   preferences: ['ctrl+comma'],
   profile_switch: ['ctrl+shift+comma'],
   prompt_next: ['ctrl+shift+down'],

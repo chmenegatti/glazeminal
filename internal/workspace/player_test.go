@@ -1,0 +1,88 @@
+package workspace
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/media"
+	"github.com/chmenegatti/glazeminal/internal/player"
+)
+
+func (l *ctrlLog) players() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var u []string
+	for _, s := range l.got {
+		if strings.Contains(s, `"t":"player"`) {
+			u = append(u, s)
+		}
+	}
+	return u
+}
+
+func (l *ctrlLog) lastPlayer() string {
+	p := l.players()
+	if len(p) == 0 {
+		return ""
+	}
+	return p[len(p)-1]
+}
+
+func newWSPlayer(t *testing.T) (*Workspace, *ctrlLog) {
+	t.Helper()
+	l := &ctrlLog{}
+	var w *Workspace
+	p := player.New(player.Options{Send: func(v any) { w.SendControl(v) }, Music: &media.Registry{},
+		Store: player.Store{Path: filepath.Join(t.TempDir(), "player.json")}})
+	w = New(Options{Out: l.out, Player: p})
+	t.Cleanup(w.Close)
+	w.Reattach(l.out)
+	return w, l
+}
+
+func waitCtrl(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for range 400 {
+		if ok() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("esperando", what)
+}
+
+func TestWorkspaceRoutesPlayerMsgs(t *testing.T) {
+	w, l := newWSPlayer(t)
+	w.Handle(bridge.ClientMsg{T: "player-toggle"})
+	waitCtrl(t, "retrato", func() bool { return strings.Contains(l.lastPlayer(), `"visible":true`) })
+}
+
+func TestReattachStopsPlayer(t *testing.T) {
+	w, l := newWSPlayer(t)
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "a.mp3"), []byte("x"), 0o644)
+	if err := w.o.Player.PlayFolder(filepath.Join(d, "a.mp3")); err != nil {
+		t.Fatal(err)
+	}
+	w.Handle(bridge.ClientMsg{T: "player-status", Text: "playing"})
+	waitCtrl(t, "tocando", func() bool { return strings.Contains(l.lastPlayer(), `"status":"playing"`) })
+	l2 := &ctrlLog{}
+	w.Reattach(l2.out)
+	waitCtrl(t, "parado no front novo", func() bool { return strings.Contains(l2.lastPlayer(), `"status":"stopped"`) })
+}
+
+func TestPaneGlzPlay(t *testing.T) {
+	w, l := newWSPlayer(t)
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "a.mp3"), []byte("x"), 0o644)
+	w.o.Cmd = []string{"sh", "-c", `printf '\033]7777;glz=%s;play;%s\007' "$GLAZEMINAL_GLZ" "$(printf %s '` + filepath.Join(d, "a.mp3") + `' | base64 -w0)"; sleep 30`}
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitCtrl(t, "player pela pasta", func() bool {
+		s := l.lastPlayer()
+		return strings.Contains(s, `"source":"folder"`) && strings.Contains(s, `"visible":true`)
+	})
+}
