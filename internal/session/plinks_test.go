@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -61,4 +62,30 @@ func TestPluginLinks(t *testing.T) {
 	if got := o.all(); len(got) != 1 {
 		t.Fatalf("abriu link velho: %v", got)
 	}
+}
+
+// plugin carregado depois da saída: RefreshLinks consulta sem texto novo
+func TestRefreshLinksWithoutOutput(t *testing.T) {
+	k := newSink()
+	var mu sync.Mutex
+	on := false
+	links := func(rows []string) []hints.Hint {
+		mu.Lock()
+		defer mu.Unlock()
+		if !on {
+			return nil
+		}
+		return fakeLinks(rows)
+	}
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf 'ver TK-1\n'; sleep 30"}, Cols: 40, Rows: 5, Out: k.out, Links: links})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "primeiro plinks", func() bool { s.Handle(bridge.ClientMsg{T: "ack", N: 100}); return k.hasControl(`"t":"plinks"`) })
+	mu.Lock()
+	on = true
+	mu.Unlock()
+	s.RefreshLinks()
+	waitFor(t, "plinks com o plugin", func() bool { return k.hasControl(`"t":"plinks"`, `"col":4,"len":4`) })
 }
