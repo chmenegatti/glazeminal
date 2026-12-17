@@ -226,19 +226,55 @@ describe('revisão final', () => {
   });
 });
 
-describe('Web Audio sem gesto', () => {
-  it('contexto suspenso: não liga o <audio> ao analisador', () => {
-    const src = vi.fn(() => ({ connect: vi.fn() }));
+// o WebKitGTK cala a saída do Web Audio com fone Bluetooth (A2DP): o som
+// sai por um <audio> comum e o espectro lê um gêmeo ligado a ganho zero
+describe('espectro por um gêmeo mudo', () => {
+  let wiredEls: HTMLAudioElement[];
+  let gains: { gain: { value: number } }[];
+  beforeEach(() => {
+    wiredEls = []; gains = [];
     class FakeAC {
-      state = 'suspended'; destination = {};
+      state = 'running'; destination = {};
       createAnalyser() { return { fftSize: 0, frequencyBinCount: 8, connect: vi.fn(), getByteFrequencyData: vi.fn() }; }
-      createMediaElementSource = src;
+      createGain() { const g = { gain: { value: 1 }, connect: vi.fn() }; gains.push(g); return g; }
+      createMediaElementSource(el: HTMLAudioElement) { wiredEls.push(el); return { connect: vi.fn() }; }
       resume() { return Promise.resolve(); }
       close() { return Promise.resolve(); }
     }
     (window as unknown as { AudioContext: unknown }).AudioContext = FakeAC;
+  });
+  afterEach(() => { delete (window as unknown as { AudioContext?: unknown }).AudioContext; });
+  const els = () => [...document.querySelectorAll('.player audio')] as HTMLAudioElement[];
+
+  it('o som nunca passa pelo Web Audio; o gêmeo sai a ganho zero', () => {
     w.update(st({ status: 'loading', play: 1, url: 'radio/x' }));
-    expect(src).not.toHaveBeenCalled();
-    delete (window as unknown as { AudioContext?: unknown }).AudioContext;
+    const [main, twin] = els();
+    main.dispatchEvent(new Event('playing'));
+    expect(wiredEls).toEqual([twin]);
+    expect(twin.getAttribute('src')).toBe('radio/x');
+    expect(wiredEls).not.toContain(main);
+    expect(gains[0].gain.value).toBe(0);
+    expect(main.getAttribute('src')).toBe('radio/x');
+  });
+
+  it('gêmeo segue o player: toca junto, pausa junto, para junto', () => {
+    w.update(st({ status: 'loading', play: 1, url: 'music/a/0', source: 'folder', live: false }));
+    const [main, twin] = els();
+    play.mockClear();
+    main.dispatchEvent(new Event('playing'));
+    expect(twin.getAttribute('src')).toBe('music/a/0');
+    expect(play.mock.contexts).toContain(twin);
+    main.dispatchEvent(new Event('pause'));
+    expect(pause.mock.contexts).toContain(twin);
+    w.update(st({ status: 'stopped', play: 1, url: '' }));
+    expect(twin.getAttribute('src')).toBeNull();
+  });
+
+  it('HLS (outra origem) não carrega o gêmeo', () => {
+    w.update(st({ status: 'loading', play: 1, url: 'https://x/live.m3u8', analyse: false }));
+    const [main, twin] = els();
+    main.dispatchEvent(new Event('playing'));
+    expect(twin.getAttribute('src')).toBeNull();
+    expect(wiredEls).toHaveLength(0);
   });
 });
