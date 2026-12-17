@@ -3,6 +3,7 @@ package workspace
 import (
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/hints"
+	"github.com/chmenegatti/glazeminal/internal/session"
 )
 
 // Plugins é o que a janela usa dos plugins (plugins.Manager).
@@ -50,5 +51,18 @@ func (w *Workspace) pluginMsg(m bridge.ClientMsg) {
 		pl.Deny(m.Name)
 	case "plugins-reload":
 		pl.Load()
+	}
+}
+
+// RefreshLinks faz todos os painéis consultarem os plugins de links de novo.
+func (w *Workspace) RefreshLinks() {
+	w.mu.Lock()
+	ss := make([]*session.Session, 0, len(w.sess))
+	for _, s := range w.sess {
+		ss = append(ss, s)
+	}
+	w.mu.Unlock()
+	for _, s := range ss {
+		s.RefreshLinks()
 	}
 }

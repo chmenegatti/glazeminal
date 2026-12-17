@@ -286,3 +286,13 @@ func TestDirs(t *testing.T) {
 		t.Fatal(Dir(), CacheDir())
 	}
 }
+
+func TestOnLoadAfterLoad(t *testing.T) {
+	e := newEnv(t)
+	n := 0
+	m := New(Options{Dir: e.dir, StatePath: e.state, CacheDir: e.cache, Version: "dev", OnLoad: func() { n++ }})
+	m.Load()
+	if n != 1 {
+		t.Fatalf("OnLoad = %d", n)
+	}
+}

@@ -37,6 +37,10 @@ func (s *Session) linksKick() {
 	}
 }
 
+// RefreshLinks consulta os plugins de novo sem saída nova (plugins
+// carregados ou recarregados).
+func (s *Session) RefreshLinks() { s.linksKick() }
+
 // linksRun pergunta aos plugins pelos trechos da tela, descarta os que
 // caem sobre URL, nome de mídia ou caminho existente e manda ao front.
 func (s *Session) linksRun() {

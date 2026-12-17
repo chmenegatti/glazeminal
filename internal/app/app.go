@@ -89,7 +89,8 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	plg := plugins.New(plugins.Options{
 		Dir: plugins.Dir(), StatePath: filepath.Join(state.Dir(), "plugins.json"),
 		CacheDir: plugins.CacheDir(), Version: ver,
-		Send: func(v any) { ws.SendControl(v) },
+		Send:   func(v any) { ws.SendControl(v) },
+		OnLoad: func() { ws.RefreshLinks() },
 	})
 	ws = workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo

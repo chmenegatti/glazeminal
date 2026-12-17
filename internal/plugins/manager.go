@@ -34,6 +34,8 @@ type Options struct {
 	Version   string // versão do Glazeminal (min_glazeminal)
 	Send      func(any)
 	Config    map[string]map[string]string // [plugin.<nome>]
+	// OnLoad roda depois de cada carga (os painéis consultam os links de novo)
+	OnLoad func()
 }
 
 // Pending é um plugin esperando o usuário permitir.
@@ -133,6 +135,9 @@ func (m *Manager) load() {
 		p.close()
 	}
 	m.Publish()
+	if m.o.OnLoad != nil {
+		m.o.OnLoad()
+	}
 }
 
 func maps(in map[string]bool) map[string]bool {
