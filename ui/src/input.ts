@@ -361,14 +361,16 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     if (e.button === 0 && e.ctrlKey && e.shiftKey && ctx.moveStart) { ctx.moveStart(v, e); return; }
     const c = cell(e);
     const link = r.linkAt(c.col, c.row);
-    const openAt = () => send({ t: 'open-at', sel: { op: 'open', col: c.col, row: c.row, mode: 0 }, link, text: r.rowText(c.row) });
+    // a linha como estava ao apertar: com saída correndo, a do mouseup é outra
+    const text = r.rowText(c.row);
+    const openAt = () => send({ t: 'open-at', sel: { op: 'open', col: c.col, row: c.row, mode: 0 }, link, text });
     if (rightClickOpensMenu(e, modes.mouse) && ctx.contextMenu) {
-      ctx.contextMenu(v, e.clientX, e.clientY, { col: c.col, row: c.row, link, text: r.rowText(c.row) });
+      ctx.contextMenu(v, e.clientX, e.clientY, { col: c.col, row: c.row, link, text });
       return;
     }
     const how = ctrlClickOpens(e, modes.mouse, link);
     if (how === 'now') { openAt(); return; }
-    const media = r.mediaLinks() && mediaSpanAt(r.rowText(c.row), c.col) !== null;
+    const media = r.mediaLinks() && mediaSpanAt(text, c.col) !== null;
     toOpen = how === 'release' || plainClickOpens(e, modes.mouse, media) ? openAt : null;
     if (report(e)) {
       pressed = mouseButton(e.button);
