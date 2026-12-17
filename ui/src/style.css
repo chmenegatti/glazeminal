@@ -300,3 +300,65 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .ql-line { display: flex; gap: 16px; }
 .ql-pos { margin-left: auto; color: #999; }
 .ql-help { margin-top: 3px; color: #777; }
+
+/* Mini-player de rádio e música: estojo grafite, visor de fósforo verde e
+   botões em relevo — inspiração anos 90, desenho próprio */
+.player {
+  position: fixed; right: 16px; bottom: 16px; z-index: 40; width: 300px;
+  font: 11px/1.35 ui-monospace, 'DejaVu Sans Mono', monospace; color: #cfd6e0;
+  user-select: none; filter: drop-shadow(0 8px 22px rgba(0, 0, 0, .55));
+}
+.player[hidden] { display: none; }
+.pl-full { background: linear-gradient(#3b414d, #252932); border: 1px solid #5a6270; border-radius: 7px; padding: 6px; }
+.pl-grip { display: flex; align-items: center; gap: 4px; padding: 0 2px 5px; cursor: grab; }
+.pl-grip:active { cursor: grabbing; }
+.pl-label { flex: 1; color: #8e98a8; font-size: 9px; letter-spacing: 2px; }
+.pl-lcd {
+  display: flex; gap: 8px; background: #08160d; border: 1px solid #000; border-radius: 3px; padding: 5px 7px;
+  color: #7dff9b; text-shadow: 0 0 4px rgba(125, 255, 155, .55); box-shadow: inset 0 0 10px rgba(0, 0, 0, .8); cursor: default;
+}
+.pl-time { font-size: 15px; min-width: 70px; align-self: center; letter-spacing: 1px; }
+.pl-info { flex: 1; min-width: 0; }
+.pl-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player.playing .pl-title { text-overflow: clip; animation: pl-scroll 14s linear infinite; }
+@keyframes pl-scroll { 0%, 15% { text-indent: 0; } 85%, 100% { text-indent: -60%; } }
+.pl-meta { color: #3fae5d; font-size: 9px; min-height: 12px; }
+.pl-spec { display: flex; gap: 2px; align-items: flex-end; height: 22px; margin-top: 3px; }
+.pl-spec i { flex: 1; height: 4%; background: linear-gradient(to top, #2fd45f, #c8ff7a 70%, #ffd166); transition: height 60ms linear; }
+.pl-ctrl { display: flex; gap: 3px; align-items: center; margin-top: 6px; }
+.pl-btn {
+  background: linear-gradient(#5d6472, #3a404c); border: 1px solid #16181d; border-radius: 3px; color: #e6e9ee;
+  font: inherit; font-size: 10px; padding: 2px 6px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15);
+}
+.pl-btn:active { background: linear-gradient(#3a404c, #5d6472); }
+.pl-btn.on { color: #7dff9b; }
+.pl-grip .pl-btn { padding: 0 5px; font-size: 10px; }
+.pl-vol { flex: 1; min-width: 40px; accent-color: #3fae5d; height: 10px; }
+.pl-drawer { margin-top: 6px; }
+.pl-drawer[hidden] { display: none; }
+.pl-search {
+  width: 100%; box-sizing: border-box; background: #0b0d10; color: #cfd6e0; border: 1px solid #000;
+  font: inherit; padding: 3px 6px; border-radius: 2px; outline: none;
+}
+.pl-search:focus { border-color: #3fae5d; }
+.pl-msg { color: #8e98a8; padding: 4px 2px; }
+.pl-msg[hidden] { display: none; }
+.pl-favs, .pl-results, .pl-tracks { background: #0b0d10; max-height: 150px; overflow-y: auto; }
+.pl-favs:empty, .pl-results:empty, .pl-tracks:empty { display: none; }
+.pl-favs, .pl-results, .pl-tracks { margin-top: 4px; border: 1px solid #000; }
+.pl-sec { color: #6b7585; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; padding: 3px 6px 1px; }
+.pl-item { display: flex; gap: 6px; align-items: baseline; padding: 2px 6px; cursor: pointer; color: #a9b3c1; white-space: nowrap; }
+.pl-item:hover { background: #18202a; }
+.pl-item.cur { background: #173322; color: #7dff9b; }
+.pl-name { overflow: hidden; text-overflow: ellipsis; }
+.pl-where { margin-left: auto; color: #616b7a; font-size: 9px; flex-shrink: 0; }
+.pl-star { background: none; border: 0; color: #e0b84a; cursor: pointer; padding: 0; font: inherit; }
+.pl-opts { display: flex; gap: 4px; justify-content: flex-end; margin-top: 5px; }
+.pl-strip { display: none; }
+.player.collapsed .pl-full { display: none; }
+.player.collapsed .pl-strip {
+  display: flex; align-items: center; gap: 6px; background: linear-gradient(#3b414d, #252932);
+  border: 1px solid #5a6270; border-radius: 14px; padding: 3px 8px; width: 300px; box-sizing: border-box;
+}
+.pl-strip-title { flex: 1; min-width: 0; color: #7dff9b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-note { color: #7dff9b; }
