@@ -1,0 +1,18 @@
+api = 1
+name = "testplug"
+version = "0.0.1"
+permissions = ["pane.read"]
+
+[links]
+
+[[commands]]
+id = "echo"
+title = "Eco"
+
+[[commands]]
+id = "loop"
+title = "Laço"
+
+[[commands]]
+id = "boom"
+title = "Erro"
