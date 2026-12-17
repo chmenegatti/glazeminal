@@ -22,6 +22,8 @@ import type { Control } from './transport';
 import { SearchBar, type SearchResult } from './search';
 import { HintOverlay, type Hint } from './hints';
 import { showNotice } from './notice';
+import { newErrors, PluginConsent, type PendingPlugin } from './plugins';
+import type { PluginCommand } from './commands';
 import { foldChips, foldStateAt, gutterBars } from './gutter';
 
 const BAR_COLOR = { ok: 2, err: 1, run: 8 } as const;
@@ -204,6 +206,8 @@ export class Panes {
 
   private themes = new ThemeSwitchView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus());
 
+  private consent = new PluginConsent((m) => this.ctx.send(m as never));
+  private pluginErrors: string[] = [];
   private palette = new CommandPaletteView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus(),
     (id) => this.runAction(id), (s) => this.openPrefs(s));
 
@@ -257,7 +261,7 @@ export class Panes {
     this.hints = undefined;
     const r = v.renderer;
     const items = menuItems(this.keys, {
-      hasSelection: r.hasSelection(), link: at.link !== 0 || urlAt(at.text, at.col), blocks: r.blocks,
+      hasSelection: r.hasSelection(), link: at.link !== 0 || urlAt(at.text, at.col) || r.pluginSpanAt(at.row, at.col) !== null, blocks: r.blocks,
       fold: r.blocks ? foldStateAt(r.marks, at.row) : undefined,
     });
     this.menu.open(x, y, items, (id) => this.runMenu(v, id, at), () => this.kb?.focus());
@@ -464,6 +468,18 @@ export class Panes {
         break;
       case 'hints':
         if (e) this.showHints(e, (c.hints as Hint[] | undefined) ?? []);
+        break;
+      case 'plugins': {
+        this.palette.setPlugins((c.commands as PluginCommand[] | undefined) ?? []);
+        this.consent.update((c.pending as PendingPlugin[] | undefined) ?? []);
+        const errs = (c.errors as string[] | undefined) ?? [];
+        const fresh = newErrors(this.pluginErrors, errs);
+        this.pluginErrors = errs;
+        if (fresh.length) showNotice(`Plugins com problema:\n${fresh.join('\n')}`);
+        break;
+      }
+      case 'plinks':
+        e?.view.renderer.setPluginLinks((c.links as { row: number; col: number; len: number }[] | undefined) ?? []);
         break;
       case 'modes':
         if (!e) return;

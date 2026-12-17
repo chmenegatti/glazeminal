@@ -87,6 +87,7 @@ export class Renderer {
   private hoverSpan: { row: number; start: number; end: number } | null = null; // URL solta sob o mouse
   private media = true; // nomes de imagem/vídeo sublinhados (desligado na tela alternativa)
   private rowMedia: Span[] = []; // os da linha sendo desenhada
+  private plinks: { row: number; col: number; len: number }[] = []; // trechos de plugins (Go)
   private clusters = new Map<number, string>();
   private palette = defaultPalette();
   private matchCol = matchColors(this.palette);
@@ -253,6 +254,7 @@ export class Renderer {
       this.reverse = f.reverse;
       for (let y = 0; y < this.rows; y++) this.dirty.add(y);
     }
+    if (f.lines.length) this.plinks = []; // tela mudou: o Go manda os novos
     for (const l of f.lines) {
       const o = l.y * this.cols;
       this.gch.set(l.ch, o);
@@ -498,6 +500,17 @@ export class Renderer {
     if (s) this.dirty.add(s.row);
     this.hoverSpan = s;
     this.schedule();
+  }
+
+  /** trechos de links de plugin da tela atual (mensagem plinks) */
+  setPluginLinks(links: { row: number; col: number; len: number }[]): void {
+    this.plinks = links;
+  }
+
+  /** trecho de plugin sob a célula, ou null */
+  pluginSpanAt(row: number, col: number): Span | null {
+    const l = this.plinks.find((p) => p.row === row && col >= p.col && col < p.col + p.len);
+    return l ? { start: l.col, end: l.col + l.len } : null;
   }
 
   /** liga/desliga o pontilhado dos nomes de imagem e vídeo (e o clique simples) */

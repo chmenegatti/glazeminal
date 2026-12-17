@@ -2,7 +2,7 @@
 // preferências numa lista com filtro. Ação roda pelo executor único da
 // janela (depois de a paleta fechar); tema e perfil gravam como as listas de
 // troca; seção abre as preferências nela.
-import { commandItems, pushRecent, type CommandItem } from './commands';
+import { commandItems, pluginMsg, pushRecent, type CommandItem, type PluginCommand } from './commands';
 import type { SectionId } from './prefs';
 import type { PrefsMsg } from './prefsview';
 import { activeOf } from './profileswitch';
@@ -14,6 +14,7 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
   private profiles: string[] = [];
   private activeProfile = '';
   private recents: string[] = [];
+  private plugins: PluginCommand[] = [];
   protected startAtActive = false;
 
   constructor(
@@ -39,6 +40,12 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
     if (this.isOpen) this.send({ t: 'prefs-get' });
   }
 
+  /** comandos dos plugins carregados (mensagem plugins do Go) */
+  setPlugins(cmds: PluginCommand[]): void {
+    this.plugins = cmds;
+    if (this.isOpen) this.render();
+  }
+
   update(m: PrefsMsg): void {
     if (!this.isOpen) return;
     this.themes = (m.state.themes ?? []).map((t) => t.name);
@@ -52,7 +59,7 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
   protected itemsFor(q: string): CommandItem[] {
     return commandItems({
       keys: this.keys(), themes: this.themes, activeTheme: this.activeTheme,
-      profiles: this.profiles, activeProfile: this.activeProfile, recents: this.recents,
+      profiles: this.profiles, activeProfile: this.activeProfile, recents: this.recents, plugins: this.plugins,
     }, q);
   }
 
@@ -81,6 +88,9 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
         return;
       case 'section':
         this.openPrefsAt(it.id as SectionId);
+        return;
+      case 'plugin':
+        this.send(pluginMsg(it.id));
         return;
     }
   }

@@ -63,4 +63,27 @@ describe('Renderer', () => {
     expect(r.mediaSpansOf(0)).toEqual([]);
     r.destroy();
   });
+
+  it('trechos de plugin até chegar frame com linhas novas', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx() as never);
+    const cols = 8;
+    const line = (): FrameLine => ({
+      y: 0, ch: Uint32Array.from([...'ver TK-1'].map((c) => c.codePointAt(0)!)), fg: new Uint32Array(cols), bg: new Uint32Array(cols),
+      ul: new Uint32Array(cols), attr: new Uint16Array(cols), link: new Uint16Array(cols), selected: new Uint8Array(cols),
+      clusters: new Map(), mark: 0, exit: 0, folded: 0,
+    });
+    const frame = (lines: FrameLine[]) => ({ pane: 1, seq: 1, cols, rows: 1, cx: 0, cy: 0, cursor: { visible: true, blink: false, style: 0 as const },
+      reverse: false, marks: false, viewport: 0, sblen: 0, lines });
+    const r = new Renderer(document.createElement('canvas'), { family: 'mono', sizePx: 14, lineHeight: 1.2 });
+    r.apply(frame([line()]));
+    r.setPluginLinks([{ row: 0, col: 4, len: 4 }]);
+    expect(r.pluginSpanAt(0, 5)).toEqual({ start: 4, end: 8 });
+    expect(r.pluginSpanAt(0, 2)).toBeNull();
+    r.apply(frame([])); // só cursor: os trechos continuam
+    expect(r.pluginSpanAt(0, 5)).not.toBeNull();
+    r.apply(frame([line()]));
+    expect(r.pluginSpanAt(0, 5)).toBeNull();
+    r.destroy();
+  });
 });
