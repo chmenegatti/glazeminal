@@ -24,8 +24,11 @@ import (
 )
 
 const (
-	errRadio  = "Rádio fora do ar"
-	errVideo  = "Não foi possível tocar este vídeo."
+	errRadio = "Rádio fora do ar"
+	errVideo = "Não foi possível tocar este vídeo."
+
+	minVideoW = 240 // menor player com vídeo (px)
+	minVideoH = 135 // menor tela de vídeo (px)
 	errEmbed  = "Este vídeo não toca aqui."
 	errFile   = "Não foi possível tocar este arquivo."
 	errSearch = "Sem conexão com o catálogo de rádios."
@@ -448,6 +451,11 @@ func (p *Player) uiLocked(m *bridge.PlayerMsg) {
 		if m.VideoSize != nil && (*m.VideoSize == "1x" || *m.VideoSize == "2x" || *m.VideoSize == "fill") {
 			v.VideoSize = *m.VideoSize
 		}
+		// custom: arrastado pela alça; só com medidas de verdade
+		if m.VideoSize != nil && *m.VideoSize == "custom" && m.VideoW != nil && m.VideoH != nil &&
+			*m.VideoW >= minVideoW && *m.VideoH >= minVideoH {
+			v.VideoSize, v.VideoW, v.VideoH = "custom", *m.VideoW, *m.VideoH
+		}
 	}
 	apply(&p.saved)
 	p.o.Store.Update(apply)
@@ -787,7 +795,8 @@ func (p *Player) sendLocked() {
 		"results": results, "searching": p.searching, "searchError": p.searchErr,
 		"favorites": p.views(p.saved.Favorites),
 		"ui": map[string]any{"volume": s.Volume, "x": x, "y": y, "collapsed": s.Collapsed,
-			"drawer": s.Drawer, "shuffle": s.Shuffle, "repeat": s.Repeat, "videoSize": s.VideoSize},
+			"drawer": s.Drawer, "shuffle": s.Shuffle, "repeat": s.Repeat, "videoSize": s.VideoSize,
+			"videoW": s.VideoW, "videoH": s.VideoH},
 	})
 	p.focusSearch = false
 	p.updateMPRIS()

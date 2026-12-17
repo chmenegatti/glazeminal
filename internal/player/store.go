@@ -21,7 +21,9 @@ type Saved struct {
 	Drawer    bool            `json:"drawer"`
 	Shuffle   bool            `json:"shuffle"`
 	Repeat    string          `json:"repeat"`
-	VideoSize string          `json:"videoSize"` // 1x | 2x | fill
+	VideoSize string          `json:"videoSize"` // 1x | 2x | fill | custom
+	VideoW    float64         `json:"videoW,omitempty"`
+	VideoH    float64         `json:"videoH,omitempty"`
 }
 
 func defaults() Saved { return Saved{Volume: 0.8, Repeat: "off", VideoSize: "1x"} }

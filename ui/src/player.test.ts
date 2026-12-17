@@ -437,3 +437,39 @@ describe('posição com a TV', () => {
     }
   });
 });
+
+describe('redimensionar a TV', () => {
+  const V = (ui: Partial<PlayerState['ui']> = {}) => st({ source: 'video', live: false, station: null, analyse: false, title: 'a', status: 'playing', play: 1, url: 'video/a/0',
+    tracks: [{ name: 'a' }], video: { kind: 'file', url: '', id: '', start: 0 }, ui: { ...st().ui, x: 10, y: 10, ...ui } });
+
+  it('arrastar a alça manda largura e altura', () => {
+    w.update(V());
+    const h = $('.pl-resize');
+    expect(h).not.toBeNull();
+    h.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 300, clientY: 200 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 700, clientY: 500 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 700, clientY: 500 }));
+    const m = sent.find((x) => x.t === 'player-ui' && (x.player as { videoSize?: string }).videoSize === 'custom');
+    const p = m?.player as { videoW: number; videoH: number };
+    expect(p.videoW).toBeGreaterThanOrEqual(240);
+    expect(p.videoH).toBeGreaterThanOrEqual(135);
+    expect(sent.filter((x) => x.t === 'player-ui').length).toBe(1); // não arrasta o player junto
+  });
+
+  it('tamanho custom aplica largura e altura', () => {
+    w.update(V({ videoSize: 'custom', videoW: 820, videoH: 400 }));
+    expect($('.player').classList.contains('tv-custom')).toBe(true);
+    expect($('.player').style.width).toBe('820px');
+    expect($('.pl-screen').style.height).toBe('400px');
+    w.update(V({ videoSize: '2x' }));
+    expect($('.player').style.width).toBe('');
+    expect($('.pl-screen').style.height).toBe('');
+  });
+
+  it('a alça some em ⛶ e fora do vídeo', () => {
+    w.update(V({ videoSize: 'fill' }));
+    expect($('.pl-resize').hidden).toBe(true);
+    w.update(V());
+    expect($('.pl-resize').hidden).toBe(false);
+  });
+});

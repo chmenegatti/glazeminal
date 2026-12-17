@@ -686,3 +686,25 @@ func TestVideoLinkRestart(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestVideoSizeCustom(t *testing.T) {
+	r := newRig(t)
+	r.p.Handle(msg("player-toggle", ""))
+	c, w, h := "custom", 820.0, 400.0
+	r.p.Handle(bridge.ClientMsg{T: "player-ui", Player: &bridge.PlayerMsg{VideoSize: &c, VideoW: &w, VideoH: &h}})
+	ui := r.snap()["ui"].(map[string]any)
+	if ui["videoSize"] != "custom" || ui["videoW"] != 820.0 || ui["videoH"] != 400.0 {
+		t.Fatal(ui)
+	}
+	if s := r.store.Load(); s.VideoSize != "custom" || s.VideoW != 820 || s.VideoH != 400 {
+		t.Fatal(s)
+	}
+	// sem medidas válidas, custom não vale
+	r2 := newRig(t)
+	r2.p.Handle(msg("player-toggle", ""))
+	tiny := 10.0
+	r2.p.Handle(bridge.ClientMsg{T: "player-ui", Player: &bridge.PlayerMsg{VideoSize: &c, VideoW: &tiny, VideoH: &tiny}})
+	if ui := r2.snap()["ui"].(map[string]any); ui["videoSize"] != "1x" {
+		t.Fatal(ui)
+	}
+}
