@@ -173,3 +173,29 @@ func TestMPRISCloseReleasesName(t *testing.T) {
 	s.Close()
 	waitUntil(t, "nome liberado", func() bool { return !has() })
 }
+
+// trocar de item não deixa sobrar artista, capa ou duração do anterior
+func TestMPRISMetadataReplaced(t *testing.T) {
+	addr := privateBus(t)
+	s, err := Start(addr, &fakeCtl{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Update(State{Status: "Playing", Title: "A", Artist: "Rádio A", ArtURL: "http://a/x.png", Track: 1, Length: time.Minute})
+	s.Update(State{Status: "Playing", Title: "B", Track: 2})
+	v, err := client(t, addr).Object(s.Name(), "/org/mpris/MediaPlayer2").GetProperty("org.mpris.MediaPlayer2.Player.Metadata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	md := v.Value().(map[string]dbus.Variant)
+	if a, ok := md["xesam:artist"]; ok && len(a.Value().([]string)) != 0 {
+		t.Fatalf("artista velho: %v", md)
+	}
+	if u, ok := md["mpris:artUrl"]; ok && u.Value() != "" {
+		t.Fatalf("capa velha: %v", md)
+	}
+	if l, ok := md["mpris:length"]; ok && l.Value() != int64(0) {
+		t.Fatalf("duração velha: %v", md)
+	}
+}

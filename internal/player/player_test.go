@@ -456,3 +456,16 @@ func TestFavToggle(t *testing.T) {
 		t.Fatal("desmarcar")
 	}
 }
+
+func TestOpenSearchExpandsCollapsed(t *testing.T) {
+	r := newRig(t)
+	yes := true
+	r.p.Handle(bridge.ClientMsg{T: "player-ui", Player: &bridge.PlayerMsg{Collapsed: &yes}})
+	r.p.OpenSearch("jazz")
+	if ui := r.snap()["ui"].(map[string]any); ui["collapsed"] != false || ui["drawer"] != true {
+		t.Fatal(ui)
+	}
+	if r.store.Load().Collapsed {
+		t.Fatal("não gravou")
+	}
+}

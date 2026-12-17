@@ -320,8 +320,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .pl-time { font-size: 15px; min-width: 70px; align-self: center; letter-spacing: 1px; }
 .pl-info { flex: 1; min-width: 0; }
 .pl-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.player.playing .pl-title { text-overflow: clip; animation: pl-scroll 14s linear infinite; }
-@keyframes pl-scroll { 0%, 15% { text-indent: 0; } 85%, 100% { text-indent: -60%; } }
+.pl-title span { display: inline-block; }
+.player.playing .pl-title.scroll { text-overflow: clip; }
+.player.playing .pl-title.scroll span { animation: pl-scroll 12s ease-in-out infinite alternate; }
+@keyframes pl-scroll { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--pl-over)); } }
 .pl-meta { color: #3fae5d; font-size: 9px; min-height: 12px; }
 .pl-spec { display: flex; gap: 2px; align-items: flex-end; height: 22px; margin-top: 3px; }
 .pl-spec i { flex: 1; height: 4%; background: linear-gradient(to top, #2fd45f, #c8ff7a 70%, #ffd166); transition: height 60ms linear; }
