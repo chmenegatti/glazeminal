@@ -15,7 +15,7 @@ export function modsOf(e: ModKeys, caps = false, num = false): number {
 
 export type Shortcut = 'copy' | 'paste' | 'pageUp' | 'pageDown' | 'fontUp' | 'fontDown' | 'fontReset' |
   'search' | 'promptPrev' | 'promptNext' | 'hints' | 'help' | 'preferences' | 'profileSwitch' | 'themeSwitch' |
-  'commandPalette';
+  'commandPalette' | 'player';
 
 let keymap = new Keymap(DEFAULT_KEYS);
 
@@ -146,6 +146,8 @@ export interface InputCtx {
   /** a janela ganhou/perdeu o foco do teclado */
   windowFocus?(on: boolean): void;
   toggleHelp?(): void;
+  /** Ctrl+Shift+M : mostra ou esconde o mini-player */
+  togglePlayer?(): void;
   /** Ctrl+, : tela de preferências */
   openPrefs?(): void;
   openProfiles?(): void;
@@ -241,6 +243,7 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
       case 'profileSwitch': ctx.openProfiles?.(); break;
       case 'themeSwitch': ctx.openThemes?.(); break;
       case 'commandPalette': ctx.openPalette?.(); break;
+      case 'player': ctx.togglePlayer?.(); break;
     }
   };
 

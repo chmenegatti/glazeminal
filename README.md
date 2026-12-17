@@ -78,6 +78,7 @@ make install-desktop    # instala em ~/.local, com ícone e atalho no menu
 - Links e URLs sublinham ao passar o mouse; Ctrl+clique abre.
 - Ligaduras opcionais, zoom de fonte, sincronizar a digitação entre painéis.
 - Visualização rápida de imagens: `glz show foto.png`, ou Ctrl+clique num caminho de imagem; setas passam pela pasta (ver [docs/glz.md](docs/glz.md)).
+- Mini-player de rádio e música: `glz radio jazz` busca rádios no Radio Browser e `glz play ~/Música` toca uma pasta, num player flutuante com visor, espectro, favoritas e controle pelas teclas de mídia e pelo GNOME (Ctrl+Shift+M mostra ou esconde).
 - Sobre no menu ☰, com aviso de versão nova (consulta o GitHub no máximo uma vez por dia; desliga nas Preferências).
 
 ## Atalhos padrão

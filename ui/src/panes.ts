@@ -8,6 +8,7 @@ import { appMenuItems, ContextMenu, menuItems, urlAt } from './contextmenu';
 import { appVersion, formatChord, HelpOverlay } from './help';
 import { AboutOverlay, type UpdateMsg } from './about';
 import { QuickLookOverlay, type QuickLookMsg } from './quicklook';
+import { PlayerHost } from './playerhost';
 import { keepZoom } from './prefs';
 import { PrefsView, type ExportMsg, type ImportMsg, type PrefsMsg } from './prefsview';
 import { ProfileSwitchView } from './profileswitchview';
@@ -188,6 +189,8 @@ export class Panes {
   private help?: HelpOverlay;
   private about?: AboutOverlay;
   private quicklook?: QuickLookOverlay;
+  /** mini-player: fora das camadas modais (não fecha com elas nem as fecha) */
+  readonly player = new PlayerHost((m) => this.ctx.send(m as never), () => this.kb?.focus());
   /** último resultado da verificação de atualizações (Sobre e menu ☰) */
   private update?: UpdateMsg;
   private menu = new ContextMenu();
@@ -286,6 +289,7 @@ export class Panes {
       case 'hints': if (target) this.ctx.send({ t: 'hints', pane: target.pane }); return;
       case 'help': this.toggleHelp(); return;
       case 'about': this.toggleAbout(); return;
+      case 'player': this.player.toggle(); return;
       case 'preferences': this.openPrefs(); return;
       case 'profile_switch': this.openProfiles(); return;
       case 'theme_switch': this.openThemes(); return;
@@ -379,6 +383,7 @@ export class Panes {
       if (e.type === 'keydown') this.swallow.add(e.code);
       return this.menu.key(e);
     }
+    if (this.player.captureKey(e)) return true; // só com o player em foco
     if (e.type === 'keyup') {
       if (this.swallow.delete(e.code)) return true;
       return this.hints !== undefined || this.help !== undefined || this.about !== undefined
@@ -434,6 +439,9 @@ export class Panes {
     switch (c.t) {
       case 'quicklook':
         this.openQuickLook(c as unknown as QuickLookMsg);
+        return;
+      case 'player': case 'player-cmd':
+        this.player.control(c as never);
         return;
       case 'prefs':
         this.prefs.update(c as unknown as PrefsMsg);

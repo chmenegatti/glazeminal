@@ -56,7 +56,7 @@ export function menuItems(keys: Record<string, string[]>, st: MenuState): MenuIt
   return out;
 }
 
-const APP_IDS = ['profile_switch', 'theme_switch', 'preferences', 'open_config', 'sep', 'hints', 'help', 'about'];
+const APP_IDS = ['player', 'sep', 'profile_switch', 'theme_switch', 'preferences', 'open_config', 'sep', 'hints', 'help', 'about'];
 
 /** Itens do menu ☰ da barra: o que não tem botão próprio, com atalhos.
  * updateAvailable: a verificação achou versão nova (o Sobre avisa). */
@@ -64,6 +64,11 @@ export function appMenuItems(keys: Record<string, string[]>, updateAvailable = f
   return APP_IDS.map((id): MenuItem => {
     if (id === 'sep') return 'sep';
     if (id === 'about') return { id, label: updateAvailable ? 'Sobre · nova versão' : 'Sobre' };
+    if (id === 'player') {
+      const p: MenuItem = { id, label: 'Player' };
+      if (keys.player?.[0]) p.chord = formatChord(keys.player[0]);
+      return p;
+    }
     const spec = SPECS.find((s) => s !== 'sep' && s[0] === id) as [string, string];
     const it: MenuItem = { id, label: spec[1] };
     const chord = keys[id]?.[0];

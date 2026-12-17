@@ -92,9 +92,9 @@ describe('appMenuItems', () => {
   it('opções da janela na ordem, sem o que tem botão próprio', () => {
     const items = appMenuItems({});
     expect(items.map((i) => (i === 'sep' ? 'sep' : i.id))).toEqual(
-      ['profile_switch', 'theme_switch', 'preferences', 'open_config', 'sep', 'hints', 'help', 'about']);
+      ['player', 'sep', 'profile_switch', 'theme_switch', 'preferences', 'open_config', 'sep', 'hints', 'help', 'about']);
     expect(items.filter((i) => i !== 'sep').map((i) => (i as { label: string }).label)).toEqual(
-      ['Perfil…', 'Tema…', 'Preferências…', 'Abrir configuração…', 'Hints', 'Ajuda', 'Sobre']);
+      ['Player', 'Perfil…', 'Tema…', 'Preferências…', 'Abrir configuração…', 'Hints', 'Ajuda', 'Sobre']);
   });
 
   it('Sobre avisa quando há versão nova', () => {
