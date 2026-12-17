@@ -1,7 +1,7 @@
 BIN := bin/glazeminal
 VERSION := $(shell cat VERSION)
 
-.PHONY: ui build test dev clean icons install-desktop dist
+.PHONY: ui build test dev clean icons install-desktop dist plugins install-plugins
 ICON_SIZES := 16 32 48 64 128 256 512
 
 ui:
@@ -14,7 +14,23 @@ build: ui
 test:
 	go vet ./...
 	go test -race ./...
+	cd plugins && go vet ./... && go test ./...
 	cd ui && pnpm test --run
+
+# plugins do repositório (Go padrão para wasip1); testplug só nos testes
+PLUGINS := links fmt
+PLUGINS_DIR := $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/glazeminal/plugins
+
+plugins:
+	@for p in $(PLUGINS); do \
+		mkdir -p plugins/dist/$$p && \
+		(cd plugins && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o dist/$$p/plugin.wasm ./$$p) && \
+		cp plugins/$$p/plugin.toml plugins/dist/$$p/ || exit 1; \
+	done
+
+install-plugins: plugins
+	mkdir -p $(PLUGINS_DIR)
+	cp -r plugins/dist/* $(PLUGINS_DIR)/
 
 dev: build
 	./$(BIN) -debug
