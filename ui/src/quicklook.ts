@@ -33,7 +33,8 @@ export class QuickLookOverlay {
     this.el.setAttribute('role', 'dialog');
     this.el.setAttribute('aria-label', 'Visualização rápida');
     this.el.addEventListener('mousedown', (e) => {
-      if (e.target === this.el || e.target === this.stage) { e.preventDefault(); this.onClose(); }
+      e.preventDefault(); // o foco fica no terminal, que recebe as teclas da visualização
+      if (e.target === this.el || e.target === this.stage) this.onClose();
     });
     this.stage = document.createElement('div');
     this.stage.className = 'ql-stage';

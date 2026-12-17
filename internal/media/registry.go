@@ -48,7 +48,7 @@ func (r *Registry) Item(id string, n int) (Item, bool) {
 	return r.view.Items[n], true
 }
 
-var mimes = map[string]string{".svg": "image/svg+xml", ".avif": "image/avif", ".ico": "image/x-icon"}
+var mimes = map[string]string{".svg": "image/svg+xml", ".avif": "image/avif", ".ico": "image/x-icon", ".bmp": "image/bmp"}
 
 // ServeHTTP entrega /<id>/<n>: só arquivos da visualização atual.
 func (r *Registry) ServeHTTP(w http.ResponseWriter, req *http.Request) {

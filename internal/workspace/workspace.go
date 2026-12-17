@@ -105,6 +105,8 @@ type Workspace struct {
 	removed     bool                     // o usuário fechou o último painel: não grava mais
 	stMu        sync.Mutex               // serializa gravar e apagar o arquivo
 
+	qlMu sync.Mutex // serializa showImage (registro + envio à tela)
+
 	upd         *update.Result // último resultado da verificação de atualizações
 	updToast    bool           // aviso de versão nova à espera da primeira tela
 	attached    bool           // alguma tela já conectou (Reattach)

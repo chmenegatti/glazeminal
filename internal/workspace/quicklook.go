@@ -24,6 +24,10 @@ func (w *Workspace) showImage(pane layout.PaneID, abs string) error {
 	if err != nil {
 		return err
 	}
+	// Set e envio juntos: com dois pedidos ao mesmo tempo, a tela fica com
+	// a visualização que o registro serve (não com uma já esquecida)
+	w.qlMu.Lock()
+	defer w.qlMu.Unlock()
 	id := w.o.Media.Set(v)
 	items := make([]quickItem, len(v.Items))
 	for i, it := range v.Items {

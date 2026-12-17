@@ -31,7 +31,8 @@ icons:
 # Instala binário, ícones e atalho no menu do usuário (~/.local).
 install-desktop: build
 	install -Dm755 $(BIN) $(HOME)/.local/bin/glazeminal
-	ln -sf glazeminal $(HOME)/.local/bin/glz
+	@g=$(HOME)/.local/bin/glz; if [ ! -e $$g ] && [ ! -L $$g ]; then ln -s glazeminal $$g; \
+	elif [ "$$(readlink $$g)" != glazeminal ]; then echo "aviso: $$g é de outro programa; não mexi"; fi
 	for s in $(ICON_SIZES); do \
 		install -Dm644 assets/icons/glazeminal-$$s.png \
 			$(HOME)/.local/share/icons/hicolor/$${s}x$${s}/apps/glazeminal.png; done

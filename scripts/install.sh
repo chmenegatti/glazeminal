@@ -16,7 +16,7 @@ refresh() {
 }
 
 if [ "${1:-}" = "--uninstall" ]; then
-  [ -L "$bin/glz" ] && rm -f "$bin/glz" # só o nosso link, nunca um glz de outro programa
+  if [ "$(readlink "$bin/glz" 2>/dev/null)" = glazeminal ]; then rm -f "$bin/glz"; fi # só o nosso link
   rm -f "$bin/glazeminal" "$apps/glazeminal.desktop" "$icons/scalable/apps/glazeminal.svg"
   for s in $sizes; do rm -f "$icons/${s}x${s}/apps/glazeminal.png"; done
   refresh
@@ -25,8 +25,12 @@ if [ "${1:-}" = "--uninstall" ]; then
 fi
 
 install -Dm755 "$src/glazeminal" "$bin/glazeminal"
-# glz: o mesmo binário (glz show foto.png); não pisa num glz que não seja link
-if [ -L "$bin/glz" ] || [ ! -e "$bin/glz" ]; then ln -sfn glazeminal "$bin/glz"; fi
+# glz: o mesmo binário (glz show foto.png); um glz de outro programa fica
+if [ ! -e "$bin/glz" ] && [ ! -L "$bin/glz" ]; then
+  ln -s glazeminal "$bin/glz"
+elif [ "$(readlink "$bin/glz" 2>/dev/null)" != glazeminal ]; then
+  echo "Aviso: $bin/glz já existe e é de outro programa; o glz do Glazeminal não foi instalado."
+fi
 for s in $sizes; do install -Dm644 "$src/icons/glazeminal-$s.png" "$icons/${s}x${s}/apps/glazeminal.png"; done
 install -Dm644 "$src/icons/glazeminal.svg" "$icons/scalable/apps/glazeminal.svg"
 # Exec com caminho absoluto: na 1ª instalação ~/.local/bin ainda não está

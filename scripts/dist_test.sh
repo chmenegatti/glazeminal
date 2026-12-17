@@ -48,4 +48,16 @@ left=$(find "$tmp/home" \( -type f -name 'glazeminal*' \) -o \( -type l -name gl
 [ -z "$left" ] || fail "--uninstall deixou: $left"
 (cd "$tmp/outro" && HOME="$tmp/home" "$tmp/glazeminal-$V/install.sh" --uninstall >/dev/null) || fail "--uninstall de novo falhou"
 
+# glz de outro programa (arquivo ou link para outro lugar): nem instalar nem
+# desinstalar mexe nele
+for kind in arquivo link; do
+  h="$tmp/home-$kind"; mkdir -p "$h/.local/bin"
+  if [ $kind = arquivo ]; then echo outro > "$h/.local/bin/glz"; else ln -s /usr/bin/true "$h/.local/bin/glz"; fi
+  before=$(ls -l "$h/.local/bin/glz" | awk '{print $1, $NF}')
+  (cd "$tmp/outro" && HOME="$h" "$tmp/glazeminal-$V/install.sh" >/dev/null)
+  [ "$(ls -l "$h/.local/bin/glz" | awk '{print $1, $NF}')" = "$before" ] || fail "install.sh trocou o glz de outro programa ($kind)"
+  (cd "$tmp/outro" && HOME="$h" "$tmp/glazeminal-$V/install.sh" --uninstall >/dev/null)
+  [ -e "$h/.local/bin/glz" ] || [ -L "$h/.local/bin/glz" ] || fail "--uninstall apagou o glz de outro programa ($kind)"
+done
+
 echo "dist ok: $(basename "$TAR") $(basename "$DEB")"
