@@ -1,6 +1,7 @@
 // Entrada do front: teclado (com IME e dead keys via textarea), atalhos
 // locais, mouse (relato ou seleção), roda, foco e resize.
 import { rightClickOpensMenu, urlSpan } from './contextmenu';
+import { mediaSpanAt } from './medialinks';
 import { DEFAULT_KEYS, Keymap } from './keys';
 import type { Renderer } from './renderer';
 
@@ -124,7 +125,7 @@ export class PasteGuard {
   }
 }
 
-export interface TermModes { mouse: boolean }
+export interface TermModes { mouse: boolean; alt?: boolean }
 
 /** um painel visto pela entrada */
 export interface PaneView {
@@ -367,7 +368,8 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
     }
     const how = ctrlClickOpens(e, modes.mouse, link);
     if (how === 'now') { openAt(); return; }
-    toOpen = how === 'release' ? openAt : null;
+    const media = r.mediaLinks() && mediaSpanAt(r.rowText(c.row), c.col) !== null;
+    toOpen = how === 'release' || plainClickOpens(e, modes.mouse, media) ? openAt : null;
     if (report(e)) {
       pressed = mouseButton(e.button);
       send({ t: 'mouse', mouse: { ...c, button: pressed, action: 1, mods: modsOf(e) } });
@@ -385,7 +387,7 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
   // mouse sobre um link (OSC 8 ou URL no texto) sublinha; com Ctrl, mãozinha
   canvas.addEventListener('mousemove', (e) => {
     const c = cell(e);
-    const h = hoverAt(r.linkAt(c.col, c.row), r.rowText(c.row), c.col, e.ctrlKey && !e.shiftKey);
+    const h = hoverAt(r.linkAt(c.col, c.row), r.rowText(c.row), c.col, e.ctrlKey && !e.shiftKey, r.mediaLinks() && !modes.mouse);
     r.setHoverLink(h.link);
     r.setHoverSpan(h.span ? { row: c.row, ...h.span } : null);
     canvas.style.cursor = h.pointer ? 'pointer' : modes.mouse ? 'default' : 'text';
@@ -451,10 +453,22 @@ export function attachMouse(v: PaneView, ctx: InputCtx, kb: Keyboard): () => voi
   return () => ac.abort();
 }
 
-/** O que o mouse sobre (col) sublinha: o link OSC 8 da célula ou a URL solta
- * da linha; a mãozinha só com Ctrl, que é quando o clique abre. */
-export function hoverAt(link: number, row: string, col: number, ctrl: boolean):
+/** O que o mouse sobre (col) sublinha: o link OSC 8 da célula, a URL solta
+ * da linha ou (media ligado) o nome de imagem/vídeo; a mãozinha com Ctrl, que
+ * é quando o clique abre — no nome de mídia, sem Ctrl (o clique simples abre). */
+export function hoverAt(link: number, row: string, col: number, ctrl: boolean, media = false):
   { link: number; span: { start: number; end: number } | null; pointer: boolean } {
   const span = link ? null : urlSpan(row, col);
+  if (!link && !span && media) {
+    const m = mediaSpanAt(row, col);
+    if (m) return { link, span: m, pointer: true };
+  }
   return { link, span, pointer: ctrl && (link !== 0 || span !== null) };
+}
+
+/** Clique simples (esquerdo, sem modificador, primeiro clique) sobre um nome
+ * de mídia abre ao soltar, como o Ctrl+clique; com mouse do app, vai ao app. */
+export function plainClickOpens(e: { button: number; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; detail: number },
+  appMouse: boolean, onMedia: boolean): boolean {
+  return onMedia && !appMouse && e.button === 0 && e.detail === 1 && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
 }

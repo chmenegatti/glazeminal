@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyEventToMsg, localShortcut, mouseButton, modsOf, ctrlClickOpens, FocusReporter } from './input';
-import { hoverAt, insideTerminal } from './input';
+import { hoverAt, insideTerminal, plainClickOpens } from './input';
 
 type KE = Partial<KeyboardEvent>;
 const ev = (o: KE) => ({ type: 'keydown', repeat: false, isComposing: false, ctrlKey: false, shiftKey: false,
@@ -204,5 +204,29 @@ describe('hoverAt', () => {
   });
   it('fora de link, nada', () => {
     expect(hoverAt(0, row, 1, true)).toEqual({ link: 0, span: null, pointer: false });
+  });
+  it('nome de mídia: sublinha e mãozinha sem Ctrl (o clique simples abre)', () => {
+    expect(hoverAt(0, 'a.png', 1, false, true)).toEqual({ link: 0, span: { start: 0, end: 5 }, pointer: true });
+    expect(hoverAt(0, 'a.png', 1, false, false)).toEqual({ link: 0, span: null, pointer: false });
+  });
+  it('URL com cara de mídia continua URL (mãozinha só com Ctrl)', () => {
+    expect(hoverAt(0, 'https://x.dev/a.png', 3, false, true)).toEqual({ link: 0, span: { start: 0, end: 19 }, pointer: false });
+  });
+});
+
+describe('plainClickOpens', () => {
+  const plain = { button: 0, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, detail: 1 };
+  it('só o clique simples do botão esquerdo, sem mouse do app, sobre mídia', () => {
+    expect(plainClickOpens(plain, false, true)).toBe(true);
+  });
+  it('modificador, duplo clique, outro botão, mouse do app ou fora de mídia: não', () => {
+    for (const k of ['ctrlKey', 'shiftKey', 'altKey', 'metaKey'] as const) {
+      expect(plainClickOpens({ ...plain, [k]: true }, false, true)).toBe(false);
+    }
+    expect(plainClickOpens({ ...plain, detail: 2 }, false, true)).toBe(false);
+    expect(plainClickOpens({ ...plain, button: 1 }, false, true)).toBe(false);
+    expect(plainClickOpens({ ...plain, button: 2 }, false, true)).toBe(false);
+    expect(plainClickOpens(plain, true, true)).toBe(false);
+    expect(plainClickOpens(plain, false, false)).toBe(false);
   });
 });

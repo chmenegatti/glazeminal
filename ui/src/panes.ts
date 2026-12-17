@@ -468,7 +468,10 @@ export class Panes {
       case 'modes':
         if (!e) return;
         e.view.modes.mouse = Boolean(c.mouse);
+        e.view.modes.alt = Boolean(c.alt);
         e.view.canvas.style.cursor = e.view.modes.mouse ? 'default' : 'text';
+        // vim, less, htop: nomes de mídia sem pontilhado nem clique simples
+        e.view.renderer.setMediaLinks(!e.view.modes.alt && !e.view.modes.mouse);
         break;
       case 'bell': {
         const el = e?.div ?? this.area;
