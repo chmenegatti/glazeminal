@@ -1,0 +1,109 @@
+package plugins
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	extism "github.com/extism/go-sdk"
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/sys"
+)
+
+// MaxPages limita a memória do plugin (64 KiB cada): 64 MiB.
+const MaxPages = 1024
+
+type runtime struct{ cache wazero.CompilationCache }
+
+func newRuntime(cacheDir string) *runtime {
+	r := &runtime{}
+	if cacheDir != "" {
+		if c, err := wazero.NewCompilationCacheWithDir(cacheDir); err == nil {
+			r.cache = c
+		}
+	}
+	return r
+}
+
+// plugin é uma instância Extism (não concorrente: mu).
+type plugin struct {
+	man Manifest
+
+	mu     sync.Mutex
+	cp     *extism.CompiledPlugin
+	inst   *extism.Plugin
+	broken bool
+}
+
+// fatalError: o plugin não pode mais ser chamado (tempo, memória, pânico).
+type fatalError struct{ msg string }
+
+func (e *fatalError) Error() string { return e.msg }
+
+func (r *runtime) start(man Manifest, code []byte, cfg map[string]string) (*plugin, error) {
+	ctx := context.Background()
+	rc := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(MaxPages)
+	if r.cache != nil {
+		rc = rc.WithCompilationCache(r.cache)
+	}
+	// sem rede, sem arquivos, sem env: só o que o plugin recebe
+	mf := extism.Manifest{Wasm: []extism.Wasm{extism.WasmData{Data: code, Name: man.Name}},
+		Memory: &extism.ManifestMemory{MaxPages: MaxPages}, Config: cfg}
+	cp, err := extism.NewCompiledPlugin(ctx, mf, extism.PluginConfig{EnableWasi: true, RuntimeConfig: rc}, nil)
+	if err != nil {
+		return nil, fmt.Errorf("não compilou: %v", err)
+	}
+	inst, err := cp.Instance(ctx, extism.PluginInstanceConfig{})
+	if err != nil {
+		cp.Close(ctx)
+		return nil, fmt.Errorf("não iniciou: %v", err)
+	}
+	return &plugin{man: man, cp: cp, inst: inst}, nil
+}
+
+// call chama a função fn com tempo máximo d.
+func (p *plugin) call(fn string, in []byte, d time.Duration) ([]byte, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.broken || p.inst == nil {
+		return nil, &fatalError{"plugin com erro; recarregue os plugins"}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	_, out, err := p.inst.CallWithContext(ctx, fn, in)
+	if err != nil {
+		switch {
+		case ctx.Err() != nil:
+			return nil, &fatalError{fmt.Sprintf("passou de %v", d)}
+		case errors.As(err, new(*sys.ExitError)) || strings.Contains(err.Error(), "module is closed"):
+			return nil, &fatalError{"parou: " + err.Error()}
+		}
+		return nil, errors.New(strings.TrimSpace(err.Error()))
+	}
+	return out, nil
+}
+
+func (p *plugin) markBroken() (first bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	first = !p.broken
+	p.broken = true
+	return first
+}
+
+func (p *plugin) close() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	ctx := context.Background()
+	if p.inst != nil {
+		p.inst.Close(ctx)
+		p.inst = nil
+	}
+	if p.cp != nil {
+		p.cp.Close(ctx)
+		p.cp = nil
+	}
+}

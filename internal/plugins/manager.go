@@ -1,0 +1,375 @@
+package plugins
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/chmenegatti/glazeminal/internal/hints"
+	"github.com/fsnotify/fsnotify"
+)
+
+// Tempo máximo de cada chamada ao plugin.
+const (
+	LinksTimeout   = 100 * time.Millisecond
+	CommandTimeout = 2 * time.Second
+)
+
+// Options configura o Manager de uma janela.
+type Options struct {
+	Dir       string // pasta dos plugins (uma subpasta por plugin)
+	StatePath string // plugins.json (permissões)
+	CacheDir  string // cache de compilação do wazero
+	Version   string // versão do Glazeminal (min_glazeminal)
+	Send      func(any)
+	Config    map[string]map[string]string // [plugin.<nome>]
+}
+
+// Pending é um plugin esperando o usuário permitir.
+type Pending struct {
+	Name    string   `json:"name"`
+	Version string   `json:"version"`
+	SHA     string   `json:"sha"`
+	Perms   []string `json:"perms"`
+}
+
+// CommandRef é um comando de plugin para a paleta.
+type CommandRef struct {
+	Plugin string `json:"plugin"`
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+}
+
+// Manager carrega os plugins permitidos e os chama.
+type Manager struct {
+	o       Options
+	consent ConsentStore
+	rt      *runtime
+
+	mu      sync.Mutex
+	cfg     map[string]map[string]string
+	ready   []*plugin // em ordem de nome: o primeiro ganha em sobreposição
+	pending []Pending
+	errs    []string
+	denied  map[string]bool
+}
+
+// New cria o Manager; nada carrega até Load.
+func New(o Options) *Manager {
+	return &Manager{o: o, consent: ConsentStore{Path: o.StatePath}, rt: newRuntime(o.CacheDir),
+		cfg: o.Config, denied: map[string]bool{}}
+}
+
+// Load (re)carrega todos os plugins da pasta e publica o estado. Recarregar
+// limpa os "Agora não" e os plugins com erro.
+func (m *Manager) Load() {
+	m.mu.Lock()
+	m.denied = map[string]bool{}
+	m.mu.Unlock()
+	m.load()
+}
+
+func (m *Manager) load() {
+	m.mu.Lock()
+	cfg, denied := m.cfg, maps(m.denied)
+	m.mu.Unlock()
+
+	grants := m.consent.Load()
+	var ready []*plugin
+	var pending []Pending
+	var errs []string
+	ents, _ := os.ReadDir(m.o.Dir)
+	for _, e := range ents {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(m.o.Dir, e.Name())
+		man, err := ReadManifest(dir, m.o.Version)
+		if err != nil {
+			errs = append(errs, e.Name()+": "+err.Error())
+			continue
+		}
+		code, err := os.ReadFile(filepath.Join(dir, "plugin.wasm"))
+		if err != nil {
+			errs = append(errs, man.Name+": "+err.Error())
+			continue
+		}
+		sum := sha256.Sum256(code)
+		sha := hex.EncodeToString(sum[:])
+		g, ok := grants[man.Name]
+		if !Granted(g, ok, sha, man.Permissions) {
+			if !denied[man.Name] {
+				pending = append(pending, Pending{Name: man.Name, Version: man.Version, SHA: sha, Perms: orEmpty(man.Permissions)})
+			}
+			continue
+		}
+		p, err := m.rt.start(man, code, cfg[man.Name])
+		if err != nil {
+			errs = append(errs, man.Name+": "+err.Error())
+			continue
+		}
+		ready = append(ready, p)
+	}
+	sort.Slice(ready, func(i, j int) bool { return ready[i].man.Name < ready[j].man.Name })
+
+	m.mu.Lock()
+	old := m.ready
+	m.ready, m.pending, m.errs = ready, pending, errs
+	m.mu.Unlock()
+	for _, p := range old {
+		p.close()
+	}
+	m.Publish()
+}
+
+func maps(in map[string]bool) map[string]bool {
+	out := make(map[string]bool, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+// SetConfig troca a config dos plugins; se mudou, recarrega.
+func (m *Manager) SetConfig(cfg map[string]map[string]string) {
+	m.mu.Lock()
+	same := equalCfg(m.cfg, cfg)
+	m.cfg = cfg
+	m.mu.Unlock()
+	if !same {
+		m.load()
+	}
+}
+
+func equalCfg(a, b map[string]map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, va := range a {
+		vb, ok := b[k]
+		if !ok || len(va) != len(vb) {
+			return false
+		}
+		for kk, v := range va {
+			if w, ok := vb[kk]; !ok || w != v {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Publish manda ao front a lista de comandos, os pendentes e os erros.
+func (m *Manager) Publish() {
+	m.mu.Lock()
+	cmds := []CommandRef{}
+	for _, p := range m.ready {
+		for _, c := range p.man.Commands {
+			cmds = append(cmds, CommandRef{Plugin: p.man.Name, ID: c.ID, Title: c.Title})
+		}
+	}
+	msg := map[string]any{"t": "plugins", "commands": cmds,
+		"pending": append([]Pending{}, m.pending...), "errors": append([]string{}, m.errs...)}
+	m.mu.Unlock()
+	if m.o.Send != nil {
+		m.o.Send(msg)
+	}
+}
+
+// Allow grava a permissão do plugin pendente name (com o .wasm sha) e o
+// carrega.
+func (m *Manager) Allow(name, sha string) error {
+	m.mu.Lock()
+	i := slices.IndexFunc(m.pending, func(p Pending) bool { return p.Name == name && p.SHA == sha })
+	var p Pending
+	if i >= 0 {
+		p = m.pending[i]
+	}
+	m.mu.Unlock()
+	if i < 0 {
+		return fmt.Errorf("%s: nada para permitir", name)
+	}
+	if err := m.consent.Allow(name, Grant{SHA: sha, Perms: p.Perms}); err != nil {
+		return err
+	}
+	m.load()
+	return nil
+}
+
+// Deny esconde o pedido de name até recarregar.
+func (m *Manager) Deny(name string) {
+	m.mu.Lock()
+	m.denied[name] = true
+	m.pending = slices.DeleteFunc(m.pending, func(p Pending) bool { return p.Name == name })
+	m.mu.Unlock()
+	m.Publish()
+}
+
+// Links pergunta aos plugins de links pelos trechos das linhas (uma runa
+// por coluna). Só http, https e mailto; em sobreposição fica o primeiro.
+func (m *Manager) Links(rows []string) []hints.Hint {
+	m.mu.Lock()
+	ps := slices.Clone(m.ready)
+	m.mu.Unlock()
+	var out []hints.Hint
+	var in []byte
+	for _, p := range ps {
+		if !p.man.Links {
+			continue
+		}
+		if in == nil {
+			in, _ = json.Marshal(map[string][]string{"rows": rows})
+		}
+		b, err := p.call("links", in, LinksTimeout)
+		if err != nil {
+			m.failed(p, err, true)
+			continue
+		}
+		var res struct {
+			Links []struct {
+				Row, Col, Len int
+				URL           string
+			} `json:"links"`
+		}
+		if json.Unmarshal(b, &res) != nil {
+			continue
+		}
+		for _, l := range res.Links {
+			if l.Row < 0 || l.Row >= len(rows) || l.Col < 0 || l.Len <= 0 || !okScheme(l.URL) {
+				continue
+			}
+			h := hints.Hint{Row: l.Row, Col: l.Col, Len: l.Len, Text: l.URL, Kind: "url"}
+			if !slices.ContainsFunc(out, func(o hints.Hint) bool {
+				return o.Row == h.Row && h.Col < o.Col+o.Len && o.Col < h.Col+h.Len
+			}) {
+				out = append(out, h)
+			}
+		}
+	}
+	return out
+}
+
+func okScheme(u string) bool {
+	l := strings.ToLower(u)
+	return strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "mailto:")
+}
+
+// Run executa o comando id do plugin name. sel só é chamada se o plugin tem
+// pane.read; o erro já vem como "<plugin>: <motivo>".
+func (m *Manager) Run(name, id string, sel func() string) (copyText, toast string, err error) {
+	m.mu.Lock()
+	i := slices.IndexFunc(m.ready, func(p *plugin) bool { return p.man.Name == name })
+	var p *plugin
+	if i >= 0 {
+		p = m.ready[i]
+	}
+	m.mu.Unlock()
+	if p == nil || !slices.ContainsFunc(p.man.Commands, func(c Command) bool { return c.ID == id }) {
+		return "", "", fmt.Errorf("%s: comando %q não existe", name, id)
+	}
+	selection := ""
+	if sel != nil && slices.Contains(p.man.Permissions, PermPaneRead) {
+		selection = sel()
+	}
+	in, _ := json.Marshal(map[string]string{"id": id, "selection": selection})
+	b, err := p.call("command", in, CommandTimeout)
+	if err != nil {
+		m.failed(p, err, false)
+		return "", "", fmt.Errorf("%s: %v", name, err)
+	}
+	var res struct {
+		Copy  string `json:"copy"`
+		Toast string `json:"toast"`
+	}
+	if err := json.Unmarshal(b, &res); err != nil {
+		return "", "", fmt.Errorf("%s: resposta inválida", name)
+	}
+	return res.Copy, res.Toast, nil
+}
+
+// failed: erro fatal (tempo, memória, módulo fechado) desliga o plugin até
+// recarregar; com notify, avisa uma vez.
+func (m *Manager) failed(p *plugin, err error, notify bool) {
+	var fe *fatalError
+	if !errors.As(err, &fe) {
+		return
+	}
+	if p.markBroken() && notify && m.o.Send != nil {
+		m.o.Send(map[string]any{"t": "toast", "text": p.man.Name + ": " + err.Error()})
+	}
+}
+
+// Watch observa o plugins.json: permissão dada em outra janela carrega aqui.
+func (m *Manager) Watch(ctx context.Context) {
+	dir := filepath.Dir(m.o.StatePath)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
+	}
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		return
+	}
+	defer w.Close()
+	if err := w.Add(dir); err != nil {
+		log.Printf("glazeminal: plugins: %v", err)
+		return
+	}
+	base := filepath.Base(m.o.StatePath)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case ev, ok := <-w.Events:
+			if !ok {
+				return
+			}
+			if filepath.Base(ev.Name) == base && ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Rename) != 0 {
+				m.grantedElsewhere()
+			}
+		case <-w.Errors:
+		}
+	}
+}
+
+// grantedElsewhere recarrega se algum pendente foi permitido em outra janela.
+func (m *Manager) grantedElsewhere() {
+	grants := m.consent.Load()
+	m.mu.Lock()
+	hit := slices.ContainsFunc(m.pending, func(p Pending) bool {
+		g, ok := grants[p.Name]
+		return Granted(g, ok, p.SHA, p.Perms)
+	})
+	m.mu.Unlock()
+	if hit {
+		m.load()
+	}
+}
+
+// Close fecha todas as instâncias.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	old := m.ready
+	m.ready = nil
+	m.mu.Unlock()
+	for _, p := range old {
+		p.close()
+	}
+}
