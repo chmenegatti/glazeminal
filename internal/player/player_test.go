@@ -65,6 +65,7 @@ type rig struct {
 	relay  *fakeRelay
 	mp     *fakeMPRIS
 	music  *media.Registry
+	videos *media.Registry
 	store  Store
 	mu     sync.Mutex
 	sent   []map[string]any
@@ -79,7 +80,7 @@ var (
 )
 
 func newRig(t *testing.T) *rig {
-	r := &rig{relay: &fakeRelay{}, mp: &fakeMPRIS{}, music: &media.Registry{},
+	r := &rig{relay: &fakeRelay{}, mp: &fakeMPRIS{}, music: &media.Registry{}, videos: &media.Registry{},
 		store: Store{Path: filepath.Join(t.TempDir(), "player.json")}}
 	r.search = func(string) ([]radio.Station, error) { return []radio.Station{stA, stB, stC}, nil }
 	r.p = New(Options{
@@ -90,7 +91,7 @@ func newRig(t *testing.T) *rig {
 		},
 		Search: func(ctx context.Context, q string) ([]radio.Station, error) { return r.search(q) },
 		Click:  func(u string) { r.mu.Lock(); r.clicks = append(r.clicks, u); r.mu.Unlock() },
-		Relay:  r.relay, Music: r.music, Store: r.store,
+		Relay:  r.relay, Music: r.music, Videos: r.videos, Store: r.store,
 		MPRIS: func(mpris.Controller) (MPRISServer, error) { return r.mp, nil },
 	})
 	return r
@@ -532,5 +533,145 @@ func TestMPRISDeadIsDropped(t *testing.T) {
 	r.p.Handle(msg("player-play", "b"))
 	if starts != 2 {
 		t.Fatalf("registros: %d", starts)
+	}
+}
+
+func videoDir(t *testing.T) string {
+	d := t.TempDir()
+	for _, n := range []string{"a.mp4", "b.webm", "x.mp3"} {
+		os.WriteFile(filepath.Join(d, n), []byte("x"), 0o644)
+	}
+	return d
+}
+
+func vid(s map[string]any) map[string]any {
+	v, _ := s["video"].(map[string]any)
+	return v
+}
+
+func TestPlayVideoFolder(t *testing.T) {
+	r := newRig(t)
+	if err := r.p.PlayVideo(videoDir(t)); err != nil {
+		t.Fatal(err)
+	}
+	s := r.snap()
+	id := r.p.videoID
+	if s["source"] != "video" || vid(s)["kind"] != "file" || s["url"] != "video/"+id+"/0" ||
+		!slices.Equal(names(s), []string{"a", "b"}) || s["analyse"] != false || s["title"] != "a" || s["visible"] != true {
+		t.Fatal(s)
+	}
+	r.p.Handle(msg("player-next", ""))
+	if s := r.snap(); s["url"] != "video/"+id+"/1" {
+		t.Fatal(s)
+	}
+	if it, ok := r.videos.Item(id, 1); !ok || it.Name != "b.webm" {
+		t.Fatal(it, ok)
+	}
+}
+
+func TestPlayVideoYouTube(t *testing.T) {
+	r := newRig(t)
+	link := "https://youtu.be/aqz-KE-bpKQ?t=90"
+	if err := r.p.PlayVideo(link); err != nil {
+		t.Fatal(err)
+	}
+	s := r.snap()
+	v := vid(s)
+	if s["source"] != "video" || v["kind"] != "youtube" || v["id"] != "aqz-KE-bpKQ" || v["start"] != 90 || v["url"] != link ||
+		s["title"] != "YouTube" || s["status"] != "loading" {
+		t.Fatal(s)
+	}
+	r.p.Handle(msg("player-title", "Big Buck"))
+	if s := r.snap(); s["title"] != "Big Buck" {
+		t.Fatal(s)
+	}
+	r.p.Handle(msg("player-status", "blocked"))
+	if s := r.snap(); s["status"] != "error" || s["error"] != "Este vídeo não toca aqui." {
+		t.Fatal(s)
+	}
+}
+
+func TestPlayVideoDirect(t *testing.T) {
+	r := newRig(t)
+	link := "https://x/Meu%20Filme.mp4"
+	if err := r.p.PlayVideo(link); err != nil {
+		t.Fatal(err)
+	}
+	s := r.snap()
+	if vid(s)["kind"] != "direct" || s["url"] != link || s["title"] != "Meu Filme" {
+		t.Fatal(s)
+	}
+	r.p.Handle(msg("player-status", "playing"))
+	r.p.Handle(msg("player-status", "ended"))
+	if s := r.snap(); s["status"] != "stopped" {
+		t.Fatal(s)
+	}
+	r.p.Handle(msg("player-next", "")) // item único: nada
+	r.p.Handle(msg("player-status", "error"))
+	if s := r.snap(); s["error"] != "Não foi possível tocar este vídeo." {
+		t.Fatal(s)
+	}
+}
+
+func TestPlayVideoRejects(t *testing.T) {
+	r := newRig(t)
+	err := r.p.PlayVideo("https://x/pagina.html")
+	if err == nil || err.Error() != "link não suportado: https://x/pagina.html (só YouTube e links diretos de vídeo)" {
+		t.Fatal(err)
+	}
+	if s := r.snap(); s != nil {
+		t.Fatal(s)
+	}
+}
+
+func TestVideoReplacesRadioAndMusic(t *testing.T) {
+	r := newRig(t)
+	r.p.Handle(msg("player-search", ""))
+	r.searchDone(t)
+	r.p.Handle(msg("player-play", "a"))
+	if err := r.p.PlayVideo("https://youtu.be/aqz-KE-bpKQ"); err != nil {
+		t.Fatal(err)
+	}
+	if s := r.snap(); r.relay.clears == 0 || s["station"] != (*StationView)(nil) {
+		t.Fatal(s, r.relay.clears)
+	}
+	r.p.PlayVideo(videoDir(t))
+	id := r.p.videoID
+	if err := r.p.PlayFolder(filepath.Join(musicDir(t), "a.mp3")); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r.videos.Item(id, 0); ok {
+		t.Fatal("registro de vídeo ainda serve")
+	}
+	if s := r.snap(); vid(s) != nil || s["source"] != "folder" {
+		t.Fatal(s)
+	}
+	r.p.PlayVideo(videoDir(t))
+	mid := r.p.musicID
+	r.p.Handle(msg("player-play", "b"))
+	if _, ok := r.videos.Item(r.p.videoID, 0); ok || mid != "" {
+		t.Fatal("vídeo continua depois da rádio")
+	}
+}
+
+func TestTitleIgnoredOutsideYouTube(t *testing.T) {
+	r := newRig(t)
+	r.p.PlayVideo(videoDir(t))
+	r.p.Handle(msg("player-title", "Falso"))
+	if s := r.snap(); s["title"] != "a" {
+		t.Fatal(s)
+	}
+}
+
+func TestVideoSizeSaved(t *testing.T) {
+	r := newRig(t)
+	if ui := func() map[string]any { r.p.Handle(msg("player-toggle", "")); return r.snap()["ui"].(map[string]any) }(); ui["videoSize"] != "1x" {
+		t.Fatal(ui)
+	}
+	two, bad := "2x", "enorme"
+	r.p.Handle(bridge.ClientMsg{T: "player-ui", Player: &bridge.PlayerMsg{VideoSize: &two}})
+	r.p.Handle(bridge.ClientMsg{T: "player-ui", Player: &bridge.PlayerMsg{VideoSize: &bad}})
+	if ui := r.snap()["ui"].(map[string]any); ui["videoSize"] != "2x" || r.store.Load().VideoSize != "2x" {
+		t.Fatal(ui)
 	}
 }

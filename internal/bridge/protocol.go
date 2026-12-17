@@ -208,4 +208,5 @@ type PlayerMsg struct {
 	Drawer    *bool    `json:"drawer,omitempty"`
 	Shuffle   *bool    `json:"shuffle,omitempty"`
 	Repeat    *string  `json:"repeat,omitempty"`
+	VideoSize *string  `json:"videoSize,omitempty"`
 }

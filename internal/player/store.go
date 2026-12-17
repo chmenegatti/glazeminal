@@ -21,9 +21,10 @@ type Saved struct {
 	Drawer    bool            `json:"drawer"`
 	Shuffle   bool            `json:"shuffle"`
 	Repeat    string          `json:"repeat"`
+	VideoSize string          `json:"videoSize"` // 1x | 2x | fill
 }
 
-func defaults() Saved { return Saved{Volume: 0.8, Repeat: "off"} }
+func defaults() Saved { return Saved{Volume: 0.8, Repeat: "off", VideoSize: "1x"} }
 
 // Store é o player.json. Cada janela é um processo: Update relê o arquivo
 // sob trava e aplica só a mudança, para uma janela não apagar as favoritas

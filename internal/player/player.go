@@ -5,9 +5,11 @@
 package player
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,10 +20,13 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/media"
 	"github.com/chmenegatti/glazeminal/internal/mpris"
 	"github.com/chmenegatti/glazeminal/internal/radio"
+	"github.com/chmenegatti/glazeminal/internal/video"
 )
 
 const (
 	errRadio  = "Rádio fora do ar"
+	errVideo  = "Não foi possível tocar este vídeo."
+	errEmbed  = "Este vídeo não toca aqui."
 	errFile   = "Não foi possível tocar este arquivo."
 	errSearch = "Sem conexão com o catálogo de rádios."
 )
@@ -41,9 +46,10 @@ type Options struct {
 		Set(radio.Station) string
 		Clear()
 	}
-	Music *media.Registry
-	Store Store
-	MPRIS func(c mpris.Controller) (MPRISServer, error) // nil = sem MPRIS
+	Music  *media.Registry
+	Videos *media.Registry // arquivos de vídeo, rota video
+	Store  Store
+	MPRIS  func(c mpris.Controller) (MPRISServer, error) // nil = sem MPRIS
 	// CheckURL confere o endereço de uma rádio HLS, que a página busca
 	// direto (sem o repasse); nil = não confere
 	CheckURL func(ctx context.Context, rawURL string) error
@@ -71,7 +77,7 @@ type Player struct {
 	focusSearch bool
 	query       string
 
-	source  string // radio | folder | ""
+	source  string // radio | folder | video | ""
 	status  string // stopped | loading | playing | paused | error
 	errText string
 	play    int
@@ -86,6 +92,10 @@ type Player struct {
 	index    int
 	musicID  string
 	failures int // erros seguidos na pasta
+
+	vlink   video.Link // fonte vídeo: Kind "file" (pasta, em tracks) | "direct" | "youtube"
+	videoID string
+	ytTitle string // título que o player do YouTube informou
 
 	results   []radio.Station
 	searching bool
@@ -130,8 +140,13 @@ func (p *Player) Handle(m bridge.ClientMsg) {
 			return
 		}
 		p.playStation(st, list)
+	case "player-title":
+		if p.source != "video" || p.vlink.Kind != "youtube" || m.Text == "" {
+			return
+		}
+		p.ytTitle, p.title = m.Text, m.Text
 	case "player-track":
-		if p.source != "folder" || m.N < 0 || m.N >= len(p.tracks) {
+		if !p.listLocked() || m.N < 0 || m.N >= len(p.tracks) {
 			return
 		}
 		p.index = m.N
@@ -204,9 +219,7 @@ func (p *Player) queueFor(st radio.Station) []radio.Station {
 }
 
 func (p *Player) playStation(st radio.Station, list []radio.Station) {
-	if p.source == "folder" {
-		p.clearFolder()
-	}
+	p.clearFolder()
 	p.source = "radio"
 	p.station = &st
 	p.queue = slices.Clone(list)
@@ -219,11 +232,22 @@ func (p *Player) playStation(st radio.Station, list []radio.Station) {
 	p.o.Store.Update(func(v *Saved) { v.Last = &last })
 }
 
+// clearFolder esquece a lista da fonte anterior (pasta de música ou de
+// vídeo) e o link de vídeo.
 func (p *Player) clearFolder() {
 	if p.o.Music != nil && p.musicID != "" {
 		p.o.Music.Clear(p.musicID)
 	}
-	p.tracks, p.musicID, p.index = nil, "", 0
+	if p.o.Videos != nil && p.videoID != "" {
+		p.o.Videos.Clear(p.videoID)
+	}
+	p.tracks, p.musicID, p.videoID, p.index = nil, "", "", 0
+	p.vlink, p.ytTitle = video.Link{}, ""
+}
+
+// listLocked: a fonte é uma lista de arquivos (pasta de música ou de vídeo).
+func (p *Player) listLocked() bool {
+	return p.source == "folder" || (p.source == "video" && p.vlink.Kind == "file")
 }
 
 // startLocked (re)começa o item atual: a tela carrega url e toca.
@@ -256,6 +280,17 @@ func (p *Player) startLocked() {
 		p.analyse = true
 		p.title = trackName(p.tracks[p.index].Name)
 		p.sub = ""
+	case "video":
+		p.analyse, p.sub = false, ""
+		switch p.vlink.Kind {
+		case "file":
+			p.url = fmt.Sprintf("video/%s/%d", p.videoID, p.index)
+			p.title = trackName(p.tracks[p.index].Name)
+		case "direct":
+			p.url, p.title = p.vlink.URL, p.vlink.Title
+		case "youtube":
+			p.url, p.title = "", cmp.Or(p.ytTitle, "YouTube")
+		}
 	}
 	p.ensureMPRIS()
 }
@@ -300,7 +335,10 @@ func (p *Player) step(d int) {
 		n := len(p.queue)
 		st := p.queue[((i+d)%n+n)%n]
 		p.playStation(st, p.queue)
-	case "folder":
+	case "folder", "video":
+		if !p.listLocked() {
+			return // link de vídeo: item único
+		}
 		n := len(p.tracks)
 		next := p.index + d
 		if p.saved.Shuffle && d > 0 && n > 1 {
@@ -331,7 +369,11 @@ func (p *Player) statusLocked(s string) {
 		p.status = s
 		p.failures = 0
 	case "ended":
-		if p.source != "folder" {
+		if p.source == "video" && !p.listLocked() {
+			p.status = "stopped"
+			return
+		}
+		if !p.listLocked() {
 			// rádio ao vivo não termina: o fluxo caiu
 			p.stopLocked()
 			p.status, p.errText = "error", errRadio
@@ -345,8 +387,16 @@ func (p *Player) statusLocked(s string) {
 		default:
 			p.status = "stopped"
 		}
+	case "blocked": // o dono do vídeo do YouTube não deixa incorporar
+		if p.source == "video" && p.vlink.Kind == "youtube" {
+			p.status, p.errText = "error", errEmbed
+		}
 	case "error":
-		if p.source == "folder" {
+		if p.source == "video" && !p.listLocked() {
+			p.status, p.errText = "error", errVideo
+			return
+		}
+		if p.listLocked() {
 			p.failures++
 			if p.failures < len(p.tracks) && (p.index+1 < len(p.tracks) || p.saved.Repeat == "all") {
 				f := p.failures
@@ -355,6 +405,9 @@ func (p *Player) statusLocked(s string) {
 				return
 			}
 			p.status, p.errText = "error", errFile
+			if p.source == "video" {
+				p.errText = errVideo
+			}
 			return
 		}
 		p.stopLocked()
@@ -387,6 +440,9 @@ func (p *Player) uiLocked(m *bridge.PlayerMsg) {
 		}
 		if m.Repeat != nil && (*m.Repeat == "off" || *m.Repeat == "all" || *m.Repeat == "one") {
 			v.Repeat = *m.Repeat
+		}
+		if m.VideoSize != nil && (*m.VideoSize == "1x" || *m.VideoSize == "2x" || *m.VideoSize == "fill") {
+			v.VideoSize = *m.VideoSize
 		}
 	}
 	apply(&p.saved)
@@ -471,6 +527,54 @@ func (p *Player) PlayFolder(abs string) error {
 	return nil
 }
 
+// PlayVideo toca no player um vídeo: target é um caminho absoluto (arquivo
+// ou pasta, de glz video ou do Ctrl+clique) ou um link (YouTube ou link
+// direto de vídeo).
+func (p *Player) PlayVideo(target string) error {
+	var l video.Link
+	var v media.View
+	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
+		var ok bool
+		if l, ok = video.ParseLink(target); !ok {
+			return fmt.Errorf("link não suportado: %s (só YouTube e links diretos de vídeo)", target)
+		}
+	} else {
+		abs := target
+		if fi, err := os.Stat(abs); err == nil && fi.IsDir() {
+			f, ok := media.FirstVideo(abs)
+			if !ok {
+				return fmt.Errorf("nenhum vídeo em %s", abs)
+			}
+			abs = f
+		}
+		var err error
+		if v, err = media.ListVideo(abs); err != nil {
+			return err
+		}
+		l = video.Link{Kind: "file"}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if l.Kind == "file" && p.o.Videos == nil {
+		return fmt.Errorf("player indisponível")
+	}
+	if p.source == "radio" && p.o.Relay != nil {
+		p.o.Relay.Clear()
+	}
+	p.clearFolder()
+	p.station, p.queue = nil, nil
+	p.source, p.vlink = "video", l
+	if l.Kind == "file" {
+		p.videoID = p.o.Videos.Set(v)
+		p.tracks, p.index = v.Items, v.Index
+	}
+	p.failures = 0
+	p.visible = true
+	p.startLocked()
+	p.sendLocked()
+	return nil
+}
+
 // OpenSearch mostra o player com a gaveta aberta na busca de q.
 func (p *Player) OpenSearch(q string) {
 	p.mu.Lock()
@@ -504,7 +608,7 @@ func (p *Player) Reattach() {
 	defer p.mu.Unlock()
 	if p.status != "stopped" {
 		p.stopLocked()
-		if p.source == "folder" {
+		if p.source != "radio" {
 			p.status = "stopped"
 		}
 	}
@@ -621,7 +725,11 @@ func (p *Player) updateMPRIS() {
 			}
 		}
 		st.CanNext, st.CanPrev = len(p.queue) > 1, len(p.queue) > 1
-	case "folder":
+	case "folder", "video":
+		st.Length = time.Duration(p.duration * float64(time.Second))
+		if !p.listLocked() {
+			break
+		}
 		st.CanNext = p.index+1 < len(p.tracks) || p.saved.Repeat == "all" || (p.saved.Shuffle && len(p.tracks) > 1)
 		st.CanPrev = p.index > 0 || p.saved.Repeat == "all"
 		st.Length = time.Duration(p.duration * float64(time.Second))
@@ -663,15 +771,19 @@ func (p *Player) sendLocked() {
 	if s.Y != nil {
 		y = *s.Y
 	}
+	var vid map[string]any
+	if p.source == "video" {
+		vid = map[string]any{"kind": p.vlink.Kind, "url": p.vlink.URL, "id": p.vlink.ID, "start": p.vlink.Start}
+	}
 	p.o.Send(map[string]any{
 		"t": "player", "visible": p.visible, "focusSearch": p.focusSearch, "query": p.query,
 		"source": p.source, "status": p.status, "error": p.errText, "play": p.play,
 		"url": p.url, "analyse": p.analyse, "title": p.title, "sub": p.sub, "live": p.source == "radio",
-		"station": station, "tracks": tracks, "index": p.index,
+		"station": station, "tracks": tracks, "index": p.index, "video": vid,
 		"results": results, "searching": p.searching, "searchError": p.searchErr,
 		"favorites": p.views(p.saved.Favorites),
 		"ui": map[string]any{"volume": s.Volume, "x": x, "y": y, "collapsed": s.Collapsed,
-			"drawer": s.Drawer, "shuffle": s.Shuffle, "repeat": s.Repeat},
+			"drawer": s.Drawer, "shuffle": s.Shuffle, "repeat": s.Repeat, "videoSize": s.VideoSize},
 	})
 	p.focusSearch = false
 	p.updateMPRIS()
