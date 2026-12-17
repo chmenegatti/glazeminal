@@ -34,6 +34,10 @@ type EvShowImage struct{ Path string }
 type EvPlay struct{ Path string }
 type EvRadio struct{ Query string }
 
+// EvVideo (verbo video) pede o player com o vídeo Target: caminho absoluto
+// (arquivo ou pasta) ou link http(s).
+type EvVideo struct{ Target string }
+
 type EvCommandEnd struct {
 	Exit  int
 	Token string
@@ -49,6 +53,7 @@ func (EvColorsChanged) isEvent() {}
 func (EvShowImage) isEvent()     {}
 func (EvPlay) isEvent()          {}
 func (EvRadio) isEvent()         {}
+func (EvVideo) isEvent()         {}
 
 // Palette tem as 256 cores indexadas e as cores padrão, em 0xRRGGBB.
 type Palette struct {
@@ -458,5 +463,10 @@ func (s *Screen) glzOSC(arg string) {
 		}
 	case "radio":
 		s.emit(EvRadio{Query: string(arg2)})
+	case "video":
+		t := string(arg2)
+		if strings.HasPrefix(t, "/") || strings.HasPrefix(t, "http://") || strings.HasPrefix(t, "https://") {
+			s.emit(EvVideo{Target: t})
+		}
 	}
 }

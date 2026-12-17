@@ -86,3 +86,13 @@ func TestPaneGlzPlay(t *testing.T) {
 		return strings.Contains(s, `"source":"folder"`) && strings.Contains(s, `"visible":true`)
 	})
 }
+
+func TestPaneGlzVideo(t *testing.T) {
+	w, l := newWSPlayer(t)
+	w.o.Cmd = []string{"sh", "-c", `printf '\033]7777;glz=%s;video;%s\007' "$GLAZEMINAL_GLZ" "$(printf %s 'https://youtu.be/aqz-KE-bpKQ' | base64 -w0)"; sleep 30`}
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 80, Rows: 24})
+	waitCtrl(t, "player com o vídeo", func() bool {
+		s := l.lastPlayer()
+		return strings.Contains(s, `"source":"video"`) && strings.Contains(s, `"id":"aqz-KE-bpKQ"`)
+	})
+}

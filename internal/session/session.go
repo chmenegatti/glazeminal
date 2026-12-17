@@ -60,6 +60,9 @@ type Options struct {
 	// glz play); RadioSearch mostra o player com a busca q (glz radio).
 	PlayMusic   func(path string) error
 	RadioSearch func(q string)
+	// PlayVideo toca no player o vídeo target (caminho absoluto ou link, do
+	// glz video ou do Ctrl+clique num caminho de vídeo); erro vira aviso.
+	PlayVideo func(target string) error
 }
 
 type Session struct {
@@ -229,6 +232,8 @@ func (s *Session) onEvent(e screen.Event) {
 		if f := s.o.RadioSearch; f != nil {
 			go f(ev.Query)
 		}
+	case screen.EvVideo:
+		go s.playVideo(ev.Target)
 	case screen.EvBell:
 		s.send(bridge.EncodeControl(map[string]any{"t": "bell", "pane": s.o.Pane}))
 	case screen.EvClipboard:
@@ -470,8 +475,12 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 // open valida text com o opener (caminho relativo ao cwd do painel) e
 // abre; o que não pode ser aberto vira aviso na janela.
 func (s *Session) open(text, kind string) {
-	if p, ok := s.imagePath(text, kind); ok {
+	if p, ok := s.mediaPath(text, kind, media.IsImage, s.o.ShowImage != nil); ok {
 		s.showImage(p)
+		return
+	}
+	if p, ok := s.mediaPath(text, kind, media.IsVideo, s.o.PlayVideo != nil); ok {
+		go s.playVideo(p)
 		return
 	}
 	target, err := opener.Target(text, kind, s.Cwd())
@@ -483,10 +492,11 @@ func (s *Session) open(text, kind string) {
 	}
 }
 
-// imagePath diz se o alvo é uma imagem local (caminho ou link file://)
-// que vai para a visualização rápida, com o caminho absoluto.
-func (s *Session) imagePath(text, kind string) (string, bool) {
-	if s.o.ShowImage == nil {
+// mediaPath diz se o alvo é um arquivo local (caminho ou link file://) do
+// tipo is — imagem para a visualização rápida, vídeo para o player —, com o
+// caminho absoluto. on: há quem o abra.
+func (s *Session) mediaPath(text, kind string, is func(string) bool, on bool) (string, bool) {
+	if !on {
 		return "", false
 	}
 	p := text
@@ -498,11 +508,21 @@ func (s *Session) imagePath(text, kind string) (string, bool) {
 	} else if kind != "path" {
 		return "", false
 	}
-	if !media.IsImage(p) {
+	if !is(p) {
 		return "", false
 	}
 	t, err := opener.Target(p, "path", s.Cwd())
 	return t, err == nil
+}
+
+// playVideo manda o vídeo ao player; erro vira aviso no canto.
+func (s *Session) playVideo(target string) {
+	if s.o.PlayVideo == nil {
+		return
+	}
+	if err := s.o.PlayVideo(target); err != nil {
+		s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Não foi possível abrir: " + err.Error()}))
+	}
 }
 
 // showImage abre a visualização rápida; erro vira aviso no canto.

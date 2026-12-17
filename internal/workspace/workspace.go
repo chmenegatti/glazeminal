@@ -175,6 +175,7 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 	if p := w.o.Player; p != nil {
 		so.PlayMusic = p.PlayFolder
 		so.RadioSearch = p.OpenSearch
+		so.PlayVideo = p.PlayVideo
 	}
 	if c := w.cfg; c != nil {
 		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade

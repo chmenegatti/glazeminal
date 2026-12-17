@@ -90,7 +90,7 @@ func TestShowErrors(t *testing.T) {
 func TestUsage(t *testing.T) {
 	for _, args := range [][]string{nil, {"tocar"}, {"show"}, {"play"}, {"play", "a", "b"}} {
 		var tty, out, errb bytes.Buffer
-		if code := Run(args, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 2 || errb.String() != "uso: glz show <arquivo|pasta> | glz play <pasta|arquivo> | glz radio [termo]\n" {
+		if code := Run(args, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 2 || errb.String() != "uso: glz show <arquivo|pasta> | glz play <pasta|arquivo> | glz radio [termo] | glz video <arquivo|pasta|link>\n" {
 			t.Fatalf("%v: %d %q", args, code, errb.String())
 		}
 	}
@@ -155,7 +155,38 @@ func TestRadio(t *testing.T) {
 func TestUsageNew(t *testing.T) {
 	var errb bytes.Buffer
 	if code := Run([]string{"tocar"}, env("k"), ttyTo(&bytes.Buffer{}), &bytes.Buffer{}, &errb, "v"); code != 2 ||
-		errb.String() != "uso: glz show <arquivo|pasta> | glz play <pasta|arquivo> | glz radio [termo]\n" {
+		errb.String() != "uso: glz show <arquivo|pasta> | glz play <pasta|arquivo> | glz radio [termo] | glz video <arquivo|pasta|link>\n" {
+		t.Fatal(code, errb.String())
+	}
+}
+
+func TestVideo(t *testing.T) {
+	d := t.TempDir()
+	for _, n := range []string{"b.mp4", "a.mkv", "x.mp3"} {
+		os.WriteFile(filepath.Join(d, n), nil, 0o644)
+	}
+	os.Mkdir(filepath.Join(d, "sem"), 0o755)
+	t.Chdir(d)
+	for arg, want := range map[string]string{".": filepath.Join(d, "a.mkv"), "b.mp4": filepath.Join(d, "b.mp4"),
+		"https://youtu.be/aqz-KE-bpKQ?t=90": "https://youtu.be/aqz-KE-bpKQ?t=90", "https://x/v.m3u8": "https://x/v.m3u8"} {
+		var tty, out, errb bytes.Buffer
+		if code := Run([]string{"video", arg}, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 0 || tty.String() != seqVerb("k", "video", want) {
+			t.Fatalf("%s: %d %q %q", arg, code, tty.String(), errb.String())
+		}
+	}
+	for arg, want := range map[string]string{
+		"sem":                 "glz: nenhum vídeo em sem\n",
+		"x.mp3":               "glz: não é um vídeo: x.mp3\n",
+		"https://x/p.html":    "glz: link não suportado: https://x/p.html (só YouTube e links diretos de vídeo)\n",
+		"https://vimeo.com/1": "glz: link não suportado: https://vimeo.com/1 (só YouTube e links diretos de vídeo)\n",
+	} {
+		var tty, out, errb bytes.Buffer
+		if code := Run([]string{"video", arg}, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 1 || errb.String() != want || tty.Len() != 0 {
+			t.Fatalf("%s: %d %q", arg, code, errb.String())
+		}
+	}
+	var errb bytes.Buffer
+	if code := Run([]string{"show", "sem"}, env("k"), ttyTo(&bytes.Buffer{}), &bytes.Buffer{}, &errb, "v"); code != 1 || errb.String() != "glz: nenhuma imagem em sem\n" {
 		t.Fatal(code, errb.String())
 	}
 }
