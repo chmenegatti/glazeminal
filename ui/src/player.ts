@@ -53,7 +53,12 @@ function clock(sec: number): string {
 
 export class PlayerWidget {
   private root = el('div', 'player');
-  private audio = el('audio'); // trocado por freshAudio
+  /** o som: <audio> comum, nunca ligado ao Web Audio (no WebKitGTK a saída
+   * do Web Audio fica muda com fone Bluetooth em A2DP) */
+  private audio = el('audio');
+  /** gêmeo do som, só para o espectro: ligado ao analisador e daí a ganho
+   * zero; o repasse divide a mesma conexão com a rádio entre os dois */
+  private twin = el('audio');
   private lcdTitle = el('div', 'pl-title');
   private lcdTime = el('div', 'pl-time');
   private lcdMeta = el('div', 'pl-meta');
@@ -125,7 +130,7 @@ export class PlayerWidget {
 
     const full = el('div', 'pl-full');
     full.append(grip, lcd, ctrl, this.drawer);
-    r.append(full, strip, this.audio);
+    r.append(full, strip, this.audio, this.twin);
 
     r.addEventListener('mousedown', (e) => {
       const t = e.target as HTMLElement;
@@ -137,6 +142,7 @@ export class PlayerWidget {
     document.addEventListener('mousedown', this.onDocDown, true);
 
     this.listen(this.audio);
+    this.twin.preload = 'none';
     document.body.appendChild(r);
   }
 
@@ -150,25 +156,35 @@ export class PlayerWidget {
 
   private listen(a: HTMLAudioElement): void {
     a.preload = 'none';
-    a.addEventListener('playing', () => { void this.ctx?.resume(); this.status('playing'); });
-    a.addEventListener('pause', () => { if (a.getAttribute('src') && !a.ended) this.status('paused'); });
+    a.addEventListener('playing', () => { this.status('playing'); this.twinPlay(); });
+    a.addEventListener('pause', () => { this.twin.pause(); if (a.getAttribute('src') && !a.ended) this.status('paused'); });
     a.addEventListener('ended', () => this.status('ended'));
     a.addEventListener('error', () => { if (a.getAttribute('src')) this.status('error'); });
-    a.addEventListener('timeupdate', () => this.renderTime());
+    a.addEventListener('timeupdate', () => { this.renderTime(); this.twinSync(); });
   }
 
-  /** <audio> novo, fora do analisador: som de outra origem (HLS) ligado ao
-   * Web Audio sairia mudo */
-  private freshAudio(): void {
-    const old = this.audio;
-    old.pause();
-    old.removeAttribute('src');
-    const a = el('audio');
-    a.volume = old.volume;
-    this.listen(a);
-    old.replaceWith(a);
-    this.audio = a;
-    this.wired = false;
+  /** o gêmeo começa junto com o som (mesmo endereço, mesma posição) */
+  private twinPlay(): void {
+    const s = this.s, t = this.twin, a = this.audio;
+    if (!s?.analyse || !a.getAttribute('src')) return;
+    this.wireAnalyser();
+    if (!this.analyser) return;
+    if (t.getAttribute('src') !== a.getAttribute('src')) t.src = a.getAttribute('src')!;
+    if (s.source === 'folder') t.currentTime = a.currentTime;
+    void this.ctx?.resume();
+    void t.play()?.catch(() => {});
+  }
+
+  /** música da pasta: o gêmeo que se afastou volta à posição do som */
+  private twinSync(): void {
+    const t = this.twin, a = this.audio;
+    if (this.s?.source !== 'folder' || !t.getAttribute('src') || t.paused) return;
+    if (Math.abs(t.currentTime - a.currentTime) > 0.25) t.currentTime = a.currentTime;
+  }
+
+  private twinStop(): void {
+    this.twin.pause();
+    this.twin.removeAttribute('src');
   }
 
   /** retrato novo do Go */
@@ -185,9 +201,9 @@ export class PlayerWidget {
     const a = this.audio;
     if (s.status === 'stopped' || s.status === 'error') {
       if (a.getAttribute('src')) { a.pause(); a.removeAttribute('src'); }
+      this.twinStop();
     } else if (s.play !== this.lastPlay && s.status === 'loading' && s.url) {
-      if (!s.analyse && this.wired) this.freshAudio();
-      this.wireAnalyser(s.analyse);
+      this.twinStop(); // volta a tocar junto quando o som começar
       this.audio.src = s.url;
       // autoplay barrado: fica pausado, e o ▶ (um clique) destrava
       void this.audio.play()?.catch((e: unknown) => {
@@ -235,6 +251,7 @@ export class PlayerWidget {
     cancelAnimationFrame(this.raf);
     document.removeEventListener('mousedown', this.onDocDown, true);
     this.audio.pause();
+    this.twin.pause();
     this.root.remove();
     void this.ctx?.close();
   }
@@ -422,27 +439,25 @@ export class PlayerWidget {
 
   // ---- espectro ----
 
-  /** liga o <audio> ao analisador uma vez (só com som da mesma origem:
-   * de outra origem o navegador entrega silêncio e o som sumiria) */
-  private wireAnalyser(analyse: boolean): void {
-    if (!analyse || this.wired) return;
+  /** liga o gêmeo ao analisador uma vez; a saída vai a ganho zero (o
+   * contexto precisa chegar ao destino para processar, mas não toca nada) */
+  private wireAnalyser(): void {
+    if (this.wired) return;
     const AC = (window as unknown as { AudioContext?: typeof AudioContext }).AudioContext;
     if (!AC) return;
     try {
-      if (!this.ctx) {
-        this.ctx = new AC();
-        this.analyser = this.ctx.createAnalyser();
-        this.analyser.fftSize = 2048;
-        this.analyser.connect(this.ctx.destination);
-      }
-      // contexto suspenso (sem gesto): ligado ao analisador o som sairia mudo;
-      // toca sem espectro e tenta de novo no próximo item
-      if (this.ctx.state !== 'running') { void this.ctx.resume(); return; }
-      this.ctx.createMediaElementSource(this.audio).connect(this.analyser!);
-      this.wired = true;
+      this.ctx = new AC();
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 2048;
+      const mute = this.ctx.createGain();
+      mute.gain.value = 0;
+      this.analyser.connect(mute);
+      mute.connect(this.ctx.destination);
+      this.ctx.createMediaElementSource(this.twin).connect(this.analyser);
     } catch {
       this.analyser = undefined;
     }
+    this.wired = true; // uma tentativa só: sem Web Audio, sem espectro
   }
 
   private loop(): void {

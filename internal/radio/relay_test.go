@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func icyServer(t *testing.T, audio []byte, meta string) (*httptest.Server, *atomic.Int32) {
@@ -183,5 +184,67 @@ func TestCheckURL(t *testing.T) {
 	}
 	if err := CheckURL(ctx, "https://1.1.1.1/live.m3u8"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// player e espectro pedem o mesmo id: uma conexão só com a rádio
+func TestRelaySharesUpstream(t *testing.T) {
+	var hits atomic.Int32
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "audio/aac")
+		f := w.(http.Flusher)
+		for {
+			if _, err := w.Write([]byte("som!")); err != nil {
+				return
+			}
+			f.Flush()
+			select {
+			case <-release:
+				return
+			case <-r.Context().Done():
+				return
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+	}))
+	defer srv.Close()
+	r := &Relay{AllowPrivate: true}
+	id := r.Set(Station{UUID: "x", URL: srv.URL})
+	front := httptest.NewServer(r)
+	defer front.Close()
+
+	var both sync.WaitGroup // os dois ficam abertos até ambos lerem
+	both.Add(2)
+	read := func() (string, string) {
+		resp, err := http.Get(front.URL + "/" + id)
+		if err != nil {
+			both.Done()
+			t.Error(err)
+			return "", ""
+		}
+		defer resp.Body.Close()
+		buf := make([]byte, 8)
+		n, _ := io.ReadFull(resp.Body, buf)
+		both.Done()
+		both.Wait()
+		return resp.Header.Get("Content-Type"), string(buf[:n])
+	}
+	var wg sync.WaitGroup
+	got := make([][2]string, 2)
+	for i := range 2 {
+		wg.Add(1)
+		go func() { defer wg.Done(); ct, b := read(); got[i] = [2]string{ct, b} }()
+	}
+	wg.Wait()
+	close(release)
+	for _, g := range got {
+		if g[0] != "audio/aac" || !strings.Contains(g[1], "som!") {
+			t.Fatal(got)
+		}
+	}
+	if n := hits.Load(); n != 1 {
+		t.Fatalf("conexões com a rádio: %d", n)
 	}
 }

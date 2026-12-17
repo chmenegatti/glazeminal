@@ -30,6 +30,71 @@ type Relay struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	client *http.Client
+	hub    *hub // conexão com a rádio atual, dividida entre os pedidos
+}
+
+// hub é uma conexão com a rádio repartida entre os pedidos do mesmo id (o
+// player que toca e o gêmeo mudo que alimenta o espectro).
+type hub struct {
+	cancel context.CancelFunc
+	ready  chan struct{} // fechado quando ct/err valem
+	ct     string
+	err    error
+
+	mu   sync.Mutex
+	subs map[chan []byte]struct{}
+	done bool
+}
+
+// subBuffer: pedaços guardados por ouvinte; quem não lê a tempo (pausado)
+// perde pedaços em vez de segurar os outros.
+const subBuffer = 128
+
+func (h *hub) join() chan []byte {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.done {
+		return nil
+	}
+	ch := make(chan []byte, subBuffer)
+	h.subs[ch] = struct{}{}
+	return ch
+}
+
+// leave tira o ouvinte; o último a sair fecha a conexão com a rádio.
+func (h *hub) leave(ch chan []byte) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.subs[ch]; !ok {
+		return
+	}
+	delete(h.subs, ch)
+	close(ch)
+	if len(h.subs) == 0 {
+		h.done = true
+		h.cancel()
+	}
+}
+
+func (h *hub) send(b []byte) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for ch := range h.subs {
+		select {
+		case ch <- b:
+		default: // ouvinte parado: perde este pedaço
+		}
+	}
+}
+
+func (h *hub) end() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.done = true
+	for ch := range h.subs {
+		close(ch)
+	}
+	h.subs = nil
 }
 
 // Set troca a rádio atual e devolve o id novo; o id anterior deixa de valer
@@ -43,6 +108,7 @@ func (r *Relay) Set(st Station) string {
 	r.id = rand.Text()
 	r.st = st
 	r.ctx, r.cancel = context.WithCancel(context.Background())
+	r.hub = nil
 	return r.id
 }
 
@@ -53,7 +119,7 @@ func (r *Relay) Clear() {
 	if r.cancel != nil {
 		r.cancel()
 	}
-	r.id, r.st, r.ctx, r.cancel = "", Station{}, nil, nil
+	r.id, r.st, r.ctx, r.cancel, r.hub = "", Station{}, nil, nil, nil
 }
 
 func (r *Relay) httpClient() *http.Client {
@@ -76,49 +142,85 @@ const maxPlaylistDepth = 3
 func (r *Relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	id := strings.TrimPrefix(req.URL.Path, "/")
 	r.mu.Lock()
-	ok := id != "" && id == r.id
-	st, rctx, client := r.st, r.ctx, r.httpClient()
-	r.mu.Unlock()
-	if !ok {
+	if id == "" || id != r.id {
+		r.mu.Unlock()
 		http.NotFound(w, req)
 		return
 	}
-	ctx, cancel := context.WithCancel(req.Context())
-	defer cancel()
-	stop := context.AfterFunc(rctx, cancel) // trocar de rádio fecha esta conexão
-	defer stop()
+	h := r.hub
+	var ch chan []byte
+	if h != nil {
+		ch = h.join()
+	}
+	if ch == nil { // primeiro pedido, ou a conexão anterior acabou
+		ctx, cancel := context.WithCancel(r.ctx) // trocar de rádio fecha
+		h = &hub{cancel: cancel, ready: make(chan struct{}), subs: map[chan []byte]struct{}{}}
+		ch = h.join() // entra antes de ler: recebe desde o primeiro byte
+		r.hub = h
+		go r.pump(ctx, h, r.httpClient(), r.st.URL)
+	}
+	r.mu.Unlock()
+	defer h.leave(ch)
 
-	resp, err := r.open(ctx, client, st.URL)
-	if err != nil {
+	select {
+	case <-h.ready:
+	case <-req.Context().Done():
+		return
+	}
+	if h.err != nil {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusBadGateway)
 		io.WriteString(w, "Rádio fora do ar")
 		return
 	}
-	defer resp.Body.Close()
-	ct := resp.Header.Get("Content-Type")
-	if ct == "" {
-		ct = "audio/mpeg"
-	}
-	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Content-Type", h.ct)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	var body io.Reader = resp.Body
-	if mi, err := strconv.Atoi(resp.Header.Get("icy-metaint")); err == nil && mi > 0 {
-		body = NewICYReader(resp.Body, mi, r.OnTitle)
-	}
 	flush, _ := w.(http.Flusher)
-	buf := make([]byte, 16*1024)
 	for {
-		n, err := body.Read(buf)
-		if n > 0 {
-			if _, werr := w.Write(buf[:n]); werr != nil {
+		select {
+		case b, ok := <-ch:
+			if !ok {
+				return
+			}
+			if _, err := w.Write(b); err != nil {
 				return
 			}
 			if flush != nil {
 				flush.Flush()
 			}
+		case <-req.Context().Done():
+			return
+		}
+	}
+}
+
+// pump lê a rádio uma vez e reparte entre os ouvintes do hub.
+func (r *Relay) pump(ctx context.Context, h *hub, client *http.Client, u string) {
+	defer h.end()
+	defer h.cancel()
+	resp, err := r.open(ctx, client, u)
+	if err != nil {
+		h.err = err
+		close(h.ready)
+		return
+	}
+	defer resp.Body.Close()
+	h.ct = resp.Header.Get("Content-Type")
+	if h.ct == "" {
+		h.ct = "audio/mpeg"
+	}
+	close(h.ready)
+	var body io.Reader = resp.Body
+	if mi, err := strconv.Atoi(resp.Header.Get("icy-metaint")); err == nil && mi > 0 {
+		body = NewICYReader(resp.Body, mi, r.OnTitle)
+	}
+	for {
+		buf := make([]byte, 16*1024) // novo a cada leitura: os ouvintes guardam o pedaço
+		n, err := body.Read(buf)
+		if n > 0 {
+			h.send(buf[:n])
 		}
 		if err != nil {
 			return
