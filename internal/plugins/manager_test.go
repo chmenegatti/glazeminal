@@ -296,3 +296,69 @@ func TestOnLoadAfterLoad(t *testing.T) {
 		t.Fatalf("OnLoad = %d", n)
 	}
 }
+
+// plugin que devolve demais: limite de links, de tamanho e de colunas
+func TestLinksLimits(t *testing.T) {
+	e := newEnv(t)
+	e.install("testplug", "testplug", "")
+	row := strings.Repeat("x", 3000)
+	for _, c := range []struct {
+		n    string
+		want int
+	}{{"2000", MaxLinks}, {"100000", 0}} {
+		m := e.manager(map[string]map[string]string{"testplug": {"n": c.n}})
+		m.Load()
+		e.allowAll(m)
+		t0 := time.Now()
+		got := m.Links([]string{row})
+		if len(got) != c.want || time.Since(t0) > 2*time.Second {
+			t.Fatalf("n=%s: %d links em %v", c.n, len(got), time.Since(t0))
+		}
+	}
+	m := e.manager(nil)
+	m.Load()
+	if got := m.Links([]string{"ab"}); len(got) != 0 { // col 4 fora da linha
+		t.Fatalf("fora da linha: %v", got)
+	}
+}
+
+// config nova durante a carga inicial: no fim vale a config nova
+func TestConcurrentLoadKeepsNewestConfig(t *testing.T) {
+	e := newEnv(t)
+	e.install("links", "links", "")
+	a := map[string]map[string]string{"links": {"rules": `[{"pattern":"AAA-\\d","url":"https://a/$0"}]`}}
+	b := map[string]map[string]string{"links": {"rules": `[{"pattern":"BBB-\\d","url":"https://b/$0"}]`}}
+	m0 := e.manager(a)
+	m0.Load()
+	e.allowAll(m0)
+	for i := range 6 {
+		m := e.manager(a)
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() { defer wg.Done(); m.Load() }()
+		time.Sleep(time.Duration(i) * time.Millisecond)
+		m.mu.Lock()
+		m.loaded = true // SetConfig recarrega como se a carga já tivesse começado
+		m.mu.Unlock()
+		m.SetConfig(b)
+		wg.Wait()
+		if got := m.Links([]string{"BBB-1 AAA-1"}); len(got) != 1 || got[0].Text != "https://b/BBB-1" {
+			t.Fatalf("rodada %d: %v", i, got)
+		}
+	}
+}
+
+// o init do plugin (runtime do Go no guest) roda no start, não dentro do
+// prazo curto da primeira chamada de links
+func TestStartWarmsUp(t *testing.T) {
+	newEnv(t)
+	code, _ := os.ReadFile(wasm["links"])
+	p, err := newRuntime(sharedCache).start(Manifest{Name: "links", Links: true}, code, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.close()
+	if _, err := p.call("links", []byte(`{"rows":["x"]}`), 3*time.Millisecond); err != nil {
+		t.Fatalf("primeira chamada: %v", err)
+	}
+}

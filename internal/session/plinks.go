@@ -30,6 +30,7 @@ func (s *Session) linksKick() {
 	s.plMu.Lock()
 	defer s.plMu.Unlock()
 	s.plinks = nil
+	s.plGen++ // consulta em andamento ficou velha
 	if s.plTimer == nil {
 		s.plTimer = time.AfterFunc(linksDelay, s.linksRun)
 	} else {
@@ -44,6 +45,9 @@ func (s *Session) RefreshLinks() { s.linksKick() }
 // linksRun pergunta aos plugins pelos trechos da tela, descarta os que
 // caem sobre URL, nome de mídia ou caminho existente e manda ao front.
 func (s *Session) linksRun() {
+	s.plMu.Lock()
+	gen := s.plGen
+	s.plMu.Unlock()
 	runes := s.scr.VisibleRunes()
 	rows := make([]string, len(runes))
 	for y, r := range runes {
@@ -69,6 +73,10 @@ func (s *Session) linksRun() {
 		msg = append(msg, plinkMsg{h.Row, h.Col, h.Len})
 	}
 	s.plMu.Lock()
+	if gen != s.plGen { // a tela mudou durante a consulta: vale a próxima
+		s.plMu.Unlock()
+		return
+	}
 	s.plinks = keep
 	s.plMu.Unlock()
 	s.send(bridge.EncodeControl(map[string]any{"t": "plinks", "pane": s.o.Pane, "links": msg}))

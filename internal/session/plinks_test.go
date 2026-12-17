@@ -89,3 +89,50 @@ func TestRefreshLinksWithoutOutput(t *testing.T) {
 	s.RefreshLinks()
 	waitFor(t, "plinks com o plugin", func() bool { return k.hasControl(`"t":"plinks"`, `"col":4,"len":4`) })
 }
+
+// consulta lenta que termina depois de a tela mudar não grava trechos velhos
+func TestStaleLinksRunDropped(t *testing.T) {
+	k, o := newSink(), &opens{}
+	release := make(chan struct{})
+	started := make(chan struct{}, 10)
+	var mu sync.Mutex
+	calls := 0
+	links := func(rows []string) []hints.Hint {
+		mu.Lock()
+		calls++
+		n := calls
+		mu.Unlock()
+		if n == 1 {
+			started <- struct{}{}
+			<-release
+			return []hints.Hint{{Row: 0, Col: 4, Len: 4, Text: "https://t/velho", Kind: "url"}}
+		}
+		return nil
+	}
+	sh := `printf 'ver TK-1\n'; sleep 0.6; printf '\033[2J\033[Houtra coisa\n'; sleep 30`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", sh}, Cols: 40, Rows: 5, Out: k.out, Open: o.open, Links: links})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	go func() {
+		for {
+			select {
+			case <-time.After(20 * time.Millisecond):
+				s.Handle(bridge.ClientMsg{T: "ack", N: 100})
+			case <-release:
+				return
+			}
+		}
+	}()
+	<-started
+	waitFor(t, "tela nova", func() bool { return strings.Contains(s.Dump(), "outra coisa") })
+	time.Sleep(300 * time.Millisecond) // a consulta da tela nova já rodou
+	close(release)
+	time.Sleep(200 * time.Millisecond)
+	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Op: "open", Col: 5, Row: 0}})
+	time.Sleep(200 * time.Millisecond)
+	if got := o.all(); len(got) != 0 {
+		t.Fatalf("abriu link da tela velha: %v", got)
+	}
+}

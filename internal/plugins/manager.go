@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/chmenegatti/glazeminal/internal/hints"
 	"github.com/fsnotify/fsnotify"
@@ -24,6 +25,13 @@ import (
 const (
 	LinksTimeout   = 100 * time.Millisecond
 	CommandTimeout = 2 * time.Second
+)
+
+// Limites da resposta de links: resposta maior é descartada inteira; além
+// de MaxLinks trechos, o resto é ignorado.
+const (
+	MaxLinksOutput = 256 << 10
+	MaxLinks       = 512
 )
 
 // Options configura o Manager de uma janela.
@@ -58,6 +66,7 @@ type Manager struct {
 	o       Options
 	consent ConsentStore
 	rt      *runtime
+	loadMu  sync.Mutex // uma carga por vez: a última pedida lê a config mais nova
 
 	mu      sync.Mutex
 	cfg     map[string]map[string]string
@@ -84,6 +93,8 @@ func (m *Manager) Load() {
 }
 
 func (m *Manager) load() {
+	m.loadMu.Lock()
+	defer m.loadMu.Unlock()
 	m.mu.Lock()
 	m.loaded = true
 	cfg, denied := m.cfg, maps(m.denied)
@@ -240,6 +251,11 @@ func (m *Manager) Links(rows []string) []hints.Hint {
 	m.mu.Unlock()
 	var out []hints.Hint
 	var in []byte
+	width := make([]int, len(rows)) // colunas de cada linha
+	for i, r := range rows {
+		width[i] = utf8.RuneCountInString(r)
+	}
+	taken := map[int][]bool{} // colunas já com trecho, por linha
 	for _, p := range ps {
 		if !p.man.Links {
 			continue
@@ -252,6 +268,9 @@ func (m *Manager) Links(rows []string) []hints.Hint {
 			m.failed(p, err, true)
 			continue
 		}
+		if len(b) > MaxLinksOutput {
+			continue
+		}
 		var res struct {
 			Links []struct {
 				Row, Col, Len int
@@ -262,15 +281,24 @@ func (m *Manager) Links(rows []string) []hints.Hint {
 			continue
 		}
 		for _, l := range res.Links {
-			if l.Row < 0 || l.Row >= len(rows) || l.Col < 0 || l.Len <= 0 || !okScheme(l.URL) {
+			if len(out) >= MaxLinks {
+				break
+			}
+			if l.Row < 0 || l.Row >= len(rows) || l.Col < 0 || l.Len <= 0 || l.Len > width[l.Row]-l.Col || !okScheme(l.URL) {
 				continue
 			}
-			h := hints.Hint{Row: l.Row, Col: l.Col, Len: l.Len, Text: l.URL, Kind: "url"}
-			if !slices.ContainsFunc(out, func(o hints.Hint) bool {
-				return o.Row == h.Row && h.Col < o.Col+o.Len && o.Col < h.Col+h.Len
-			}) {
-				out = append(out, h)
+			t := taken[l.Row]
+			if t == nil {
+				t = make([]bool, width[l.Row])
+				taken[l.Row] = t
 			}
+			if slices.Contains(t[l.Col:l.Col+l.Len], true) {
+				continue
+			}
+			for i := l.Col; i < l.Col+l.Len; i++ {
+				t[i] = true
+			}
+			out = append(out, hints.Hint{Row: l.Row, Col: l.Col, Len: l.Len, Text: l.URL, Kind: "url"})
 		}
 	}
 	return out

@@ -61,7 +61,21 @@ func (r *runtime) start(man Manifest, code []byte, cfg map[string]string) (*plug
 		cp.Close(ctx)
 		return nil, fmt.Errorf("não iniciou: %v", err)
 	}
-	return &plugin{man: man, cp: cp, inst: inst}, nil
+	p := &plugin{man: man, cp: cp, inst: inst}
+	// a primeira chamada inicia o runtime do guest (Go: ~25× uma chamada
+	// comum): roda aqui, com folga, e não no prazo curto dos links
+	fn, in := "links", []byte(`{"rows":[]}`)
+	if !man.Links {
+		fn, in = "command", []byte(`{"id":"","selection":""}`)
+	}
+	if _, err := p.call(fn, in, CommandTimeout); err != nil {
+		var fe *fatalError
+		if errors.As(err, &fe) {
+			p.close()
+			return nil, fmt.Errorf("não iniciou: %v", err)
+		}
+	}
+	return p, nil
 }
 
 // call chama a função fn com tempo máximo d.
