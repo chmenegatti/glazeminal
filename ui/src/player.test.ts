@@ -356,3 +356,68 @@ describe('tela de vídeo', () => {
     expect(sent).toContainEqual({ t: 'player-track', n: 0 });
   });
 });
+
+describe('YouTube na tela', () => {
+  const YT = 'https://www.youtube-nocookie.com';
+  const link = 'https://youtu.be/aqz-KE-bpKQ';
+  const Y = (o: Partial<PlayerState> = {}) => st({
+    source: 'video', live: false, station: null, analyse: false, title: 'YouTube', status: 'loading', play: 1, url: '',
+    video: { kind: 'youtube', url: link, id: 'aqz-KE-bpKQ', start: 0 }, ...o,
+  });
+  const frame = () => $('.pl-screen iframe') as HTMLIFrameElement;
+  const fake = () => {
+    const win = { postMessage: vi.fn() };
+    Object.defineProperty(frame(), 'contentWindow', { value: win, configurable: true });
+    return win;
+  };
+  const from = (win: unknown, data: unknown) =>
+    window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(data), origin: YT, source: win as Window }));
+
+  it('monta o iframe e deixa <video>/<audio> sem som', () => {
+    w.update(st({ play: 1, url: 'radio/x', status: 'loading' }));
+    w.update(Y({ play: 2 }));
+    expect(frame().src).toContain('/embed/aqz-KE-bpKQ?');
+    expect(audio().getAttribute('src')).toBeNull();
+    expect(($('.pl-video') as HTMLVideoElement).getAttribute('src')).toBeNull();
+    w.update(st({ play: 3, url: 'radio/y', status: 'loading' }));
+    expect(frame()).toBeNull();
+  });
+
+  it('título, estado e comandos', () => {
+    w.update(Y());
+    const win = fake();
+    from(win, { event: 'onReady' });
+    from(win, { event: 'infoDelivery', info: { playerState: 1, videoData: { title: 'Big Buck' } } });
+    expect(sent).toContainEqual({ t: 'player-title', text: 'Big Buck' });
+    expect(sent).toContainEqual({ t: 'player-status', text: 'playing' });
+    expect(win.postMessage).toHaveBeenCalledWith('{"event":"command","func":"playVideo","args":[]}', YT);
+    w.update(Y({ status: 'playing' }));
+    expect(key(' ')).toBe(true);
+    expect(win.postMessage).toHaveBeenCalledWith('{"event":"command","func":"pauseVideo","args":[]}', YT);
+    w.command({ cmd: 'volume', value: 0.3 });
+    expect(win.postMessage).toHaveBeenCalledWith('{"event":"command","func":"setVolume","args":[30]}', YT);
+  });
+
+  it('incorporação bloqueada: aviso e abrir no navegador', () => {
+    w.update(Y());
+    const win = fake();
+    from(win, { event: 'onError', info: 150 });
+    expect(sent).toContainEqual({ t: 'player-status', text: 'blocked' });
+    w.update(Y({ status: 'error', error: 'Este vídeo não toca aqui.' }));
+    expect($('.pl-screen').textContent).toContain('Este vídeo não toca aqui.');
+    click('[data-act=yt-open]');
+    expect(sent).toContainEqual({ t: 'open', text: link, kind: 'url' });
+    from(win, { event: 'onError', info: 5 });
+    expect(sent).toContainEqual({ t: 'player-status', text: 'error' });
+  });
+
+  it('clique no iframe devolve o teclado ao terminal', async () => {
+    w.update(Y());
+    frame().focus();
+    Object.defineProperty(document, 'activeElement', { value: frame(), configurable: true });
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((r) => requestAnimationFrame(() => r(0)));
+    delete (document as unknown as { activeElement?: unknown }).activeElement;
+    expect(focusTerm).toBe(1);
+  });
+});

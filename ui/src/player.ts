@@ -3,6 +3,7 @@
 // devolve comandos e o estado real do áudio. Visual próprio, no espírito
 // dos players de mesa dos anos 90 — sem imitar nenhum.
 
+import { YouTubeFrame, type YTEvent } from './youtube';
 import { bars } from './spectrum';
 
 export interface StationView {
@@ -67,6 +68,12 @@ export class PlayerWidget {
   private vid = el('video', 'pl-video');
   private tv = el('div', 'pl-tv');
   private screen = el('div', 'pl-screen');
+  private yt = new YouTubeFrame(this.screen, (e) => this.onYT(e));
+  private ytPlaying = false;
+  private ytTime = 0;
+  private ytDur = 0;
+  private ytFor = '';
+  private blocked = el('div', 'pl-blocked');
   private lcdTitle = el('div', 'pl-title');
   private lcdTime = el('div', 'pl-time');
   private lcdMeta = el('div', 'pl-meta');
@@ -108,7 +115,8 @@ export class PlayerWidget {
     this.drag(tvBar);
     this.vid.preload = 'none';
     this.vid.setAttribute('playsinline', '');
-    this.screen.append(this.vid);
+    this.blocked.hidden = true;
+    this.screen.append(this.vid, this.blocked);
     this.tv.append(tvBar, this.screen);
     this.tv.hidden = true;
 
@@ -165,6 +173,7 @@ export class PlayerWidget {
     this.listen(this.vid);
     this.twin.preload = 'none';
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('blur', this.onBlur);
     document.body.appendChild(r);
   }
 
@@ -177,6 +186,50 @@ export class PlayerWidget {
   }
 
   private onResize = () => { if (this.s) this.layout(this.s); };
+
+  private isYT(s = this.s): boolean { return s?.source === 'video' && s.video?.kind === 'youtube'; }
+
+  // clicar no iframe leva o teclado para dentro dele: devolve ao terminal
+  private onBlur = () => {
+    const f = this.yt.iframe;
+    if (f && document.activeElement === f) requestAnimationFrame(() => this.onFocusTerminal());
+  };
+
+  private onYT(e: YTEvent): void {
+    switch (e.type) {
+      case 'state':
+        this.ytPlaying = e.state === 'playing';
+        if (e.state !== 'buffering') this.status(e.state);
+        break;
+      case 'time': this.ytTime = e.time; this.ytDur = e.duration; this.renderTime(); break;
+      case 'title': this.send({ t: 'player-title', text: e.title }); break;
+      case 'error': this.status([100, 101, 150, 153].includes(e.code) ? 'blocked' : 'error'); break;
+    }
+  }
+
+  /** YouTube: o iframe toca; sai dele ao trocar de fonte */
+  private updateYT(s: PlayerState): void {
+    for (const m of [this.audio, this.vid]) if (m.getAttribute('src')) { m.pause(); m.removeAttribute('src'); }
+    this.twinStop();
+    const v = s.video!;
+    const blocked = s.status === 'error';
+    this.blocked.hidden = !blocked;
+    if (blocked) {
+      const b = btn('yt-open', 'Abrir no navegador', 'Abrir no navegador');
+      this.blocked.replaceChildren(el('p', '', s.error), b);
+      this.yt.stop();
+      return;
+    }
+    if (s.status === 'stopped') { this.yt.stop(); this.ytPlaying = false; return; }
+    const key = `${s.play}`;
+    if (s.status === 'loading' && s.play !== this.lastPlay && this.ytFor !== key) {
+      this.ytFor = key;
+      this.ytTime = 0; this.ytDur = 0; this.ytPlaying = false;
+      this.yt.load(v.id, v.start);
+      this.yt.setVolume(s.ui.volume);
+      this.yt.play(); // vai quando o player ficar pronto
+    }
+  }
 
   /** foco de teclado do player, com contorno no visor para ficar à vista */
   private setFocus(on: boolean): void {
@@ -228,10 +281,14 @@ export class PlayerWidget {
     if (s.ui.x !== null && s.ui.y !== null && !this.filling(s)) this.place(s.ui.x, s.ui.y);
     if (!prev || prev.ui.volume !== s.ui.volume) this.setVolume(s.ui.volume, false);
 
+    if (!this.isYT(s) && this.yt.iframe) { this.yt.destroyFrame(); this.ytFor = ''; this.ytPlaying = false; }
+    if (!this.isYT(s)) this.blocked.hidden = true;
     const a = this.media();
     const other = a === this.vid ? this.audio : this.vid;
     if (other.getAttribute('src')) { other.pause(); other.removeAttribute('src'); }
-    if (s.status === 'stopped' || s.status === 'error') {
+    if (this.isYT(s)) {
+      this.updateYT(s);
+    } else if (s.status === 'stopped' || s.status === 'error') {
       if (a.getAttribute('src')) { a.pause(); a.removeAttribute('src'); }
       this.twinStop();
     } else if (s.play !== this.lastPlay && s.status === 'loading' && s.url) {
@@ -286,10 +343,9 @@ export class PlayerWidget {
 
   /** comando do MPRIS (teclas de mídia, GNOME) */
   command(c: { cmd: string; value?: number }): void {
-    const a = this.media();
     switch (c.cmd) {
-      case 'play': if (a.getAttribute('src')) void a.play()?.catch(() => {}); else this.resume(); break;
-      case 'pause': a.pause(); break;
+      case 'play': this.doPlay(); break;
+      case 'pause': if (this.isYT()) this.yt.pause(); else this.media().pause(); break;
       case 'toggle': this.toggle(); break;
       case 'volume': if (typeof c.value === 'number') this.setVolume(c.value, false); break;
     }
@@ -319,7 +375,9 @@ export class PlayerWidget {
     this.audio.pause();
     this.vid.pause();
     this.twin.pause();
+    this.yt.destroy();
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('blur', this.onBlur);
     this.root.remove();
     void this.ctx?.close();
   }
@@ -347,8 +405,9 @@ export class PlayerWidget {
       case 'prev': this.send({ t: 'player-prev' }); break;
       case 'next': this.send({ t: 'player-next' }); break;
       case 'stop': this.send({ t: 'player-stop' }); break;
-      case 'play': { const m = this.media(); if (m.getAttribute('src')) void m.play()?.catch(() => {}); else this.resume(); break; }
-      case 'pause': this.media().pause(); break;
+      case 'play': this.doPlay(); break;
+      case 'pause': if (this.isYT()) this.yt.pause(); else this.media().pause(); break;
+      case 'yt-open': if (this.s?.video) this.send({ t: 'open', text: this.s.video.url, kind: 'url' }); break;
       case 'tv-1x': case 'tv-2x': case 'tv-fill':
         this.send({ t: 'player-ui', player: { videoSize: a.slice(3) } }); break;
       case 'toggle': this.toggle(); break;
@@ -378,7 +437,17 @@ export class PlayerWidget {
     else if ((s.source === 'folder' || s.source === 'video') && (s.tracks.length || s.video)) this.send({ t: 'player-track', n: s.tracks.length ? s.index : 0 });
   }
 
+  private doPlay(): void {
+    if (this.isYT() && this.yt.iframe && this.s?.status !== 'error') { this.yt.play(); return; }
+    const m = this.media();
+    if (m.getAttribute('src')) void m.play()?.catch(() => {}); else this.resume();
+  }
+
   private toggle(): void {
+    if (this.isYT() && this.yt.iframe && this.s?.status !== 'error') {
+      if (this.ytPlaying) this.yt.pause(); else this.yt.play();
+      return;
+    }
     const a = this.media();
     if (!a.getAttribute('src')) { this.resume(); return; }
     if (a.paused) void a.play()?.catch(() => {}); else a.pause();
@@ -398,6 +467,7 @@ export class PlayerWidget {
     v = Math.round(Math.min(1, Math.max(0, v)) * 100) / 100;
     this.audio.volume = v;
     this.vid.volume = v;
+    this.yt.setVolume(v);
     this.vol.value = String(v);
     if (save) this.send({ t: 'player-ui', player: { volume: v } });
   }
@@ -442,6 +512,10 @@ export class PlayerWidget {
     if (!s) return;
     if (s.status === 'error') { this.lcdTime.textContent = '--:--'; return; }
     if (s.live && s.source === 'radio') { this.lcdTime.textContent = TXT.live; return; }
+    if (this.isYT(s)) {
+      this.lcdTime.textContent = clock(this.ytTime) + (this.ytDur > 0 ? ` / ${clock(this.ytDur)}` : '');
+      return;
+    }
     const a = this.media();
     if (s.source === 'video' && a.duration === Infinity) { this.lcdTime.textContent = TXT.live; return; }
     this.lcdTime.textContent = clock(a.currentTime) + (Number.isFinite(a.duration) ? ` / ${clock(a.duration)}` : '');
