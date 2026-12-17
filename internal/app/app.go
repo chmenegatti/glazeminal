@@ -63,6 +63,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	// origem para o espectro) e músicas por um registro próprio
 	ua := "Glazeminal/" + ver
 	music := &media.Registry{}
+	videos := &media.Registry{}
 	relay := &radio.Relay{UA: ua}
 	cat := &radio.Catalog{UA: ua}
 	var ws *workspace.Workspace
@@ -70,7 +71,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 		Send:   func(v any) { ws.SendControl(v) },
 		Search: cat.Search,
 		Click:  func(uuid string) { cat.Click(context.Background(), uuid) },
-		Relay:  relay, Music: music,
+		Relay:  relay, Music: music, Videos: videos,
 		Store: player.Store{Path: filepath.Join(state.Dir(), "player.json")},
 		MPRIS: func(c mpris.Controller) (player.MPRISServer, error) {
 			addr, err := notify.SessionAddress()
@@ -116,7 +117,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 			log.Printf("glazeminal: vigiar %s: %v", dir, err)
 		}
 	}()
-	routes := map[string]http.Handler{"media": reg, "music": music, "radio": relay}
+	routes := map[string]http.Handler{"media": reg, "music": music, "radio": relay, "video": videos}
 	srv, err := bridge.NewServer(Assets(), routes, func(c *bridge.Conn) {
 		// a primeira conexão e as de página recarregada ligam o front às
 		// mesmas sessões; o primeiro resize cria a primeira aba

@@ -195,3 +195,20 @@ func TestOSC7777PlayAndRadio(t *testing.T) {
 		t.Fatalf("%q", radios)
 	}
 }
+
+func TestOSC7777Video(t *testing.T) {
+	enc := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+	var got []string
+	s := New(80, 24, Options{GlzToken: "seg", Event: func(e Event) {
+		if ev, ok := e.(EvVideo); ok {
+			got = append(got, ev.Target)
+		}
+	}})
+	s.Write([]byte("\x1b]7777;glz=seg;video;" + enc("/v/a b.mp4") + "\x07"))
+	s.Write([]byte("\x1b]7777;glz=seg;video;" + enc("https://youtu.be/aqz-KE-bpKQ") + "\x07"))
+	s.Write([]byte("\x1b]7777;glz=seg;video;" + enc("rel.mp4") + "\x07"))
+	s.Write([]byte("\x1b]7777;glz=errada;video;" + enc("/v/x.mp4") + "\x07"))
+	if len(got) != 2 || got[0] != "/v/a b.mp4" || got[1] != "https://youtu.be/aqz-KE-bpKQ" {
+		t.Fatalf("%q", got)
+	}
+}

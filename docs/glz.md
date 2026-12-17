@@ -41,6 +41,19 @@ glz radio jazz           # já busca "jazz" no Radio Browser
 glz radio notícias       # gêneros em português valem (notícias, clássica, eletrônica…)
 ```
 
+## `glz video`
+
+```sh
+glz video palestra.mp4                       # toca o vídeo; ⏮ ⏭ andam pela pasta
+glz video ~/Vídeos                           # a pasta, em ordem de nome
+glz video https://youtu.be/aqz-KE-bpKQ?t=90  # YouTube, começando em 1:30
+glz video https://exemplo.com/live.m3u8      # link direto (mp4, webm, m3u8, mkv, mov)
+```
+
+Abre o player com a tela `GLAZEMINAL TV` encaixada em cima. Arquivos: MP4, WebM, MKV, MOV, M4V e OGV (o que o GStreamer da máquina decodificar). YouTube toca pelo player oficial de incorporação (pode ter anúncio; vídeos com incorporação bloqueada mostram **Abrir no navegador**). Vimeo e outros sites não tocam aqui. Na tela: **1×** e **2×** mudam o tamanho, **⛶** ocupa a área do terminal.
+
+**Sem o `glz`:** Ctrl+clique num caminho de vídeo (ou `file://`) abre no player. Ctrl+clique num link do YouTube continua abrindo no navegador.
+
 ## O mini-player
 
 Fica flutuando por cima do terminal (arraste pela alça `GLAZEMINAL FM`) e lembra a posição, o volume e se está encolhido. Também abre por **Ctrl+Shift+M** (mostra/esconde sem parar o som), pelo menu ≡ → Player e pela paleta de comandos.
@@ -67,6 +80,9 @@ As teclas de mídia do teclado e o controle de mídia do GNOME também mandam no
 | `glz: nenhuma imagem em …` | pasta sem imagens |
 | `glz: não é uma música: …` | `glz play` com arquivo que não é música |
 | `glz: nenhuma música em …` | `glz play` com pasta sem músicas |
+| `glz: não é um vídeo: …` | `glz video` com arquivo que não é vídeo |
+| `glz: nenhum vídeo em …` | `glz video` com pasta sem vídeos |
+| `glz: link não suportado: …` | `glz video` com link que não é do YouTube nem link direto de vídeo |
 
 ## Como funciona e limites
 

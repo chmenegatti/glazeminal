@@ -123,3 +123,38 @@ func TestGlzPlayAndRadioReachSession(t *testing.T) {
 		return len(plays) == 1 && plays[0] == p && len(radios) == 1 && radios[0] == "jazz"
 	})
 }
+
+func TestOpenVideoGoesToPlayer(t *testing.T) {
+	k, o, vids := newSink(), &opens{}, &shows{}
+	dir := t.TempDir()
+	mp4 := filepath.Join(dir, "filme.mp4")
+	os.WriteFile(mp4, nil, 0o644)
+	s, err := Start(Options{Cmd: []string{"sleep", "30"}, Dir: dir, Cols: 40, Rows: 5, Out: k.out, Open: o.open, PlayVideo: vids.show})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Handle(bridge.ClientMsg{T: "open", Text: "filme.mp4", Kind: "path"})
+	s.Handle(bridge.ClientMsg{T: "open", Text: "https://youtu.be/aqz-KE-bpKQ", Kind: "url"})
+	waitFor(t, "player", func() bool { return len(vids.all()) == 1 })
+	if got := vids.all(); got[0] != mp4 {
+		t.Fatal(got)
+	}
+	if got := o.all(); !reflect.DeepEqual(got, []string{"https://youtu.be/aqz-KE-bpKQ"}) {
+		t.Fatalf("abridor: %v", got)
+	}
+	vids.err = errors.New("sem codec")
+	s.Handle(bridge.ClientMsg{T: "open", Text: "filme.mp4", Kind: "path"})
+	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "Não foi possível abrir: sem codec") })
+}
+
+func TestGlzVideoSequence(t *testing.T) {
+	k, vids := newSink(), &shows{}
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf '\\033]7777;glz=k;video;" + base64.StdEncoding.EncodeToString([]byte("https://youtu.be/aqz-KE-bpKQ")) + "\\033\\\\'; sleep 30"},
+		Cols: 40, Rows: 5, Out: k.out, GlzToken: "k", PlayVideo: vids.show})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "glz video", func() bool { return len(vids.all()) == 1 && vids.all()[0] == "https://youtu.be/aqz-KE-bpKQ" })
+}
