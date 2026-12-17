@@ -340,7 +340,7 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 	case "quicklook-close", "quicklook-open":
 		w.quicklookMsg(m)
 	case "player-toggle", "player-close", "player-search", "player-play", "player-track", "player-fav",
-		"player-next", "player-prev", "player-stop", "player-status", "player-ui":
+		"player-next", "player-prev", "player-stop", "player-status", "player-ui", "player-title":
 		if w.o.Player != nil {
 			w.o.Player.Handle(m)
 		}

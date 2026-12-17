@@ -96,3 +96,10 @@ func TestPaneGlzVideo(t *testing.T) {
 		return strings.Contains(s, `"source":"video"`) && strings.Contains(s, `"id":"aqz-KE-bpKQ"`)
 	})
 }
+
+func TestWorkspaceRoutesPlayerTitle(t *testing.T) {
+	w, l := newWSPlayer(t)
+	w.o.Player.PlayVideo("https://youtu.be/aqz-KE-bpKQ")
+	w.Handle(bridge.ClientMsg{T: "player-title", Text: "Big Buck"})
+	waitCtrl(t, "título do YouTube", func() bool { return strings.Contains(l.lastPlayer(), `"title":"Big Buck"`) })
+}
