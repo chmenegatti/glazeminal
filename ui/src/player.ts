@@ -75,7 +75,7 @@ export class PlayerWidget {
   private analyser?: AnalyserNode;
   private wired = false;
   private raf = 0;
-  private onDocDown = (e: MouseEvent) => { if (!this.root.contains(e.target as Node)) this.focused = false; };
+  private onDocDown = (e: MouseEvent) => { if (!this.root.contains(e.target as Node)) this.setFocus(false); };
 
   constructor(private send: (m: object) => void, private onFocusTerminal: () => void) {
     const r = this.root;
@@ -99,7 +99,11 @@ export class PlayerWidget {
     this.vol.min = '0'; this.vol.max = '1'; this.vol.step = '0.01';
     this.vol.tabIndex = -1;
     this.vol.addEventListener('input', () => this.setVolume(Number(this.vol.value), false));
-    this.vol.addEventListener('change', () => this.send({ t: 'player-ui', player: { volume: Number(this.vol.value) } }));
+    this.vol.addEventListener('change', () => {
+      this.send({ t: 'player-ui', player: { volume: Number(this.vol.value) } });
+      this.vol.blur();
+      this.onFocusTerminal(); // arrastar o volume não leva o teclado
+    });
     ctrl.append(btn('prev', '⏮', 'Anterior'), btn('play', '▶', 'Tocar'), btn('pause', '⏸', 'Pausar'),
       btn('stop', '⏹', 'Parar'), btn('next', '⏭', 'Próxima'), this.vol, btn('list', 'LISTA', 'Lista e busca'));
 
@@ -125,9 +129,9 @@ export class PlayerWidget {
 
     r.addEventListener('mousedown', (e) => {
       const t = e.target as HTMLElement;
-      if (t === this.search) return; // a busca recebe o foco de verdade
+      if (t === this.search || t === this.vol) return; // busca e volume recebem o mouse de verdade
       e.preventDefault(); // o resto não tira o foco do terminal
-      if (t.closest('.pl-lcd, .pl-drawer')) this.focused = true;
+      if (t.closest('.pl-lcd, .pl-drawer')) this.setFocus(true);
     });
     r.addEventListener('click', (e) => this.onClick(e));
     document.addEventListener('mousedown', this.onDocDown, true);
@@ -138,9 +142,15 @@ export class PlayerWidget {
 
   get hasFocus(): boolean { return this.focused; }
 
+  /** foco de teclado do player, com contorno no visor para ficar à vista */
+  private setFocus(on: boolean): void {
+    this.focused = on;
+    this.root.classList.toggle('focused', on);
+  }
+
   private listen(a: HTMLAudioElement): void {
     a.preload = 'none';
-    a.addEventListener('playing', () => this.status('playing'));
+    a.addEventListener('playing', () => { void this.ctx?.resume(); this.status('playing'); });
     a.addEventListener('pause', () => { if (a.getAttribute('src') && !a.ended) this.status('paused'); });
     a.addEventListener('ended', () => this.status('ended'));
     a.addEventListener('error', () => { if (a.getAttribute('src')) this.status('error'); });
@@ -179,7 +189,10 @@ export class PlayerWidget {
       if (!s.analyse && this.wired) this.freshAudio();
       this.wireAnalyser(s.analyse);
       this.audio.src = s.url;
-      void this.audio.play()?.catch(() => {});
+      // autoplay barrado: fica pausado, e o ▶ (um clique) destrava
+      void this.audio.play()?.catch((e: unknown) => {
+        if ((e as { name?: string })?.name === 'NotAllowedError') this.status('paused');
+      });
     }
     this.lastPlay = s.play;
 
@@ -214,6 +227,7 @@ export class PlayerWidget {
       case 'ArrowDown': this.nudgeVolume(-0.05); return true;
       case 'Escape': this.leave(); return true;
     }
+    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) this.setFocus(false); // a tecla segue para o terminal
     return false;
   }
 
@@ -284,7 +298,7 @@ export class PlayerWidget {
   }
 
   private leave(): void {
-    this.focused = false;
+    this.setFocus(false);
     this.onFocusTerminal();
   }
 
@@ -421,6 +435,9 @@ export class PlayerWidget {
         this.analyser.fftSize = 2048;
         this.analyser.connect(this.ctx.destination);
       }
+      // contexto suspenso (sem gesto): ligado ao analisador o som sairia mudo;
+      // toca sem espectro e tenta de novo no próximo item
+      if (this.ctx.state !== 'running') { void this.ctx.resume(); return; }
       this.ctx.createMediaElementSource(this.audio).connect(this.analyser!);
       this.wired = true;
     } catch {

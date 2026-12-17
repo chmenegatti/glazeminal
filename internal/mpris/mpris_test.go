@@ -199,3 +199,17 @@ func TestMPRISMetadataReplaced(t *testing.T) {
 		t.Fatalf("duração velha: %v", md)
 	}
 }
+
+// conexão caída não derruba o processo: Update devolve o erro
+func TestMPRISUpdateAfterBusGone(t *testing.T) {
+	addr := privateBus(t)
+	s, err := Start(addr, &fakeCtl{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.conn.Close()
+	if err := s.Update(State{Status: "Playing", Title: "X", Track: 1}); err == nil {
+		t.Fatal("sem erro")
+	}
+	s.Close()
+}

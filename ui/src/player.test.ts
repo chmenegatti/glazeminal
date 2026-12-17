@@ -194,3 +194,51 @@ describe('PlayerWidget', () => {
     expect(sent).toContainEqual({ t: 'player-ui', player: { repeat: 'all' } });
   });
 });
+
+describe('revisão final', () => {
+  const down = (s: string) => {
+    const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    $(s).dispatchEvent(ev);
+    return ev;
+  };
+
+  it('volume aceita o mouse e devolve o foco ao terminal', () => {
+    w.update(st());
+    expect(down('.pl-vol').defaultPrevented).toBe(false);
+    $('.pl-vol').dispatchEvent(new Event('change'));
+    expect(focusTerm).toBe(1);
+  });
+
+  it('foco do player aparece e sai na primeira tecla que ele não usa', () => {
+    w.update(st());
+    down('.pl-lcd');
+    expect($('.player').classList.contains('focused')).toBe(true);
+    expect(key('g')).toBe(false);
+    expect(w.hasFocus).toBe(false);
+    expect($('.player').classList.contains('focused')).toBe(false);
+  });
+
+  it('autoplay barrado vira pausado', async () => {
+    play.mockImplementation(() => Promise.reject(new DOMException('x', 'NotAllowedError')));
+    w.update(st({ status: 'loading', play: 1, url: 'radio/x' }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toContainEqual({ t: 'player-status', text: 'paused' });
+  });
+});
+
+describe('Web Audio sem gesto', () => {
+  it('contexto suspenso: não liga o <audio> ao analisador', () => {
+    const src = vi.fn(() => ({ connect: vi.fn() }));
+    class FakeAC {
+      state = 'suspended'; destination = {};
+      createAnalyser() { return { fftSize: 0, frequencyBinCount: 8, connect: vi.fn(), getByteFrequencyData: vi.fn() }; }
+      createMediaElementSource = src;
+      resume() { return Promise.resolve(); }
+      close() { return Promise.resolve(); }
+    }
+    (window as unknown as { AudioContext: unknown }).AudioContext = FakeAC;
+    w.update(st({ status: 'loading', play: 1, url: 'radio/x' }));
+    expect(src).not.toHaveBeenCalled();
+    delete (window as unknown as { AudioContext?: unknown }).AudioContext;
+  });
+});

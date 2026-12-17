@@ -28,7 +28,7 @@ const (
 
 // MPRISServer é o que o player usa do anúncio no D-Bus.
 type MPRISServer interface {
-	Update(mpris.State)
+	Update(mpris.State) error
 	Close()
 }
 
@@ -44,6 +44,9 @@ type Options struct {
 	Music *media.Registry
 	Store Store
 	MPRIS func(c mpris.Controller) (MPRISServer, error) // nil = sem MPRIS
+	// CheckURL confere o endereço de uma rádio HLS, que a página busca
+	// direto (sem o repasse); nil = não confere
+	CheckURL func(ctx context.Context, rawURL string) error
 }
 
 // StationView é a rádio como a tela a vê (com a marca de favorita).
@@ -236,6 +239,10 @@ func (p *Player) startLocked() {
 				p.o.Relay.Clear()
 			}
 			p.url, p.analyse = st.URL, false
+			if p.o.CheckURL != nil {
+				p.url = "" // só depois da guarda
+				go p.checkHLS(p.play, st.URL)
+			}
 		} else {
 			id := ""
 			if p.o.Relay != nil {
@@ -251,6 +258,27 @@ func (p *Player) startLocked() {
 		p.sub = ""
 	}
 	p.ensureMPRIS()
+}
+
+// checkHLS libera o endereço HLS para a página se a guarda aceitar; play
+// identifica o pedido (outro item escolhido no meio descarta a resposta).
+func (p *Player) checkHLS(play int, u string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := p.o.CheckURL(ctx, u)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.play != play || p.status != "loading" {
+		return
+	}
+	if err != nil {
+		p.status, p.errText = "error", errRadio
+	} else {
+		p.play++ // a página toca quando play muda com url
+		p.url = u
+	}
+	p.updateMPRIS()
+	p.sendLocked()
 }
 
 func trackName(n string) string { return strings.TrimSuffix(n, filepath.Ext(n)) }
@@ -304,7 +332,9 @@ func (p *Player) statusLocked(s string) {
 		p.failures = 0
 	case "ended":
 		if p.source != "folder" {
+			// rádio ao vivo não termina: o fluxo caiu
 			p.stopLocked()
+			p.status, p.errText = "error", errRadio
 			return
 		}
 		switch {
@@ -596,7 +626,10 @@ func (p *Player) updateMPRIS() {
 		st.CanPrev = p.index > 0 || p.saved.Repeat == "all"
 		st.Length = time.Duration(p.duration * float64(time.Second))
 	}
-	p.mp.Update(st)
+	if err := p.mp.Update(st); err != nil {
+		p.mp.Close()
+		p.mp = nil // o barramento caiu: registra de novo no próximo item
+	}
 }
 
 func (p *Player) views(list []radio.Station) []StationView {

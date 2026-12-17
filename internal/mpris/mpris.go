@@ -60,12 +60,12 @@ func (root) Quit() *dbus.Error  { return nil }
 // (fala com a tela) e não deve segurar o barramento.
 type player struct{ c Controller }
 
-func (p player) Next() *dbus.Error      { go p.c.Next(); return nil }
-func (p player) Previous() *dbus.Error  { go p.c.Previous(); return nil }
-func (p player) Pause() *dbus.Error     { go p.c.Pause(); return nil }
-func (p player) PlayPause() *dbus.Error { go p.c.PlayPause(); return nil }
-func (p player) Stop() *dbus.Error      { go p.c.Stop(); return nil }
-func (p player) Play() *dbus.Error      { go p.c.Play(); return nil }
+func (p player) Next() *dbus.Error            { go p.c.Next(); return nil }
+func (p player) Previous() *dbus.Error        { go p.c.Previous(); return nil }
+func (p player) Pause() *dbus.Error           { go p.c.Pause(); return nil }
+func (p player) PlayPause() *dbus.Error       { go p.c.PlayPause(); return nil }
+func (p player) Stop() *dbus.Error            { go p.c.Stop(); return nil }
+func (p player) Play() *dbus.Error            { go p.c.Play(); return nil }
 func (p player) SeekOffset(int64) *dbus.Error { return nil } // Seek no D-Bus
 func (p player) SetPosition(dbus.ObjectPath, int64) *dbus.Error {
 	return nil
@@ -151,10 +151,17 @@ func Start(addr string, c Controller) (*Server, error) {
 func (s *Server) Name() string { return s.name }
 
 // Update publica o estado; só as propriedades que mudaram emitem
-// PropertiesChanged.
-func (s *Server) Update(st State) {
+// PropertiesChanged. Erro = a conexão caiu (o barramento reiniciou): quem
+// chama larga este servidor e registra outro depois.
+func (s *Server) Update(st State) (err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	defer func() {
+		// o prop só tem SetMust, que entra em pânico se a emissão falha
+		if r := recover(); r != nil {
+			err = fmt.Errorf("mpris: %v", r)
+		}
+	}()
 	old, first := s.last, s.first
 	s.last, s.first = st, false
 	set := func(name string, v any) { s.props.SetMust(ifacePl, name, v) }
@@ -190,6 +197,7 @@ func (s *Server) Update(st State) {
 	if first || st.CanPrev != old.CanPrev {
 		set("CanGoPrevious", st.CanPrev)
 	}
+	return nil
 }
 
 // Close tira o player do barramento.

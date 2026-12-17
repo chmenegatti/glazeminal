@@ -43,7 +43,10 @@ type Catalog struct {
 	UA      string
 	Timeout time.Duration // por busca; 0 = 10 s
 
-	mu sync.Mutex
+	mu      sync.Mutex
+	found   bool                               // Base veio da descoberta (pode trocar)
+	bad     map[string]bool                    // servidores que falharam
+	servers func(ctx context.Context) []string // descoberta; nil = DNS
 }
 
 func (c *Catalog) timeout() time.Duration {
@@ -60,25 +63,78 @@ func (c *Catalog) client() *http.Client {
 	return http.DefaultClient
 }
 
-// base devolve o servidor, descobrindo-o na primeira vez.
+// base devolve o servidor, descobrindo-o na primeira vez (e de novo
+// depois que o escolhido falha), sem repetir um que já falhou.
 func (c *Catalog) base(ctx context.Context) string {
+	c.mu.Lock()
+	if c.Base != "" {
+		defer c.mu.Unlock()
+		return c.Base
+	}
+	discover := c.servers
+	c.mu.Unlock()
+	if discover == nil {
+		discover = dnsServers
+	}
+	list := discover(ctx) // fora da trava: DNS demora
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.Base != "" {
 		return c.Base
 	}
-	c.Base = fallbackServer
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, "all.api.radio-browser.info")
-	if err != nil || len(ips) == 0 {
-		return c.Base
+	pick := ""
+	for _, s := range list {
+		if !c.bad[s] {
+			pick = s
+			break
+		}
 	}
-	ip := ips[rand.IntN(len(ips))]
-	names, err := net.DefaultResolver.LookupAddr(ctx, ip.IP.String())
-	if err != nil || len(names) == 0 {
-		return c.Base
+	if pick == "" { // todos falharam: recomeça a volta
+		c.bad = nil
+		pick = fallbackServer
+		if len(list) > 0 {
+			pick = list[0]
+		}
 	}
-	c.Base = "https://" + strings.TrimSuffix(names[0], ".")
-	return c.Base
+	c.Base, c.found = pick, true
+	return pick
+}
+
+// failed marca o servidor como fora do ar; a próxima chamada escolhe outro.
+// Devolve se há outro para tentar (Base fixo pelo dono não troca).
+func (c *Catalog) failed(srv string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.found || c.Base != srv {
+		return false
+	}
+	if c.bad == nil {
+		c.bad = map[string]bool{}
+	}
+	c.bad[srv] = true
+	c.Base = ""
+	return true
+}
+
+// dnsServers: os servidores por trás de all.api.radio-browser.info, em ordem
+// sorteada, e o reserva no fim.
+func dnsServers(ctx context.Context) []string {
+	var out []string
+	ips, _ := net.DefaultResolver.LookupIPAddr(ctx, "all.api.radio-browser.info")
+	rand.Shuffle(len(ips), func(i, j int) { ips[i], ips[j] = ips[j], ips[i] })
+	for _, ip := range ips {
+		names, err := net.DefaultResolver.LookupAddr(ctx, ip.IP.String())
+		if err != nil || len(names) == 0 {
+			continue
+		}
+		if s := "https://" + strings.TrimSuffix(names[0], "."); !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	if !slices.Contains(out, fallbackServer) {
+		out = append(out, fallbackServer)
+	}
+	return out
 }
 
 type rbJSON struct {
@@ -96,7 +152,16 @@ type rbJSON struct {
 }
 
 func (c *Catalog) get(ctx context.Context, path string, q url.Values) (*http.Response, error) {
-	u := c.base(ctx) + path
+	srv := c.base(ctx)
+	resp, err := c.getFrom(ctx, srv, path, q)
+	if err != nil && ctx.Err() == nil && c.failed(srv) {
+		resp, err = c.getFrom(ctx, c.base(ctx), path, q) // mais uma vez, noutro servidor
+	}
+	return resp, err
+}
+
+func (c *Catalog) getFrom(ctx context.Context, srv, path string, q url.Values) (*http.Response, error) {
+	u := srv + path
 	if q != nil {
 		u += "?" + q.Encode()
 	}

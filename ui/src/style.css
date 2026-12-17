@@ -364,3 +364,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 }
 .pl-strip-title { flex: 1; min-width: 0; color: #7dff9b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-note { color: #7dff9b; }
+.player.focused .pl-lcd { outline: 1px solid #7dff9b; outline-offset: 1px; }
