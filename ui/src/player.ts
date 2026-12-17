@@ -19,12 +19,13 @@ export interface PlayerState {
   station: StationView | null; tracks: { name: string }[]; index: number;
   video?: VideoRef | null;
   results: StationView[]; searching: boolean; searchError: string; favorites: StationView[];
-  ui: { volume: number; x: number | null; y: number | null; collapsed: boolean; drawer: boolean; shuffle: boolean; repeat: 'off' | 'all' | 'one'; videoSize?: VideoSize };
+  ui: { volume: number; x: number | null; y: number | null; collapsed: boolean; drawer: boolean; shuffle: boolean; repeat: 'off' | 'all' | 'one'; videoSize?: VideoSize; videoW?: number; videoH?: number };
 }
 
-export type VideoSize = '1x' | '2x' | 'fill';
+export type VideoSize = '1x' | '2x' | 'fill' | 'custom';
 export interface VideoRef { kind: 'file' | 'direct' | 'youtube'; url: string; id: string; start: number }
 
+const MIN_W = 240, MIN_H = 135; // menor TV (o Go confere o mesmo)
 const BARS = 16;
 const TXT = {
   live: 'AO VIVO', searching: 'Buscando…', none: 'Nenhuma rádio encontrada.',
@@ -74,6 +75,8 @@ export class PlayerWidget {
   private ytDur = 0;
   private ytFor = '';
   private blocked = el('div', 'pl-blocked');
+  private grip2 = el('div', 'pl-resize', '◢');
+  private wasCustom = false;
   private lcdTitle = el('div', 'pl-title');
   private lcdTime = el('div', 'pl-time');
   private lcdMeta = el('div', 'pl-meta');
@@ -116,7 +119,9 @@ export class PlayerWidget {
     this.vid.preload = 'none';
     this.vid.setAttribute('playsinline', '');
     this.blocked.hidden = true;
-    this.screen.append(this.vid, this.blocked);
+    this.grip2.title = 'Redimensionar';
+    this.resizer(this.grip2);
+    this.screen.append(this.vid, this.blocked, this.grip2);
     this.tv.append(tvBar, this.screen);
     this.tv.hidden = true;
 
@@ -325,7 +330,8 @@ export class PlayerWidget {
     const size = isVideo ? (s.ui.videoSize ?? '1x') : '';
     this.tv.hidden = !isVideo;
     r.classList.toggle('video', isVideo);
-    for (const z of ['1x', '2x', 'fill']) r.classList.toggle(`tv-${z}`, size === z);
+    for (const z of ['1x', '2x', 'fill', 'custom']) r.classList.toggle(`tv-${z}`, size === z);
+    this.grip2.hidden = size === 'fill';
     for (const b of this.tv.querySelectorAll<HTMLElement>('[data-act^="tv-"]')) b.classList.toggle('on', b.dataset.act === `tv-${size}`);
     if (size === 'fill') {
       const term = document.getElementById('term')?.getBoundingClientRect();
@@ -338,12 +344,53 @@ export class PlayerWidget {
         this.screen.style.height = `${Math.max(120, box.height - rest)}px`;
       });
       this.wasFill = true;
-    } else if (this.wasFill) {
-      this.wasFill = false;
-      r.style.width = ''; this.screen.style.height = '';
-      if (s.ui.x !== null && s.ui.y !== null) this.place(s.ui.x, s.ui.y);
-      else { r.style.left = ''; r.style.top = ''; r.style.right = ''; r.style.bottom = ''; }
+    } else {
+      if (this.wasFill) {
+        this.wasFill = false;
+        r.style.width = ''; this.screen.style.height = '';
+        if (s.ui.x !== null && s.ui.y !== null) this.place(s.ui.x, s.ui.y);
+        else { r.style.left = ''; r.style.top = ''; r.style.right = ''; r.style.bottom = ''; }
+      }
+      if (size === 'custom' && s.ui.videoW && s.ui.videoH) {
+        // arrastado pela alça; nunca maior que a janela
+        r.style.width = `${Math.max(MIN_W, Math.min(s.ui.videoW, window.innerWidth))}px`;
+        this.screen.style.height = `${Math.max(MIN_H, Math.min(s.ui.videoH, window.innerHeight - 200))}px`;
+        this.wasCustom = true;
+      } else if (this.wasCustom) {
+        this.wasCustom = false;
+        r.style.width = ''; this.screen.style.height = '';
+      }
     }
+  }
+
+  /** alça ◢: largura do player e altura da tela de vídeo, livres */
+  private resizer(h: HTMLElement): void {
+    h.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = this.root, box = r.getBoundingClientRect();
+      const w0 = r.offsetWidth, h0 = this.screen.offsetHeight, rest = r.offsetHeight - h0;
+      let w = w0, hh = h0;
+      const move = (m: MouseEvent) => {
+        w = Math.round(Math.max(MIN_W, Math.min(w0 + m.clientX - e.clientX, window.innerWidth - box.left)));
+        hh = Math.round(Math.max(MIN_H, Math.min(h0 + m.clientY - e.clientY, window.innerHeight - box.top - rest)));
+        r.classList.remove('tv-1x', 'tv-2x');
+        r.classList.add('tv-custom');
+        r.style.width = `${w}px`;
+        this.screen.style.height = `${hh}px`;
+      };
+      const up = (m: MouseEvent) => {
+        move(m);
+        window.removeEventListener('mousemove', move);
+        window.removeEventListener('mouseup', up);
+        r.classList.remove('resizing');
+        this.send({ t: 'player-ui', player: { videoSize: 'custom', videoW: w, videoH: hh } });
+      };
+      r.classList.add('resizing'); // o iframe do YouTube não engole o mouse
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+    });
   }
 
   /** comando do MPRIS (teclas de mídia, GNOME) */

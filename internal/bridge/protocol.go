@@ -209,4 +209,6 @@ type PlayerMsg struct {
 	Shuffle   *bool    `json:"shuffle,omitempty"`
 	Repeat    *string  `json:"repeat,omitempty"`
 	VideoSize *string  `json:"videoSize,omitempty"`
+	VideoW    *float64 `json:"videoW,omitempty"` // tamanho custom: largura do player
+	VideoH    *float64 `json:"videoH,omitempty"` // e altura da tela de vídeo
 }
