@@ -130,3 +130,11 @@ func TestFindBareImageName(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// nomes com acento inteiros; nada de pedaço de nome (rias.png de férias.png)
+func TestFindBareImageNameUnicode(t *testing.T) {
+	hs := Find(rows("férias.png  /x/fotos/são.jpg  foto😀.png"))
+	if got := texts(hs); !slices.Equal(got, []string{"path:/x/fotos/são.jpg", "path:férias.png"}) {
+		t.Fatal(got)
+	}
+}

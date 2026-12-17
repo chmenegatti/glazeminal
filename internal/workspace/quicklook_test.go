@@ -129,3 +129,20 @@ func TestPaneEnvHasGlz(t *testing.T) {
 	re := regexp.MustCompile(`G=[A-Za-z0-9]{10,}=`)
 	waitFor(t, "senha no ambiente", func() bool { return re.MatchString(w.session(1).Dump()) })
 }
+
+// pedidos simultâneos: a última visualização mandada à tela é a do registro
+func TestShowImageConcurrentConsistent(t *testing.T) {
+	for range 30 {
+		w, l, reg, _, dir := newWSQuick(t)
+		var wg sync.WaitGroup
+		for _, n := range []string{"a.png", "b.png", "a.png", "b.png"} {
+			wg.Add(1)
+			go func() { defer wg.Done(); w.showImage(1, filepath.Join(dir, n)) }()
+		}
+		wg.Wait()
+		q := l.quicklooks()
+		if _, ok := reg.Item(q[len(q)-1].ID, 0); !ok {
+			t.Fatal("a tela ficou com uma visualização que o registro já esqueceu")
+		}
+	}
+}

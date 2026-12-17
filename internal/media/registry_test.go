@@ -66,3 +66,16 @@ func TestRegistryRejects(t *testing.T) {
 		t.Fatal("Clear")
 	}
 }
+
+func TestRegistryBMPType(t *testing.T) {
+	d := t.TempDir()
+	p := filepath.Join(d, "a.bmp")
+	os.WriteFile(p, []byte("BM"), 0o644)
+	var r Registry
+	id := r.Set(View{Items: []Item{{Path: p, Name: "a.bmp"}}})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest("GET", "/"+id+"/0", nil))
+	if ct := rec.Header().Get("Content-Type"); ct != "image/bmp" {
+		t.Fatalf("Content-Type %q", ct)
+	}
+}

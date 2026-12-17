@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Hint é um alvo na tela: linha, coluna inicial e largura em células.
@@ -26,9 +28,9 @@ var kinds = []struct {
 	re   *regexp.Regexp
 }{ // em ordem de prioridade: sobreposição fica com o primeiro
 	{"url", regexp.MustCompile(`(?:https?|file)://[^\s<>"'` + "`" + `]+|mailto:[^\s<>"'@]+@[^\s<>"']+`)},
-	{"path", regexp.MustCompile(`(?:~|\.{1,2})?/[\w.\-/~+@%]*[\w\-~+@%]|[\w.\-]+/[\w.\-/+@%]*[\w\-+@%]`)},
+	{"path", regexp.MustCompile(`(?:~|\.{1,2})?/[\p{L}\p{N}_.\-/~+@%]*[\p{L}\p{N}_\-~+@%]|[\p{L}\p{N}_.\-]+/[\p{L}\p{N}_.\-/+@%]*[\p{L}\p{N}_\-+@%]`)},
 	// nome solto de imagem (como o ls mostra): só com extensão de imagem
-	{"path", regexp.MustCompile(`[\w\-+@%][\w.\-+@%]*\.(?i:png|jpe?g|gif|webp|svg|bmp|ico|avif)`)},
+	{"path", regexp.MustCompile(`[\p{L}\p{N}_\-+@%][\p{L}\p{N}_.\-+@%]*\.(?i:png|jpe?g|gif|webp|svg|bmp|ico|avif)`)},
 	{"ip", regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b|\[[0-9a-fA-F:]+\](?::\d{1,5})?`)},
 	{"hash", regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)},
 }
@@ -118,9 +120,15 @@ func valid(kind, line string, a, e int) bool {
 	s := line[a:e]
 	switch kind {
 	case "path":
-		// nome solto (sem /): não pode seguir com mais nome (x.png.bak)
-		if !strings.Contains(s, "/") && e < len(line) && (line[e] == '.' || isWord(line[e])) {
-			return false
+		// nome solto (sem /): inteiro — nem pedaço do fim de outro nome
+		// (foto😀.png) nem começo de um maior (x.png.bak)
+		if !strings.Contains(s, "/") {
+			if e < len(line) && (line[e] == '.' || isWord(line[e])) {
+				return false
+			}
+			if r, _ := utf8.DecodeLastRuneInString(line[:a]); a > 0 && (r == '.' || r >= utf8.RuneSelf || unicode.IsLetter(r) || unicode.IsDigit(r)) {
+				return false
+			}
 		}
 	case "hash":
 		return strings.ContainsAny(s, "0123456789") && strings.ContainsAny(s, "abcdef")

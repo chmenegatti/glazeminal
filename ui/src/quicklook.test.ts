@@ -87,4 +87,16 @@ describe('QuickLookOverlay', () => {
     expect(document.body.textContent).toContain('1920×1080');
     o.destroy();
   });
+
+  it('clique na imagem ou no rodapé não tira o foco do terminal nem fecha', () => {
+    let closed = 0;
+    const o = new QuickLookOverlay(msg, () => {}, () => closed++);
+    for (const sel of ['.quicklook img', '.ql-bar']) {
+      const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      document.querySelector(sel)!.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+    }
+    expect(closed).toBe(0);
+    o.destroy();
+  });
 });
