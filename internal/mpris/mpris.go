@@ -166,18 +166,18 @@ func (s *Server) Update(st State) {
 		set("PlaybackStatus", status)
 	}
 	if first || st.Title != old.Title || st.Artist != old.Artist || st.ArtURL != old.ArtURL || st.Track != old.Track || st.Length != old.Length {
+		// todas as chaves sempre: o prop mescla o mapa novo no antigo, e
+		// uma chave omitida ficaria com o valor do item anterior
+		artist := []string{}
+		if st.Artist != "" {
+			artist = []string{st.Artist}
+		}
 		md := map[string]dbus.Variant{
 			"mpris:trackid": dbus.MakeVariant(dbus.ObjectPath(fmt.Sprintf("/org/glazeminal/track/%d", st.Track))),
 			"xesam:title":   dbus.MakeVariant(st.Title),
-		}
-		if st.Artist != "" {
-			md["xesam:artist"] = dbus.MakeVariant([]string{st.Artist})
-		}
-		if st.ArtURL != "" {
-			md["mpris:artUrl"] = dbus.MakeVariant(st.ArtURL)
-		}
-		if st.Length > 0 {
-			md["mpris:length"] = dbus.MakeVariant(st.Length.Microseconds())
+			"xesam:artist":  dbus.MakeVariant(artist),
+			"mpris:artUrl":  dbus.MakeVariant(st.ArtURL),
+			"mpris:length":  dbus.MakeVariant(st.Length.Microseconds()),
 		}
 		set("Metadata", md)
 	}

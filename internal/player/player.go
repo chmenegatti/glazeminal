@@ -450,8 +450,8 @@ func (p *Player) OpenSearch(q string) {
 		p.prepareShow(false) // a busca é a de q
 	}
 	p.focusSearch, p.query = true, q
-	p.saved.Drawer = true
-	p.o.Store.Update(func(v *Saved) { v.Drawer = true })
+	p.saved.Drawer, p.saved.Collapsed = true, false // a busca precisa aparecer
+	p.o.Store.Update(func(v *Saved) { v.Drawer, v.Collapsed = true, false })
 	p.startSearch(q)
 	p.sendLocked()
 }

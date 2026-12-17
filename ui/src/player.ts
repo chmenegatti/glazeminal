@@ -347,9 +347,17 @@ export class PlayerWidget {
   private renderLCD(): void {
     const s = this.s!;
     const title = s.status === 'error' ? s.error : (s.title || '—');
-    this.lcdTitle.textContent = s.sub ? `${title} · ${s.sub}` : title;
-    this.lcdTitle.title = this.lcdTitle.textContent;
-    this.stripTitle.textContent = this.lcdTitle.textContent;
+    const text = s.sub ? `${title} · ${s.sub}` : title;
+    const span = el('span', '', text);
+    this.lcdTitle.replaceChildren(span);
+    this.lcdTitle.title = text;
+    this.stripTitle.textContent = text;
+    // rola só o que não cabe, e só o que falta
+    requestAnimationFrame(() => {
+      const over = span.scrollWidth - this.lcdTitle.clientWidth;
+      this.lcdTitle.classList.toggle('scroll', over > 0);
+      this.lcdTitle.style.setProperty('--pl-over', `${-Math.max(0, over)}px`);
+    });
     const st = s.station;
     const meta = st && s.source === 'radio'
       ? [st.codec, st.bitrate ? `${st.bitrate} kbps` : '', st.countryCode].filter(Boolean).join(' · ')
