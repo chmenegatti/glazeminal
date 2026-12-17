@@ -28,6 +28,12 @@ type EvCommandStart struct{ Token string }
 // EvShowImage (OSC 7777;glz=…;show;<base64>) pede a visualização rápida
 // de uma imagem; só sai com a senha do glz do painel (Options.GlzToken).
 type EvShowImage struct{ Path string }
+
+// EvPlay (verbo play) pede o player com a pasta da música Path; EvRadio
+// (verbo radio) pede o player com a busca de rádios em Query.
+type EvPlay struct{ Path string }
+type EvRadio struct{ Query string }
+
 type EvCommandEnd struct {
 	Exit  int
 	Token string
@@ -41,6 +47,8 @@ func (EvCwd) isEvent()           {}
 func (EvClipboard) isEvent()     {}
 func (EvColorsChanged) isEvent() {}
 func (EvShowImage) isEvent()     {}
+func (EvPlay) isEvent()          {}
+func (EvRadio) isEvent()         {}
 
 // Palette tem as 256 cores indexadas e as cores padrão, em 0xRRGGBB.
 type Palette struct {
@@ -434,12 +442,21 @@ func (s *Screen) glzOSC(arg string) {
 	if !ok || subtle.ConstantTimeCompare([]byte(tok), []byte(s.o.GlzToken)) != 1 {
 		return
 	}
-	if parts[1] != "show" {
+	arg2, err := base64.StdEncoding.DecodeString(parts[2])
+	if err != nil {
 		return
 	}
-	p, err := base64.StdEncoding.DecodeString(parts[2])
-	if err != nil || len(p) == 0 || p[0] != '/' {
-		return
+	switch parts[1] {
+	case "show", "play":
+		if len(arg2) == 0 || arg2[0] != '/' {
+			return
+		}
+		if parts[1] == "show" {
+			s.emit(EvShowImage{Path: string(arg2)})
+		} else {
+			s.emit(EvPlay{Path: string(arg2)})
+		}
+	case "radio":
+		s.emit(EvRadio{Query: string(arg2)})
 	}
-	s.emit(EvShowImage{Path: string(p)})
 }

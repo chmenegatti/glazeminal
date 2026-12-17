@@ -170,3 +170,28 @@ func TestOSC7777Show(t *testing.T) {
 	}})
 	s2.Write([]byte("\x1b]7777;glz=;show;" + b64 + "\x07"))
 }
+
+func TestOSC7777PlayAndRadio(t *testing.T) {
+	enc := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+	var plays, radios []string
+	s := New(80, 24, Options{GlzToken: "seg", Event: func(e Event) {
+		switch ev := e.(type) {
+		case EvPlay:
+			plays = append(plays, ev.Path)
+		case EvRadio:
+			radios = append(radios, ev.Query)
+		}
+	}})
+	s.Write([]byte("\x1b]7777;glz=seg;play;" + enc("/m/a b.mp3") + "\x07"))
+	s.Write([]byte("\x1b]7777;glz=seg;play;" + enc("rel.mp3") + "\x07"))
+	s.Write([]byte("\x1b]7777;glz=errada;play;" + enc("/m/x.mp3") + "\x07"))
+	s.Write([]byte("\x1b]7777;glz=seg;radio;" + enc("rock anos 80") + "\x1b\\"))
+	s.Write([]byte("\x1b]7777;glz=seg;radio;\x07"))
+	s.Write([]byte("\x1b]7777;glz=errada;radio;" + enc("x") + "\x07"))
+	if len(plays) != 1 || plays[0] != "/m/a b.mp3" {
+		t.Fatalf("%q", plays)
+	}
+	if len(radios) != 2 || radios[0] != "rock anos 80" || radios[1] != "" {
+		t.Fatalf("%q", radios)
+	}
+}
