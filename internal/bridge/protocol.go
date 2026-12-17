@@ -148,6 +148,8 @@ type ClientMsg struct {
 	In    bool         `json:"in,omitempty"`
 	Kind  string       `json:"kind,omitempty"` // t:"open": url ou path
 	Link  int          `json:"link,omitempty"` // t:"open-at": id OSC 8 da célula no front
+	// t:"player-ui" e "player-status": campos do mini-player (nil = não mudou)
+	Player *PlayerMsg `json:"player,omitempty"`
 
 	// t:"action"
 	Action string  `json:"action,omitempty"`
@@ -192,4 +194,18 @@ func ParseClientMsg(b []byte) (ClientMsg, error) {
 	var m ClientMsg
 	err := json.Unmarshal(b, &m)
 	return m, err
+}
+
+// PlayerMsg são os campos do mini-player que a tela manda (player-ui:
+// preferências da tela; player-status: posição e duração da faixa).
+type PlayerMsg struct {
+	Volume    *float64 `json:"volume,omitempty"`
+	X         *float64 `json:"x,omitempty"`
+	Y         *float64 `json:"y,omitempty"`
+	Position  *float64 `json:"position,omitempty"`
+	Duration  *float64 `json:"duration,omitempty"`
+	Collapsed *bool    `json:"collapsed,omitempty"`
+	Drawer    *bool    `json:"drawer,omitempty"`
+	Shuffle   *bool    `json:"shuffle,omitempty"`
+	Repeat    *string  `json:"repeat,omitempty"`
 }

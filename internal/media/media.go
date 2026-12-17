@@ -36,13 +36,26 @@ type View struct {
 
 // List devolve as imagens da pasta de abs (arquivo de imagem existente), em
 // ordem de nome, com o índice de abs. Ocultos só entram se abs for oculto.
-func List(abs string) (View, error) {
+func List(abs string) (View, error) { return list(abs, IsImage, "não é uma imagem") }
+
+var audioExts = map[string]bool{".mp3": true, ".ogg": true, ".oga": true, ".opus": true, ".flac": true, ".m4a": true, ".aac": true, ".wav": true}
+
+// IsAudio diz se o nome tem extensão de música (sem diferenciar maiúsculas).
+func IsAudio(name string) bool { return audioExts[strings.ToLower(filepath.Ext(name))] }
+
+// ListAudio é List para música: as faixas da pasta de abs, com abs atual.
+func ListAudio(abs string) (View, error) { return list(abs, IsAudio, "não é uma música") }
+
+// FirstAudio é a primeira música da pasta em ordem de nome (sem ocultos).
+func FirstAudio(dir string) (string, bool) { return first(dir, IsAudio) }
+
+func list(abs string, is func(string) bool, notKind string) (View, error) {
 	fi, err := os.Stat(abs)
 	if err != nil {
 		return View{}, fmt.Errorf("%s: arquivo não encontrado", abs)
 	}
-	if !fi.Mode().IsRegular() || !IsImage(abs) {
-		return View{}, fmt.Errorf("%s: não é uma imagem", abs)
+	if !fi.Mode().IsRegular() || !is(abs) {
+		return View{}, fmt.Errorf("%s: "+notKind, abs)
 	}
 	dir, base := filepath.Split(abs)
 	dir = filepath.Clean(dir)
@@ -54,7 +67,7 @@ func List(abs string) (View, error) {
 	var items []Item
 	for _, e := range ents {
 		n := e.Name()
-		if !IsImage(n) || (!hidden && strings.HasPrefix(n, ".")) {
+		if !is(n) || (!hidden && strings.HasPrefix(n, ".")) {
 			continue
 		}
 		info, err := e.Info() // segue o tipo da entrada; link para imagem entra
@@ -74,7 +87,7 @@ func List(abs string) (View, error) {
 	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
 	idx := sort.Search(len(items), func(i int) bool { return items[i].Name >= base })
 	if idx == len(items) || items[idx].Name != base {
-		return View{}, fmt.Errorf("%s: não é uma imagem", abs)
+		return View{}, fmt.Errorf("%s: "+notKind, abs)
 	}
 	if len(items) > MaxItems {
 		start := max(0, idx-MaxItems/2)
@@ -86,14 +99,16 @@ func List(abs string) (View, error) {
 }
 
 // FirstImage é a primeira imagem da pasta em ordem de nome (sem ocultos).
-func FirstImage(dir string) (string, bool) {
+func FirstImage(dir string) (string, bool) { return first(dir, IsImage) }
+
+func first(dir string, is func(string) bool) (string, bool) {
 	ents, err := os.ReadDir(dir) // já vem em ordem de nome
 	if err != nil {
 		return "", false
 	}
 	for _, e := range ents {
 		n := e.Name()
-		if strings.HasPrefix(n, ".") || !IsImage(n) {
+		if strings.HasPrefix(n, ".") || !is(n) {
 			continue
 		}
 		p := filepath.Join(dir, n)

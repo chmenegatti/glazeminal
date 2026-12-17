@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -95,5 +96,41 @@ func TestLocalFilePath(t *testing.T) {
 		if _, ok := LocalFilePath(in); ok {
 			t.Fatalf("%s aceito", in)
 		}
+	}
+}
+
+func TestIsAudioAndListAudio(t *testing.T) {
+	for _, n := range []string{"a.mp3", "B.OGG", "c.oga", "d.opus", "e.flac", "f.m4a", "g.aac", "h.wav"} {
+		if !IsAudio(n) {
+			t.Fatal(n)
+		}
+	}
+	if IsAudio("x.png") || IsAudio("x.mp4") || IsAudio("mp3") {
+		t.Fatal("não é música")
+	}
+	d := t.TempDir()
+	for _, n := range []string{"b.mp3", "a.flac", "capa.jpg", "c.ogg", ".oculta.mp3"} {
+		os.WriteFile(filepath.Join(d, n), []byte("x"), 0o644)
+	}
+	os.Mkdir(filepath.Join(d, "sub.mp3"), 0o755)
+	v, err := ListAudio(filepath.Join(d, "b.mp3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, it := range v.Items {
+		names = append(names, it.Name)
+	}
+	if !slices.Equal(names, []string{"a.flac", "b.mp3", "c.ogg"}) || v.Index != 1 {
+		t.Fatal(names, v.Index)
+	}
+	if _, err := ListAudio(filepath.Join(d, "capa.jpg")); err == nil || !strings.Contains(err.Error(), "não é uma música") {
+		t.Fatal(err)
+	}
+	if p, ok := FirstAudio(d); !ok || p != filepath.Join(d, "a.flac") {
+		t.Fatal(p, ok)
+	}
+	if _, ok := FirstAudio(t.TempDir()); ok {
+		t.Fatal("pasta vazia")
 	}
 }
