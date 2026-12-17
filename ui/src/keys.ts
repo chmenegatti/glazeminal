@@ -83,6 +83,7 @@ const ACTIONS: Record<string, WindowAction | Shortcut> = {
   command_palette: 'commandPalette',
   prompt_prev: 'promptPrev',
   prompt_next: 'promptNext',
+  player: 'player',
 };
 
 /** Ação de janela de um nome do [keys] (split_right → split dir 0), ou null. */

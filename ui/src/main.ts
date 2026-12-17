@@ -30,6 +30,7 @@ const ctx: InputCtx = {
   openSearch: (v) => panes.openSearch(v),
   captureKey: (e) => panes.captureKey(e),
   toggleHelp: () => panes.toggleHelp(),
+  togglePlayer: () => panes.player.toggle(),
   openPrefs: () => panes.openPrefs(),
   openProfiles: () => panes.openProfiles(),
   openThemes: () => panes.openThemes(),

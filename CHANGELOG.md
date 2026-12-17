@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ## [Não lançado]
 
 ### Adicionado
+- **Mini-player de rádio e música**: flutua por cima do terminal, com visor, espectro, gaveta de busca e favoritas, e encolhe numa faixa fina. Rádios do Radio Browser (busca por nome ou gênero, em português; "tocando agora" das rádios que informam) e pastas de música (`glz play`, `glz radio`). Teclas de mídia e controle de mídia do GNOME (MPRIS). Ctrl+Shift+M, menu ≡ → Player ou paleta.
 - **Visualização rápida de imagens**: `glz show foto.png` (ou `glz show <pasta>`), Ctrl+clique e hints num caminho de imagem abrem a imagem por cima da janela, com ← → pelas imagens da pasta, Espaço para o tamanho real e O para o visualizador do sistema. `glz` é o próprio Glazeminal com outro nome (ver `docs/glz.md`).
 - **Sobre** no menu ☰: versão, autor e links do projeto, com botão "Verificar atualizações". Ao abrir, o Glazeminal consulta as releases do GitHub no máximo uma vez por dia e avisa se houver versão nova (só avisa; não baixa nada). Desliga com `check_updates = false` ou nas Preferências.
 
