@@ -83,7 +83,7 @@ func (k *Keys) UnmarshalTOML(v any) error {
 // decide quem fica com a tecla num conflito).
 var Actions = []string{
 	"close", "command_palette", "copy", "copy_output", "focus_down", "focus_left", "focus_right", "focus_up",
-	"font_down", "font_reset", "font_up", "help", "hints", "new_tab", "paste", "preferences", "profile_switch", "prompt_next",
+	"font_down", "font_reset", "font_up", "help", "hints", "new_tab", "paste", "player", "preferences", "profile_switch", "prompt_next",
 	"prompt_prev", "search", "split_down", "split_right", "sync", "tab_next",
 	"tab_prev", "theme_switch", "zoom",
 }
@@ -110,6 +110,7 @@ func Default() Config {
 			"hints":           {"ctrl+shift+h"},
 			"new_tab":         {"ctrl+shift+t"},
 			"paste":           {"ctrl+shift+v"},
+			"player":          {"ctrl+shift+m"},
 			"preferences":     {"ctrl+comma"},
 			"profile_switch":  {"ctrl+shift+comma"},
 			"prompt_next":     {"ctrl+shift+down"},

@@ -24,6 +24,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/layout"
 	"github.com/chmenegatti/glazeminal/internal/media"
+	"github.com/chmenegatti/glazeminal/internal/player"
 	"github.com/chmenegatti/glazeminal/internal/screen"
 	"github.com/chmenegatti/glazeminal/internal/session"
 	"github.com/chmenegatti/glazeminal/internal/shellint"
@@ -55,6 +56,8 @@ type Options struct {
 	// Media guarda a visualização rápida aberta e é servido pela ponte
 	// (nil = sem visualização: imagens abrem no visualizador do sistema)
 	Media *media.Registry
+	// Player é o mini-player da janela (nil = sem player)
+	Player *player.Player
 }
 
 // StateStore é o arquivo da sessão (internal/state.Store).
@@ -131,6 +134,9 @@ func New(o Options) *Workspace {
 
 func (w *Workspace) send(b []byte) { (*w.out.Load())(b) }
 
+// SendControl manda à tela uma mensagem de controle (JSON).
+func (w *Workspace) SendControl(v any) { w.send(bridge.EncodeControl(v)) }
+
 func (w *Workspace) session(p layout.PaneID) *session.Session {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -165,6 +171,10 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 	}
 	if w.o.Media != nil {
 		so.ShowImage = func(p string) error { return w.showImage(id, p) }
+	}
+	if p := w.o.Player; p != nil {
+		so.PlayMusic = p.PlayFolder
+		so.RadioSearch = p.OpenSearch
 	}
 	if c := w.cfg; c != nil {
 		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade
@@ -328,6 +338,11 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		w.prefsQueue(m) // em ordem, fora do Handle (disco e fc-list)
 	case "quicklook-close", "quicklook-open":
 		w.quicklookMsg(m)
+	case "player-toggle", "player-close", "player-search", "player-play", "player-track", "player-fav",
+		"player-next", "player-prev", "player-stop", "player-status", "player-ui":
+		if w.o.Player != nil {
+			w.o.Player.Handle(m)
+		}
 	case "update-check":
 		w.checkUpdate()
 	case "theme-import", "theme-export":
@@ -648,6 +663,9 @@ func (w *Workspace) Reattach(out func([]byte)) {
 		reattachHook()
 	}
 	w.out.Store(&out)
+	if w.o.Player != nil {
+		w.o.Player.Reattach() // o <audio> novo nasce mudo: o player para
+	}
 	// por último: o resultado de atualização que chegou durante a troca
 	// (saída descartada) também vai
 	w.mu.Lock()

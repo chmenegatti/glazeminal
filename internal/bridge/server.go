@@ -43,9 +43,10 @@ type Conn struct {
 	mu  sync.Mutex
 }
 
-// NewServer sobe a ponte: o front embutido, o WebSocket e, em /media/, as
-// imagens da visualização rápida (media nil = 404), tudo atrás do token.
-func NewServer(assets fs.FS, media http.Handler, onConn func(c *Conn)) (*Server, error) {
+// NewServer sobe a ponte: o front embutido, o WebSocket e, em
+// /<prefixo>/…, os handlers de routes (media: imagens da visualização
+// rápida; music e radio: o player; handler nil = 404), tudo atrás do token.
+func NewServer(assets fs.FS, routes map[string]http.Handler, onConn func(c *Conn)) (*Server, error) {
 	tok := make([]byte, 16)
 	if _, err := rand.Read(tok); err != nil {
 		return nil, err
@@ -66,15 +67,17 @@ func NewServer(assets fs.FS, media http.Handler, onConn func(c *Conn)) (*Server,
 			s.serveWS(w, r)
 			return
 		}
-		if m, ok := strings.CutPrefix(rest, "/media/"); ok {
-			if media == nil {
-				http.NotFound(w, r)
+		if prefix, sub, ok := strings.Cut(strings.TrimPrefix(rest, "/"), "/"); ok {
+			if h, known := routes[prefix]; known {
+				if h == nil {
+					http.NotFound(w, r)
+					return
+				}
+				r2 := r.Clone(r.Context())
+				r2.URL.Path = "/" + sub
+				h.ServeHTTP(w, r2)
 				return
 			}
-			r2 := r.Clone(r.Context())
-			r2.URL.Path = "/" + m
-			media.ServeHTTP(w, r2)
-			return
 		}
 		r2 := r.Clone(r.Context())
 		r2.URL.Path = rest

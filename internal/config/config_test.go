@@ -314,3 +314,9 @@ func TestNormalizeKeyPeriod(t *testing.T) {
 		t.Fatalf("NormalizeKey = %q %v", n, err)
 	}
 }
+
+func TestDefaultPlayerKey(t *testing.T) {
+	if k := Default().Keys["player"]; len(k) != 1 || k[0] != "ctrl+shift+m" {
+		t.Fatal(k)
+	}
+}

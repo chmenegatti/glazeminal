@@ -265,7 +265,7 @@ func TestEncodeFrameClampsLongStrings(t *testing.T) {
 
 func TestMediaBehindToken(t *testing.T) {
 	media := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(r.URL.Path)) })
-	srv, err := NewServer(assets, media, func(*Conn) {})
+	srv, err := NewServer(assets, map[string]http.Handler{"media": media}, func(*Conn) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,5 +291,38 @@ func TestMediaBehindToken(t *testing.T) {
 	defer none.Close()
 	if code, _ := get(none.URL() + "media/abc/0"); code != http.StatusNotFound {
 		t.Fatalf("sem mídia: %d", code)
+	}
+}
+
+func TestRoutesBehindToken(t *testing.T) {
+	echo := func(tag string) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(tag + r.URL.Path)) })
+	}
+	srv, err := NewServer(assets, map[string]http.Handler{"media": echo("m"), "music": echo("s"), "radio": echo("r"), "nil": nil}, func(*Conn) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	get := func(u string) (int, string) {
+		res, err := http.Get(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
+	}
+	for path, want := range map[string]string{"music/x/1": "s/x/1", "radio/abc": "r/abc", "media/a/0": "m/a/0"} {
+		if code, body := get(srv.URL() + path); code != 200 || body != want {
+			t.Fatalf("%s: %d %q", path, code, body)
+		}
+	}
+	if code, _ := get(srv.URL() + "nil/x"); code != http.StatusNotFound {
+		t.Fatalf("handler nil: %d", code)
+	}
+	base := strings.TrimSuffix(srv.URL(), "/")
+	host := base[:strings.LastIndex(base, "/")]
+	if code, _ := get(host + "/errado/radio/abc"); code != http.StatusForbidden {
+		t.Fatalf("token errado: %d", code)
 	}
 }
