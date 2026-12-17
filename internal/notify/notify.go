@@ -10,10 +10,10 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-// sessionAddress acha o barramento de sessão sem dbus-launch (que o godbus
+// SessionAddress acha o barramento de sessão sem dbus-launch (que o godbus
 // tenta por conta própria e deixaria um daemon solto, além de mudar o
 // ambiente do processo e dos painéis seguintes).
-func sessionAddress() (string, error) {
+func SessionAddress() (string, error) {
 	if a := os.Getenv("DBUS_SESSION_BUS_ADDRESS"); a != "" {
 		return a, nil
 	}
@@ -31,7 +31,7 @@ func sessionAddress() (string, error) {
 // Send mostra uma notificação. Sem barramento de sessão (SSH, CI) devolve
 // erro, que quem chama pode ignorar.
 func Send(title, body string) error {
-	addr, err := sessionAddress()
+	addr, err := SessionAddress()
 	if err != nil {
 		return err
 	}

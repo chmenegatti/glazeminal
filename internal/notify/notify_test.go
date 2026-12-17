@@ -18,7 +18,7 @@ func TestNotifyWithoutBusFails(t *testing.T) {
 func TestNoAutolaunch(t *testing.T) {
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	if _, err := sessionAddress(); err == nil {
+	if _, err := SessionAddress(); err == nil {
 		t.Fatal("esperava erro")
 	}
 	if os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "" {
@@ -31,7 +31,14 @@ func TestAddressFromRuntimeDir(t *testing.T) {
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	os.WriteFile(filepath.Join(dir, "bus"), nil, 0o600)
-	if a, err := sessionAddress(); err != nil || a != "unix:path="+filepath.Join(dir, "bus") {
+	if a, err := SessionAddress(); err != nil || a != "unix:path="+filepath.Join(dir, "bus") {
 		t.Fatalf("%q %v", a, err)
+	}
+}
+
+func TestNotifySessionAddress(t *testing.T) {
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/x/bus")
+	if a, err := SessionAddress(); err != nil || a != "unix:path=/x/bus" {
+		t.Fatal(a, err)
 	}
 }
