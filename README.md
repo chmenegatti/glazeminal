@@ -2,7 +2,7 @@
 
 Terminal para Linux com abas e splits estilo Tilix, configurado por clique: preferências com prévia ao vivo, perfis, temas com editor e importação, busca, hints e shell integration. Feito em Go, com o desenho num WebView ([Glaze](https://github.com/crgimenes/glaze), sem CGo).
 
-> **Versão de teste (0.1.0-rc.1).** Já dá para usar no dia a dia; espere arestas. Mídia, chat de IA e plugins ainda não existem.
+> **Versão de teste (0.1.0-rc.2).** Já dá para usar no dia a dia; espere arestas. Chat de IA e plugins ainda não existem.
 
 ![Glazeminal com três painéis e duas abas](docs/img/main.png)
 
@@ -13,14 +13,14 @@ Baixe a última versão em [Releases](https://github.com/chmenegatti/glazeminal/
 **Ubuntu, Debian e derivados** — pacote `.deb`:
 
 ```sh
-sudo apt install ./glazeminal_0.1.0-rc.1_amd64.deb
+sudo apt install ./glazeminal_0.1.0-rc.2_amd64.deb
 ```
 
 **Qualquer distro** — tarball, instala em `~/.local` sem sudo:
 
 ```sh
-tar xzf glazeminal-0.1.0-rc.1-linux-amd64.tar.gz
-cd glazeminal-0.1.0-rc.1 && ./install.sh          # ./install.sh --uninstall remove
+tar xzf glazeminal-0.1.0-rc.2-linux-amd64.tar.gz
+cd glazeminal-0.1.0-rc.2 && ./install.sh          # ./install.sh --uninstall remove
 ```
 
 O Glazeminal aparece no menu de aplicativos. Use um jeito só: se já instalou pelo tarball (ou por `make install-desktop`), rode `./install.sh --uninstall` antes do `.deb`, senão a cópia em `~/.local/bin` continua sendo a que abre. Para conferir o download: `sha256sum -c SHA256SUMS --ignore-missing`.
@@ -129,7 +129,7 @@ Mudanças de cada versão em [CHANGELOG.md](CHANGELOG.md).
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `em-andamento`. Fases 0–3c concluídas e primeira versão de teste (0.1.0-rc.1); editor de atalhos (#34), paleta de comandos (#36) e blocos por comando (#37: status, cópia e recolher a saída) e Sobre com aviso de versão nova prontos; próximas: mídia, IA, MCP e plugins. Plano em [PLANO.md](PLANO.md); spike inicial em [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md).
+**Status** — `em-andamento`. Fases 0–3c concluídas e versões de teste 0.1.0-rc.1 e rc.2; editor de atalhos (#34), paleta de comandos (#36), blocos por comando (#37), Sobre com aviso de versão nova e mídia (imagens, rádio/música e vídeo no player) prontos; próximas: IA, MCP e plugins. Plano em [PLANO.md](PLANO.md); spike inicial em [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md).
 
 **Notas**
 - Glaze: pure-Go port do webview/webview via purego; WKWebView (macOS), WebKitGTK (Linux), WebView2 (Windows). Projeto de fev/2026, 1 mantenedor.
