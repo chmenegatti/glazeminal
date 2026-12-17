@@ -24,6 +24,24 @@ describe('mediaSpans', () => {
   });
 });
 
+describe('mediaSpans igual ao hints do Go (o clique abre o que está sublinhado)', () => {
+  it('oculto solto não sublinha (o Go não acha)', () => {
+    expect(mediaSpans('ls -a: .capa.png')).toEqual([]);
+  });
+  it('pasta com + @ % no começo não sublinha (o Go pegaria outro trecho)', () => {
+    expect(mediaSpans(' a@b/f.png')).toEqual([]);
+    expect(mediaSpans(' c++/foto.png')).toEqual([]);
+  });
+  it('~ só como ~/', () => {
+    expect(mediaSpans(' ~x.png')).toEqual([]);
+    expect(mediaSpans(' ~foo/x.png')).toEqual([]);
+    expect(mediaSpans(' ~/x.png')).toEqual([{ start: 1, end: 8 }]);
+  });
+  it('depois da primeira barra, + @ % valem', () => {
+    expect(mediaSpans('/a+b/c@d/f.png')).toEqual([{ start: 0, end: 14 }]);
+  });
+});
+
 describe('mediaSpanAt', () => {
   it('trecho sob a coluna, ou null', () => {
     expect(mediaSpanAt('ver a.png', 6)).toEqual({ start: 4, end: 9 });
