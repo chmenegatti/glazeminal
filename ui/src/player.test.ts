@@ -278,3 +278,81 @@ describe('espectro por um gêmeo mudo', () => {
     expect(wiredEls).toHaveLength(0);
   });
 });
+
+describe('tela de vídeo', () => {
+  const V = (o: Partial<PlayerState> = {}) => st({
+    source: 'video', live: false, station: null, analyse: false, title: 'palestra', status: 'loading', play: 1, url: 'video/a/0',
+    tracks: [{ name: 'palestra' }, { name: 'outro' }], index: 0,
+    video: { kind: 'file', url: '', id: '', start: 0 }, ...o,
+  });
+  const video = () => $('.pl-video') as HTMLVideoElement;
+
+  it('mostra a TV só com vídeo', () => {
+    w.update(V());
+    expect($('.pl-tv').hidden).toBe(false);
+    expect($('.pl-tv-label').textContent).toContain('GLAZEMINAL TV');
+    expect($('.player').classList.contains('video')).toBe(true);
+    w.update(st());
+    expect($('.pl-tv').hidden).toBe(true);
+    expect($('.player').classList.contains('video')).toBe(false);
+  });
+
+  it('vídeo toca no <video> e o <audio> fica parado', () => {
+    w.update(V());
+    expect(video().getAttribute('src')).toBe('video/a/0');
+    expect(play.mock.contexts).toContain(video());
+    expect(audio().getAttribute('src')).toBeNull();
+    w.update(st({ status: 'loading', play: 2, url: 'radio/x' }));
+    expect(video().getAttribute('src')).toBeNull();
+    expect(audio().getAttribute('src')).toBe('radio/x');
+  });
+
+  it('tamanhos', () => {
+    w.update(V());
+    expect($('.player').classList.contains('tv-1x')).toBe(true);
+    click('[data-act=tv-2x]');
+    expect(sent).toContainEqual({ t: 'player-ui', player: { videoSize: '2x' } });
+    w.update(V({ ui: { ...st().ui, videoSize: '2x' } }));
+    expect($('.player').classList.contains('tv-2x')).toBe(true);
+    click('[data-act=tv-fill]');
+    expect(sent).toContainEqual({ t: 'player-ui', player: { videoSize: 'fill' } });
+    w.update(V({ ui: { ...st().ui, videoSize: 'fill' } }));
+    expect($('.player').classList.contains('tv-fill')).toBe(true);
+    sent = [];
+    expect(key('Escape')).toBe(true);
+    expect(sent).toContainEqual({ t: 'player-ui', player: { videoSize: '1x' } });
+    expect(focusTerm).toBe(0);
+  });
+
+  it('arrasta pela barra da TV', () => {
+    w.update(V());
+    const bar = $('.pl-tv-bar');
+    bar.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 60, clientY: 40 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { clientX: 60, clientY: 40 }));
+    expect(sent.some((m) => m.t === 'player-ui' && typeof (m.player as { x?: number }).x === 'number')).toBe(true);
+  });
+
+  it('eventos do vídeo viram status', () => {
+    w.update(V());
+    video().dispatchEvent(new Event('playing'));
+    video().dispatchEvent(new Event('ended'));
+    expect(sent).toContainEqual({ t: 'player-status', text: 'playing' });
+    expect(sent).toContainEqual({ t: 'player-status', text: 'ended' });
+    expect($('.pl-meta').textContent).toContain('1 de 2');
+    expect($('.pl-tracks').textContent).toContain('outro');
+  });
+
+  it('duração infinita mostra AO VIVO', () => {
+    w.update(V({ url: 'https://x/live.m3u8', video: { kind: 'direct', url: 'https://x/live.m3u8', id: '', start: 0 }, tracks: [] }));
+    Object.defineProperty(video(), 'duration', { value: Infinity, configurable: true });
+    video().dispatchEvent(new Event('timeupdate'));
+    expect($('.pl-time').textContent).toContain('AO VIVO');
+  });
+
+  it('▶ parado num link recomeça pelo Go', () => {
+    w.update(V({ status: 'stopped', url: '', video: { kind: 'direct', url: 'https://x/a.mp4', id: '', start: 0 }, tracks: [] }));
+    click('.pl-ctrl [data-act=play]');
+    expect(sent).toContainEqual({ t: 'player-track', n: 0 });
+  });
+});

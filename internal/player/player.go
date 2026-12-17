@@ -146,6 +146,10 @@ func (p *Player) Handle(m bridge.ClientMsg) {
 		}
 		p.ytTitle, p.title = m.Text, m.Text
 	case "player-track":
+		if p.source == "video" && !p.listLocked() && m.N == 0 {
+			p.startLocked() // link de vídeo: ▶ depois de parar recomeça
+			break
+		}
 		if !p.listLocked() || m.N < 0 || m.N >= len(p.tracks) {
 			return
 		}

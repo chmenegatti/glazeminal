@@ -675,3 +675,14 @@ func TestVideoSizeSaved(t *testing.T) {
 		t.Fatal(ui)
 	}
 }
+
+func TestVideoLinkRestart(t *testing.T) {
+	r := newRig(t)
+	r.p.PlayVideo("https://x/a.mp4")
+	r.p.Handle(msg("player-stop", ""))
+	before := r.snap()["play"].(int)
+	r.p.Handle(bridge.ClientMsg{T: "player-track", N: 0})
+	if s := r.snap(); s["status"] != "loading" || s["play"].(int) != before+1 || s["url"] != "https://x/a.mp4" {
+		t.Fatal(s)
+	}
+}
