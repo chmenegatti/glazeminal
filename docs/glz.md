@@ -50,6 +50,8 @@ glz video https://youtu.be/aqz-KE-bpKQ?t=90  # YouTube, começando em 1:30
 glz video https://exemplo.com/live.m3u8      # link direto (mp4, webm, m3u8, mkv, mov)
 ```
 
+**zsh:** links com `?` vão entre aspas (`glz video 'https://youtu.be/…?si=…'`), senão o zsh tenta expandir o `?` e responde `no matches found`.
+
 Abre o player com a tela `GLAZEMINAL TV` encaixada em cima. Arquivos: MP4, WebM, MKV, MOV, M4V e OGV (o que o GStreamer da máquina decodificar). YouTube toca pelo player oficial de incorporação (pode ter anúncio; vídeos com incorporação bloqueada mostram **Abrir no navegador**). Vimeo e outros sites não tocam aqui. Na tela: **1×** e **2×** mudam o tamanho, **⛶** ocupa a área do terminal.
 
 **Sem o `glz`:** Ctrl+clique num caminho de vídeo (ou `file://`) abre no player. Ctrl+clique num link do YouTube continua abrindo no navegador.
