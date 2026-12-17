@@ -63,6 +63,7 @@ type Manager struct {
 	pending []Pending
 	errs    []string
 	denied  map[string]bool
+	loaded  bool // já houve um Load: config nova recarrega
 }
 
 // New cria o Manager; nada carrega até Load.
@@ -82,6 +83,7 @@ func (m *Manager) Load() {
 
 func (m *Manager) load() {
 	m.mu.Lock()
+	m.loaded = true
 	cfg, denied := m.cfg, maps(m.denied)
 	m.mu.Unlock()
 
@@ -148,13 +150,15 @@ func orEmpty(s []string) []string {
 	return s
 }
 
-// SetConfig troca a config dos plugins; se mudou, recarrega.
+// SetConfig troca a config dos plugins; se mudou depois do primeiro Load,
+// recarrega.
 func (m *Manager) SetConfig(cfg map[string]map[string]string) {
 	m.mu.Lock()
 	same := equalCfg(m.cfg, cfg)
 	m.cfg = cfg
+	loaded := m.loaded
 	m.mu.Unlock()
-	if !same {
+	if loaded && !same {
 		m.load()
 	}
 }
@@ -372,4 +376,21 @@ func (m *Manager) Close() {
 	for _, p := range old {
 		p.close()
 	}
+}
+
+// Dir é a pasta dos plugins: $XDG_DATA_HOME/glazeminal/plugins
+// (~/.local/share/glazeminal/plugins).
+func Dir() string { return xdg("XDG_DATA_HOME", ".local/share", "plugins") }
+
+// CacheDir guarda o código compilado dos plugins:
+// $XDG_CACHE_HOME/glazeminal/wasm (~/.cache/glazeminal/wasm).
+func CacheDir() string { return xdg("XDG_CACHE_HOME", ".cache", "wasm") }
+
+func xdg(env, fallback, sub string) string {
+	base := os.Getenv(env)
+	if base == "" {
+		home, _ := os.UserHomeDir()
+		base = filepath.Join(home, fallback)
+	}
+	return filepath.Join(base, "glazeminal", sub)
 }

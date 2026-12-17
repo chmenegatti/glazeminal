@@ -20,6 +20,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/notify"
 	"github.com/chmenegatti/glazeminal/internal/opener"
 	"github.com/chmenegatti/glazeminal/internal/player"
+	"github.com/chmenegatti/glazeminal/internal/plugins"
 	"github.com/chmenegatti/glazeminal/internal/radio"
 	"github.com/chmenegatti/glazeminal/internal/state"
 	"github.com/chmenegatti/glazeminal/internal/update"
@@ -83,12 +84,19 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 		CheckURL: radio.CheckURL,
 	})
 	relay.OnTitle = pl.Title
+	// plugins: em toda janela; carregam em segundo plano (compilar leva
+	// meio segundo na primeira vez)
+	plg := plugins.New(plugins.Options{
+		Dir: plugins.Dir(), StatePath: filepath.Join(state.Dir(), "plugins.json"),
+		CacheDir: plugins.CacheDir(), Version: ver,
+		Send: func(v any) { ws.SendControl(v) },
+	})
 	ws = workspace.New(workspace.Options{
 		Cmd: cmd, Out: func([]byte) {}, // trocado pela conexão abaixo
 		OnTitle: onTitle, OnQuit: onQuit,
 		Notify: notify.Send, Open: opener.Open,
 		State: st, ConfigDir: config.Dir(), Files: files,
-		CheckUpdate: check, Media: reg, Player: pl,
+		CheckUpdate: check, Media: reg, Player: pl, Plugins: plg,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
@@ -101,6 +109,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 		}
 		hadGood = true
 		ws.Apply(l)
+		plg.SetConfig(l.Config.Plugins)
 		ws.Notice(strings.Join(l.Warnings, "\n"))
 	}
 	l, err := config.Load(dir)
@@ -112,6 +121,8 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	// verificação de atualizações ao abrir: em segundo plano, nunca segura
 	// a janela; a opção vale como estava ao abrir
 	go autoCheck(ctx, checkOn, owner, state.Dir(), check, time.Now, ws.UpdateResult)
+	go plg.Load()
+	go plg.Watch(ctx)
 	go func() {
 		if err := config.Watch(ctx, dir, apply, nil); err != nil {
 			log.Printf("glazeminal: vigiar %s: %v", dir, err)

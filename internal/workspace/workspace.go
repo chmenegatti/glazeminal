@@ -58,6 +58,8 @@ type Options struct {
 	Media *media.Registry
 	// Player é o mini-player da janela (nil = sem player)
 	Player *player.Player
+	// Plugins são os plugins da janela (nil = sem plugins)
+	Plugins Plugins
 }
 
 // StateStore é o arquivo da sessão (internal/state.Store).
@@ -176,6 +178,9 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 		so.PlayMusic = p.PlayFolder
 		so.RadioSearch = p.OpenSearch
 		so.PlayVideo = p.PlayVideo
+	}
+	if pl := w.o.Plugins; pl != nil {
+		so.Links = pl.Links
 	}
 	if c := w.cfg; c != nil {
 		if len(so.Cmd) == 0 { // -- cmd da linha de comando tem prioridade
@@ -343,6 +348,10 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		"player-next", "player-prev", "player-stop", "player-status", "player-ui", "player-title":
 		if w.o.Player != nil {
 			w.o.Player.Handle(m)
+		}
+	case "plugin-cmd", "plugin-allow", "plugin-deny", "plugins-reload":
+		if w.o.Plugins != nil {
+			go w.pluginMsg(m) // o plugin pode levar até 2 s; recarregar compila
 		}
 	case "update-check":
 		w.checkUpdate()
@@ -666,6 +675,9 @@ func (w *Workspace) Reattach(out func([]byte)) {
 	w.out.Store(&out)
 	if w.o.Player != nil {
 		w.o.Player.Reattach() // o <audio> novo nasce mudo: o player para
+	}
+	if w.o.Plugins != nil {
+		w.o.Plugins.Publish() // comandos e pedidos de permissão para o front novo
 	}
 	// por último: o resultado de atualização que chegou durante a troca
 	// (saída descartada) também vai

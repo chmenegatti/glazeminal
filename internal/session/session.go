@@ -347,6 +347,9 @@ func (s *Session) modesNow() modesMsg {
 	return modesMsg{T: "modes", Pane: s.o.Pane, Mouse: s.scr.Modes().Mouse != screen.MouseOff, Alt: s.scr.Modes().AltScreen}
 }
 
+// SelectionText é o texto selecionado no painel (vazio = nada).
+func (s *Session) SelectionText() string { return s.scr.SelectionText() }
+
 // Done entrega o código de saída quando o processo termina.
 func (s *Session) Done() <-chan int { return s.done }
 

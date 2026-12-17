@@ -267,3 +267,22 @@ func TestAllowInOtherWindow(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 }
+
+// config antes do primeiro Load não carrega nada (a janela abre sem esperar)
+func TestSetConfigBeforeLoad(t *testing.T) {
+	e := newEnv(t)
+	e.install("links", "links", "")
+	m := e.manager(nil)
+	m.SetConfig(jira)
+	if e.last() != nil {
+		t.Fatal("carregou antes do Load")
+	}
+}
+
+func TestDirs(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", "/d")
+	t.Setenv("XDG_CACHE_HOME", "/c")
+	if Dir() != "/d/glazeminal/plugins" || CacheDir() != "/c/glazeminal/wasm" {
+		t.Fatal(Dir(), CacheDir())
+	}
+}
