@@ -52,7 +52,11 @@ export class YouTubeFrame {
   play(): void { this.command('playVideo'); }
   pause(): void { this.command('pauseVideo'); }
   stop(): void { this.command('stopVideo'); }
-  setVolume(v: number): void { this.command('setVolume', [Math.round(Math.min(1, Math.max(0, v)) * 100)]); }
+  setVolume(v: number): void {
+    const n = Math.round(Math.min(1, Math.max(0, v)) * 100);
+    this.command('setVolume', [n]);
+    if (n > 0) this.command('unMute'); // o mudo dos controles do YouTube fica guardado no iframe
+  }
 
   /** tira o iframe e segue ouvindo (o próximo load monta outro) */
   destroyFrame(): void { this.clear(); }

@@ -185,7 +185,12 @@ export class PlayerWidget {
     return this.s?.source === 'video' && v && v.kind !== 'youtube' ? this.vid : this.audio;
   }
 
-  private onResize = () => { if (this.s) this.layout(this.s); };
+  private onResize = () => {
+    const s = this.s;
+    if (!s) return;
+    this.layout(s);
+    if (!this.filling(s) && s.ui.x !== null && s.ui.y !== null) this.place(s.ui.x, s.ui.y);
+  };
 
   private isYT(s = this.s): boolean { return s?.source === 'video' && s.video?.kind === 'youtube'; }
 
@@ -278,6 +283,7 @@ export class PlayerWidget {
     r.hidden = !s.visible;
     r.classList.toggle('collapsed', s.ui.collapsed);
     r.classList.toggle('playing', s.status === 'playing');
+    this.layout(s); // tamanho da TV antes de posicionar: place limita pelo tamanho atual
     if (s.ui.x !== null && s.ui.y !== null && !this.filling(s)) this.place(s.ui.x, s.ui.y);
     if (!prev || prev.ui.volume !== s.ui.volume) this.setVolume(s.ui.volume, false);
 
@@ -300,7 +306,6 @@ export class PlayerWidget {
       });
     }
     this.lastPlay = s.play;
-    this.layout(s);
 
     this.renderLCD();
     this.renderDrawer(s);

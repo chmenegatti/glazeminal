@@ -421,3 +421,19 @@ describe('YouTube na tela', () => {
     expect(focusTerm).toBe(1);
   });
 });
+
+describe('posição com a TV', () => {
+  it('2× perto da borda cabe na janela', () => {
+    const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get(this: HTMLElement) { return this.classList.contains('tv-2x') ? 600 : this.classList.contains('player') ? 300 : 0; } });
+    try {
+      const V = (size: '1x' | '2x') => st({ source: 'video', live: false, station: null, analyse: false, title: 'a', status: 'playing', play: 1, url: 'video/a/0',
+        tracks: [{ name: 'a' }], video: { kind: 'file', url: '', id: '', start: 0 }, ui: { ...st().ui, x: 700, y: 0, videoSize: size } });
+      w.update(V('1x'));
+      w.update(V('2x'));
+      expect(parseFloat($('.player').style.left)).toBeLessThanOrEqual(window.innerWidth - 600);
+    } finally {
+      if (d) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', d);
+    }
+  });
+});

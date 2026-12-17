@@ -42,6 +42,7 @@ describe('YouTubeFrame', () => {
     f.stop();
     expect(post).toHaveBeenCalledWith('{"event":"command","func":"playVideo","args":[]}', YT);
     expect(post).toHaveBeenCalledWith('{"event":"command","func":"setVolume","args":[50]}', YT);
+    expect(post).toHaveBeenCalledWith('{"event":"command","func":"unMute","args":[]}', YT); // o mudo do YouTube fica guardado
     expect(post).toHaveBeenCalledWith('{"event":"command","func":"pauseVideo","args":[]}', YT);
     expect(post).toHaveBeenCalledWith('{"event":"command","func":"stopVideo","args":[]}', YT);
   });
