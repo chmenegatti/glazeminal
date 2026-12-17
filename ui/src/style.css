@@ -379,3 +379,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .player.tv-fill { filter: none; }
 .player.tv-fill .pl-screen { aspect-ratio: auto; }
 .player.tv-fill .pl-full { border-radius: 0; }
+.pl-blocked { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #000; color: #c9d1dc; font-size: 12px; text-align: center; padding: 8px; z-index: 1; }
+.pl-blocked[hidden] { display: none; }
+.pl-blocked .pl-btn { padding: 2px 8px; }
