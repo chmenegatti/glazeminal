@@ -148,8 +148,8 @@ plugin não carrega e o motivo aparece num aviso e em "Recarregar plugins".
   linhas, uma runa por coluna como `hints` já monta); saída
   `{"links":[{"row":0,"col":4,"len":9,"url":"https://…"}]}`. Colunas em runas.
 - O Go chama `links` com as linhas visíveis do painel **depois que a saída
-  sossega** (debounce de 150 ms após um frame com linhas mudadas, só para o
-  painel em foco e os visíveis), junta os trechos de todos os plugins de
+  sossega** (debounce de 150 ms após um frame com linhas mudadas, em cada
+  painel; ~50 µs por chamada, não compensa filtrar por visibilidade), junta os trechos de todos os plugins de
   links (o primeiro carregado ganha em sobreposição; URL/OSC 8 existentes
   ganham dos plugins) e manda ao front `{"t":"plinks","pane":N,"links":[…]}`
   com os trechos da tela atual.
