@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -87,14 +88,74 @@ func TestShowErrors(t *testing.T) {
 }
 
 func TestUsage(t *testing.T) {
-	for _, args := range [][]string{nil, {"tocar"}, {"show"}} {
+	for _, args := range [][]string{nil, {"tocar"}, {"show"}, {"play"}, {"play", "a", "b"}} {
 		var tty, out, errb bytes.Buffer
-		if code := Run(args, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 2 || errb.String() != "uso: glz show <arquivo|pasta>\n" {
+		if code := Run(args, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 2 || errb.String() != "uso: glz show <arquivo|pasta> | glz play <pasta|arquivo> | glz radio [termo]\n" {
 			t.Fatalf("%v: %d %q", args, code, errb.String())
 		}
 	}
 	var tty, out, errb bytes.Buffer
 	if code := Run([]string{"--version"}, env(""), ttyTo(&tty), &out, &errb, "glazeminal 1"); code != 0 || out.String() != "glazeminal 1\n" {
 		t.Fatalf("%d %q", code, out.String())
+	}
+}
+
+func seqVerb(tok, verb, arg string) string {
+	return "\x1b]7777;glz=" + tok + ";" + verb + ";" + base64.StdEncoding.EncodeToString([]byte(arg)) + "\x1b\\"
+}
+
+func TestPlayFolderAndFile(t *testing.T) {
+	d := t.TempDir()
+	for _, n := range []string{"b.mp3", "a.ogg", "capa.jpg"} {
+		os.WriteFile(filepath.Join(d, n), nil, 0o644)
+	}
+	t.Chdir(d)
+	for arg, want := range map[string]string{".": "a.ogg", d: "a.ogg", "b.mp3": "b.mp3"} {
+		var tty, out, errb bytes.Buffer
+		if code := Run([]string{"play", arg}, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 0 || tty.String() != seqVerb("k", "play", filepath.Join(d, want)) {
+			t.Fatalf("%s: %d %q %q", arg, code, tty.String(), errb.String())
+		}
+	}
+}
+
+func TestPlayErrors(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "x.txt"), nil, 0o644)
+	os.Mkdir(filepath.Join(d, "vazio"), 0o755)
+	t.Chdir(d)
+	for arg, want := range map[string]string{
+		"vazio":    "glz: nenhuma música em vazio\n",
+		"x.txt":    "glz: não é uma música: x.txt\n",
+		"nada.mp3": "glz: arquivo não encontrado: nada.mp3\n",
+	} {
+		var tty, out, errb bytes.Buffer
+		if code := Run([]string{"play", arg}, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 1 || errb.String() != want || tty.Len() != 0 {
+			t.Fatalf("%s: %d %q", arg, code, errb.String())
+		}
+	}
+	var errb bytes.Buffer
+	if code := Run([]string{"play", "x"}, env(""), ttyTo(&bytes.Buffer{}), &bytes.Buffer{}, &errb, "v"); code != 1 || errb.String() != "glz: só funciona dentro do Glazeminal\n" {
+		t.Fatal(code, errb.String())
+	}
+}
+
+func TestRadio(t *testing.T) {
+	for args, want := range map[string]string{"": "", "rock anos 80": "rock anos 80", "jazz": "jazz"} {
+		var tty, out, errb bytes.Buffer
+		a := []string{"radio"}
+		if args != "" {
+			a = append(a, strings.Fields(args)...)
+		}
+		if code := Run(a, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 0 || tty.String() != seqVerb("k", "radio", want) {
+			t.Fatalf("%q: %d %q %q", args, code, tty.String(), errb.String())
+		}
+	}
+}
+
+func TestUsageNew(t *testing.T) {
+	var errb bytes.Buffer
+	if code := Run([]string{"tocar"}, env("k"), ttyTo(&bytes.Buffer{}), &bytes.Buffer{}, &errb, "v"); code != 2 ||
+		errb.String() != "uso: glz show <arquivo|pasta> | glz play <pasta|arquivo> | glz radio [termo]\n" {
+		t.Fatal(code, errb.String())
 	}
 }

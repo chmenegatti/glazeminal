@@ -56,6 +56,10 @@ type Options struct {
 	// ShowImage abre a visualização rápida de uma imagem (caminho absoluto
 	// já existente); nil = imagem abre como qualquer arquivo (xdg-open).
 	ShowImage func(path string) error
+	// PlayMusic toca no player a pasta da música path (absoluto, vindo do
+	// glz play); RadioSearch mostra o player com a busca q (glz radio).
+	PlayMusic   func(path string) error
+	RadioSearch func(q string)
 }
 
 type Session struct {
@@ -213,6 +217,18 @@ func (s *Session) onEvent(e screen.Event) {
 		s.cmdStart = time.Time{}
 	case screen.EvShowImage:
 		go s.showImage(ev.Path) // tela travada aqui
+	case screen.EvPlay:
+		if f := s.o.PlayMusic; f != nil {
+			go func() {
+				if err := f(ev.Path); err != nil {
+					s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Não foi possível abrir: " + err.Error()}))
+				}
+			}()
+		}
+	case screen.EvRadio:
+		if f := s.o.RadioSearch; f != nil {
+			go f(ev.Query)
+		}
 	case screen.EvBell:
 		s.send(bridge.EncodeControl(map[string]any{"t": "bell", "pane": s.o.Pane}))
 	case screen.EvClipboard:

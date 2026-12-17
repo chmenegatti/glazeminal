@@ -101,3 +101,25 @@ func TestOpenAtBareImageName(t *testing.T) {
 	s.Handle(bridge.ClientMsg{T: "open-at", Sel: &bridge.SelMsg{Op: "open", Col: 2, Row: 0}})
 	waitFor(t, "visualização", func() bool { return len(sh.all()) == 1 && sh.all()[0] == filepath.Join(dir, "azul.png") })
 }
+
+func TestGlzPlayAndRadioReachSession(t *testing.T) {
+	k := newSink()
+	var mu sync.Mutex
+	var plays, radios []string
+	p := "/m/z ç.mp3"
+	enc := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+	seq := `\033]7777;glz=k;play;` + enc(p) + `\007\033]7777;glz=k;radio;` + enc("jazz") + `\007`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf '" + seq + "'; sleep 30"}, Cols: 40, Rows: 5,
+		Out: k.out, GlzToken: "k",
+		PlayMusic:   func(x string) error { mu.Lock(); plays = append(plays, x); mu.Unlock(); return nil },
+		RadioSearch: func(q string) { mu.Lock(); radios = append(radios, q); mu.Unlock() }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "player", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(plays) == 1 && plays[0] == p && len(radios) == 1 && radios[0] == "jazz"
+	})
+}
