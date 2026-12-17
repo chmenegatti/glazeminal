@@ -214,6 +214,21 @@ describe('hoverAt', () => {
   });
 });
 
+describe('hoverAt com trecho de plugin', () => {
+  const pl = { start: 0, end: 4 };
+  it('URL e mídia ganham do plugin', () => {
+    expect(hoverAt(0, 'https://x.dev', 2, false, true, pl).span).toEqual({ start: 0, end: 13 });
+    expect(hoverAt(0, 'a.png', 1, false, true, pl)).toEqual({ link: 0, span: { start: 0, end: 5 }, pointer: true });
+  });
+  it('só plugin: sublinha; mãozinha só com Ctrl', () => {
+    expect(hoverAt(0, 'TK-1 x', 1, false, true, pl)).toEqual({ link: 0, span: pl, pointer: false });
+    expect(hoverAt(0, 'TK-1 x', 1, true, true, pl)).toEqual({ link: 0, span: pl, pointer: true });
+  });
+  it('OSC 8 continua na frente', () => {
+    expect(hoverAt(5, 'TK-1 x', 1, true, true, pl)).toEqual({ link: 5, span: null, pointer: true });
+  });
+});
+
 describe('plainClickOpens', () => {
   const plain = { button: 0, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, detail: 1 };
   it('só o clique simples do botão esquerdo, sem mouse do app, sobre mídia', () => {

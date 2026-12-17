@@ -3,11 +3,23 @@
 import { formatChord, HELP_SECTIONS } from './help';
 import { normalize, SECTIONS } from './prefs';
 
-export type CommandKind = 'action' | 'theme' | 'profile' | 'section';
+export type CommandKind = 'action' | 'theme' | 'profile' | 'section' | 'plugin';
 export interface CommandItem { kind: CommandKind; id: string; label: string; chord: string; active: boolean }
 export interface CommandSources {
   keys: Record<string, string[]>; themes: string[]; activeTheme: string;
   profiles: string[]; activeProfile: string; recents: string[];
+  /** comandos dos plugins carregados */
+  plugins?: PluginCommand[];
+}
+
+/** comando oferecido por um plugin */
+export interface PluginCommand { plugin: string; id: string; title: string }
+
+/** mensagem ao Go do item de plugin (id "plugin/comando"; vazio = recarregar) */
+export function pluginMsg(id: string): object {
+  if (!id) return { t: 'plugins-reload' };
+  const i = id.indexOf('/');
+  return { t: 'plugin-cmd', name: id.slice(0, i), text: id.slice(i + 1) };
 }
 
 const MAX_RECENTS = 5;
@@ -54,6 +66,8 @@ export function commandItems(src: CommandSources, q: string): CommandItem[] {
     for (const p of src.profiles) all.push({ kind: 'profile', id: p, label: `Perfil: ${p}`, chord: '', active: p === src.activeProfile });
   }
   for (const [id, label] of SECTIONS) all.push({ kind: 'section', id, label: `Preferências: ${label}`, chord: '', active: false });
+  for (const c of src.plugins ?? []) all.push({ kind: 'plugin', id: `${c.plugin}/${c.id}`, label: `${c.title} — ${c.plugin}`, chord: '', active: false });
+  all.push({ kind: 'plugin', id: '', label: 'Plugins: recarregar', chord: '', active: false });
 
   if (!q.trim()) {
     const recent = src.recents.map((id) => all.find((i) => i.kind === 'action' && i.id === id)).filter((i): i is CommandItem => !!i);

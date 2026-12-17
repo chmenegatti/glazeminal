@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commandItems, matchScore, pushRecent, type CommandSources } from './commands';
+import { commandItems, matchScore, pluginMsg, pushRecent, type CommandSources } from './commands';
 import { DEFAULT_KEYS } from './keys';
 
 const src = (over: Partial<CommandSources> = {}): CommandSources => ({
@@ -69,5 +69,20 @@ describe('pushRecent', () => {
   it('põe na frente, sem repetir, até 5', () => {
     expect(pushRecent(['a', 'b'], 'b')).toEqual(['b', 'a']);
     expect(pushRecent(['a', 'b', 'c', 'd', 'e'], 'f')).toEqual(['f', 'a', 'b', 'c', 'd']);
+  });
+});
+
+describe('comandos de plugin', () => {
+  const plugins = [{ plugin: 'fmt', id: 'json', title: 'Formatar JSON' }];
+  it('aparecem com o nome do plugin, e o recarregar sempre', () => {
+    const all = commandItems(src({ plugins }), '');
+    const fj = all.find((i) => i.kind === 'plugin' && i.id === 'fmt/json');
+    expect(fj?.label).toBe('Formatar JSON — fmt');
+    expect(all.some((i) => i.kind === 'plugin' && i.label === 'Plugins: recarregar')).toBe(true);
+    expect(commandItems(src({ plugins }), 'json')[0].id).toBe('fmt/json');
+  });
+  it('mensagem do item', () => {
+    expect(pluginMsg('fmt/json')).toEqual({ t: 'plugin-cmd', name: 'fmt', text: 'json' });
+    expect(pluginMsg('')).toEqual({ t: 'plugins-reload' });
   });
 });

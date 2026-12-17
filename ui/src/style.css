@@ -387,3 +387,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .pl-resize[hidden] { display: none; }
 .player.tv-custom .pl-screen { aspect-ratio: auto; }
 .player.resizing .pl-screen iframe, .player.resizing .pl-video { pointer-events: none; }
+
+/* plugin pedindo para rodar (permissões) */
+.plugin-consent { position: fixed; right: 12px; bottom: 12px; width: 340px; padding: 12px 14px; z-index: 11;
+  background: #22262e; color: #dfe3ea; border: 1px solid #4a5263; border-radius: 8px;
+  font: 13px/1.45 system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+.plugin-consent .pc-perms { margin: 6px 0 10px; color: #aab2c0; }
+.plugin-consent .pc-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.plugin-consent button { font: inherit; padding: 4px 12px; border-radius: 5px; cursor: pointer;
+  border: 1px solid #4a5263; background: #2d323c; color: inherit; }
+.plugin-consent button.allow { background: #2f6f4f; border-color: #3f8f66; }
