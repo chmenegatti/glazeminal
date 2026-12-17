@@ -38,6 +38,7 @@ Section: x11
 Priority: optional
 Architecture: amd64
 Depends: libwebkitgtk-6.0-4 | libwebkit2gtk-4.1-0
+Recommends: gstreamer1.0-libav, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad
 Installed-Size: $(du -sk --exclude=DEBIAN "$d" | cut -f1)
 Maintainer: Cesar Menegatti <chmenegatti@users.noreply.github.com>
 Homepage: https://github.com/chmenegatti/glazeminal

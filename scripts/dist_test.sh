@@ -18,6 +18,7 @@ done
 [ "$(dpkg-deb -f "$DEB" Version)" = "$VDEB" ] || fail "Version do .deb"
 [ "$(dpkg-deb -f "$DEB" Architecture)" = amd64 ] || fail "Architecture do .deb"
 [ "$(dpkg-deb -f "$DEB" Depends)" = "libwebkitgtk-6.0-4 | libwebkit2gtk-4.1-0" ] || fail "Depends do .deb"
+[ "$(dpkg-deb -f "$DEB" Recommends)" = "gstreamer1.0-libav, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad" ] || { echo "Recommends errado"; exit 1; }
 contents=$(dpkg-deb -c "$DEB" | awk '{print $6}')
 for f in ./usr/bin/glazeminal ./usr/share/applications/glazeminal.desktop \
   ./usr/share/icons/hicolor/256x256/apps/glazeminal.png ./usr/share/icons/hicolor/scalable/apps/glazeminal.svg; do
