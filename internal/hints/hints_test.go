@@ -138,3 +138,11 @@ func TestFindBareImageNameUnicode(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// nome solto de vídeo (saída do ls) também é caminho
+func TestFindBareVideoName(t *testing.T) {
+	hs := Find(rows("aula.mp4  clipe.WEBM  nota.txt  x.mp4.part"))
+	if got := texts(hs); !slices.Equal(got, []string{"path:aula.mp4", "path:clipe.WEBM"}) {
+		t.Fatal(got)
+	}
+}

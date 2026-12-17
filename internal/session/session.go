@@ -329,10 +329,11 @@ type modesMsg struct {
 	T     string `json:"t"`
 	Pane  uint32 `json:"pane"`
 	Mouse bool   `json:"mouse"`
+	Alt   bool   `json:"alt"` // tela alternativa (vim, less): sem nomes de mídia clicáveis
 }
 
 func (s *Session) modesNow() modesMsg {
-	return modesMsg{T: "modes", Pane: s.o.Pane, Mouse: s.scr.Modes().Mouse != screen.MouseOff}
+	return modesMsg{T: "modes", Pane: s.o.Pane, Mouse: s.scr.Modes().Mouse != screen.MouseOff, Alt: s.scr.Modes().AltScreen}
 }
 
 // Done entrega o código de saída quando o processo termina.
