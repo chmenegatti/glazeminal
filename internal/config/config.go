@@ -4,6 +4,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -33,6 +34,9 @@ type Config struct {
 	Keys         map[string]Keys // ação → teclas normalizadas
 	// Profile é o perfil ativo (profiles/<nome>.toml); vazio = nenhum
 	Profile string
+	// Plugins é a configuração de cada plugin ([plugin.<nome>]): valor
+	// string como está, o resto em JSON (vira a config do Extism)
+	Plugins map[string]map[string]string
 }
 
 type Font struct {
@@ -164,6 +168,8 @@ type file struct {
 		Blink *bool   `toml:"blink"`
 	} `toml:"cursor"`
 	Keys map[string]Keys `toml:"keys"`
+	// Plugin: [plugin.<nome>], entregue ao plugin sem validar
+	Plugin map[string]map[string]any `toml:"plugin"`
 }
 
 // Warning é um aviso de valor ruim com a chave TOML a que se refere
@@ -192,6 +198,9 @@ func ParseDetailed(data []byte) (Config, []Warning, error) {
 	var warn []Warning
 	wk := func(key, format string, a ...any) { warn = append(warn, Warning{key, fmt.Sprintf(format, a...)}) }
 	for _, k := range md.Undecoded() {
+		if len(k) > 0 && k[0] == "plugin" { // tabela livre do plugin
+			continue
+		}
 		wk(k.String(), "config.toml: chave desconhecida %q", k.String())
 	}
 
@@ -199,6 +208,7 @@ func ParseDetailed(data []byte) (Config, []Warning, error) {
 	if v := f.Profile; v != nil {
 		c.Profile = strings.TrimSpace(*v)
 	}
+	c.Plugins = pluginTables(f.Plugin)
 
 	explicit := map[string]bool{}
 	for action, keys := range f.Keys {
@@ -401,4 +411,27 @@ func tomlError(data []byte, err error) string {
 		return fmt.Sprintf("linha %d: campo %q com tipo errado", line, key)
 	}
 	return fmt.Sprintf("linha %d: %s", line, pe.Message)
+}
+
+// pluginTables passa [plugin.<nome>] para strings: string fica como está,
+// número, booleano, lista e tabela viram JSON.
+func pluginTables(in map[string]map[string]any) map[string]map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]map[string]string, len(in))
+	for name, tbl := range in {
+		m := make(map[string]string, len(tbl))
+		for k, v := range tbl {
+			if s, ok := v.(string); ok {
+				m[k] = s
+				continue
+			}
+			if b, err := json.Marshal(v); err == nil {
+				m[k] = string(b)
+			}
+		}
+		out[name] = m
+	}
+	return out
 }

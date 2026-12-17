@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -318,5 +319,26 @@ func TestNormalizeKeyPeriod(t *testing.T) {
 func TestDefaultPlayerKey(t *testing.T) {
 	if k := Default().Keys["player"]; len(k) != 1 || k[0] != "ctrl+shift+m" {
 		t.Fatal(k)
+	}
+}
+
+// [plugin.<nome>] vai inteiro para o plugin: string fica, o resto vira JSON
+func TestPluginTables(t *testing.T) {
+	c, warn := mustParse(t, `[plugin.links]
+rules = [{pattern = "PROJ-\\d+", url = "https://j/$0"}]
+label = "x"
+[plugin.fmt]
+n = 3
+`)
+	if len(warn) != 0 {
+		t.Fatalf("avisos: %v", warn)
+	}
+	if c.Plugins["links"]["label"] != "x" || c.Plugins["fmt"]["n"] != "3" {
+		t.Fatalf("%#v", c.Plugins)
+	}
+	var rules []struct{ Pattern, URL string }
+	if err := json.Unmarshal([]byte(c.Plugins["links"]["rules"]), &rules); err != nil || len(rules) != 1 ||
+		rules[0].Pattern != `PROJ-\d+` || rules[0].URL != "https://j/$0" {
+		t.Fatalf("rules = %q (%v)", c.Plugins["links"]["rules"], err)
 	}
 }
