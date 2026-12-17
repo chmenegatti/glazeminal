@@ -12,18 +12,22 @@ export interface StationView {
 
 export interface PlayerState {
   t: 'player'; visible: boolean; focusSearch: boolean; query: string;
-  source: 'radio' | 'folder' | ''; status: 'stopped' | 'loading' | 'playing' | 'paused' | 'error';
+  source: 'radio' | 'folder' | 'video' | ''; status: 'stopped' | 'loading' | 'playing' | 'paused' | 'error';
   error: string; play: number; url: string; analyse: boolean;
   title: string; sub: string; live: boolean;
   station: StationView | null; tracks: { name: string }[]; index: number;
+  video?: VideoRef | null;
   results: StationView[]; searching: boolean; searchError: string; favorites: StationView[];
-  ui: { volume: number; x: number | null; y: number | null; collapsed: boolean; drawer: boolean; shuffle: boolean; repeat: 'off' | 'all' | 'one' };
+  ui: { volume: number; x: number | null; y: number | null; collapsed: boolean; drawer: boolean; shuffle: boolean; repeat: 'off' | 'all' | 'one'; videoSize?: VideoSize };
 }
+
+export type VideoSize = '1x' | '2x' | 'fill';
+export interface VideoRef { kind: 'file' | 'direct' | 'youtube'; url: string; id: string; start: number }
 
 const BARS = 16;
 const TXT = {
   live: 'AO VIVO', searching: 'Buscando…', none: 'Nenhuma rádio encontrada.',
-  favs: 'Favoritas', results: 'Rádios', popular: 'Mais ouvidas do Brasil', tracks: 'Faixas',
+  favs: 'Favoritas', results: 'Rádios', popular: 'Mais ouvidas do Brasil', tracks: 'Faixas', videos: 'Vídeos',
   search: 'buscar rádio: jazz, notícias, lofi…',
 };
 const REPEAT_NEXT = { off: 'all', all: 'one', one: 'off' } as const;
@@ -59,6 +63,10 @@ export class PlayerWidget {
   /** gêmeo do som, só para o espectro: ligado ao analisador e daí a ganho
    * zero; o repasse divide a mesma conexão com a rádio entre os dois */
   private twin = el('audio');
+  /** som e imagem dos vídeos de arquivo e de link direto */
+  private vid = el('video', 'pl-video');
+  private tv = el('div', 'pl-tv');
+  private screen = el('div', 'pl-screen');
   private lcdTitle = el('div', 'pl-title');
   private lcdTime = el('div', 'pl-time');
   private lcdMeta = el('div', 'pl-meta');
@@ -80,6 +88,7 @@ export class PlayerWidget {
   private analyser?: AnalyserNode;
   private wired = false;
   private raf = 0;
+  private wasFill = false;
   private onDocDown = (e: MouseEvent) => { if (!this.root.contains(e.target as Node)) this.setFocus(false); };
 
   constructor(private send: (m: object) => void, private onFocusTerminal: () => void) {
@@ -91,6 +100,17 @@ export class PlayerWidget {
     const grip = el('div', 'pl-grip');
     grip.append(el('span', 'pl-label', '▪▪▪ GLAZEMINAL FM ▪▪▪'), btn('collapse', '▴', 'Encolher'), btn('close', '×', 'Fechar'));
     this.drag(grip);
+
+    const tvBar = el('div', 'pl-tv-bar');
+    tvBar.append(el('span', 'pl-tv-label', '▪▪▪ GLAZEMINAL TV ▪▪▪'), btn('tv-1x', '1×', 'Tamanho normal'),
+      btn('tv-2x', '2×', 'Tamanho dobrado'), btn('tv-fill', '⛶', 'Ocupar o terminal'),
+      btn('collapse', '▴', 'Encolher'), btn('close', '×', 'Fechar'));
+    this.drag(tvBar);
+    this.vid.preload = 'none';
+    this.vid.setAttribute('playsinline', '');
+    this.screen.append(this.vid);
+    this.tv.append(tvBar, this.screen);
+    this.tv.hidden = true;
 
     const lcd = el('div', 'pl-lcd');
     lcd.dataset.focus = '1';
@@ -129,7 +149,7 @@ export class PlayerWidget {
       btn('toggle', '⏯', 'Tocar ou pausar'), btn('next', '⏭', 'Próxima'), btn('expand', '▾', 'Abrir o player'));
 
     const full = el('div', 'pl-full');
-    full.append(grip, lcd, ctrl, this.drawer);
+    full.append(this.tv, grip, lcd, ctrl, this.drawer);
     r.append(full, strip, this.audio, this.twin);
 
     r.addEventListener('mousedown', (e) => {
@@ -142,11 +162,21 @@ export class PlayerWidget {
     document.addEventListener('mousedown', this.onDocDown, true);
 
     this.listen(this.audio);
+    this.listen(this.vid);
     this.twin.preload = 'none';
+    window.addEventListener('resize', this.onResize);
     document.body.appendChild(r);
   }
 
   get hasFocus(): boolean { return this.focused; }
+
+  /** o elemento que toca agora: <video> com vídeo de arquivo/link, <audio> no resto */
+  private media(): HTMLMediaElement {
+    const v = this.s?.video;
+    return this.s?.source === 'video' && v && v.kind !== 'youtube' ? this.vid : this.audio;
+  }
+
+  private onResize = () => { if (this.s) this.layout(this.s); };
 
   /** foco de teclado do player, com contorno no visor para ficar à vista */
   private setFocus(on: boolean): void {
@@ -195,22 +225,25 @@ export class PlayerWidget {
     r.hidden = !s.visible;
     r.classList.toggle('collapsed', s.ui.collapsed);
     r.classList.toggle('playing', s.status === 'playing');
-    if (s.ui.x !== null && s.ui.y !== null) this.place(s.ui.x, s.ui.y);
+    if (s.ui.x !== null && s.ui.y !== null && !this.filling(s)) this.place(s.ui.x, s.ui.y);
     if (!prev || prev.ui.volume !== s.ui.volume) this.setVolume(s.ui.volume, false);
 
-    const a = this.audio;
+    const a = this.media();
+    const other = a === this.vid ? this.audio : this.vid;
+    if (other.getAttribute('src')) { other.pause(); other.removeAttribute('src'); }
     if (s.status === 'stopped' || s.status === 'error') {
       if (a.getAttribute('src')) { a.pause(); a.removeAttribute('src'); }
       this.twinStop();
     } else if (s.play !== this.lastPlay && s.status === 'loading' && s.url) {
       this.twinStop(); // volta a tocar junto quando o som começar
-      this.audio.src = s.url;
+      a.src = s.url;
       // autoplay barrado: fica pausado, e o ▶ (um clique) destrava
-      void this.audio.play()?.catch((e: unknown) => {
+      void a.play()?.catch((e: unknown) => {
         if ((e as { name?: string })?.name === 'NotAllowedError') this.status('paused');
       });
     }
     this.lastPlay = s.play;
+    this.layout(s);
 
     this.renderLCD();
     this.renderDrawer(s);
@@ -222,9 +255,38 @@ export class PlayerWidget {
     this.loop();
   }
 
+  /** com vídeo: classes da TV e tamanho; ⛶ ocupa a área do terminal */
+  private filling(s: PlayerState): boolean { return s.source === 'video' && s.ui.videoSize === 'fill'; }
+
+  private layout(s: PlayerState): void {
+    const r = this.root, isVideo = s.source === 'video';
+    const size = isVideo ? (s.ui.videoSize ?? '1x') : '';
+    this.tv.hidden = !isVideo;
+    r.classList.toggle('video', isVideo);
+    for (const z of ['1x', '2x', 'fill']) r.classList.toggle(`tv-${z}`, size === z);
+    for (const b of this.tv.querySelectorAll<HTMLElement>('[data-act^="tv-"]')) b.classList.toggle('on', b.dataset.act === `tv-${size}`);
+    if (size === 'fill') {
+      const term = document.getElementById('term')?.getBoundingClientRect();
+      const box = term && term.width ? term : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      r.style.left = `${box.left}px`; r.style.top = `${box.top}px`;
+      r.style.right = 'auto'; r.style.bottom = 'auto';
+      r.style.width = `${box.width}px`;
+      requestAnimationFrame(() => {
+        const rest = r.offsetHeight - this.screen.offsetHeight;
+        this.screen.style.height = `${Math.max(120, box.height - rest)}px`;
+      });
+      this.wasFill = true;
+    } else if (this.wasFill) {
+      this.wasFill = false;
+      r.style.width = ''; this.screen.style.height = '';
+      if (s.ui.x !== null && s.ui.y !== null) this.place(s.ui.x, s.ui.y);
+      else { r.style.left = ''; r.style.top = ''; r.style.right = ''; r.style.bottom = ''; }
+    }
+  }
+
   /** comando do MPRIS (teclas de mídia, GNOME) */
   command(c: { cmd: string; value?: number }): void {
-    const a = this.audio;
+    const a = this.media();
     switch (c.cmd) {
       case 'play': if (a.getAttribute('src')) void a.play()?.catch(() => {}); else this.resume(); break;
       case 'pause': a.pause(); break;
@@ -235,6 +297,10 @@ export class PlayerWidget {
 
   /** tecla com o player em foco; devolve se consumiu */
   key(e: KeyboardEvent): boolean {
+    if (e.key === 'Escape' && this.s && this.filling(this.s)) { // sai do ⛶ antes de sair do player
+      this.send({ t: 'player-ui', player: { videoSize: '1x' } });
+      return true;
+    }
     switch (e.key) {
       case ' ': this.toggle(); return true;
       case 'ArrowRight': this.send({ t: 'player-next' }); return true;
@@ -251,7 +317,9 @@ export class PlayerWidget {
     cancelAnimationFrame(this.raf);
     document.removeEventListener('mousedown', this.onDocDown, true);
     this.audio.pause();
+    this.vid.pause();
     this.twin.pause();
+    window.removeEventListener('resize', this.onResize);
     this.root.remove();
     void this.ctx?.close();
   }
@@ -279,8 +347,10 @@ export class PlayerWidget {
       case 'prev': this.send({ t: 'player-prev' }); break;
       case 'next': this.send({ t: 'player-next' }); break;
       case 'stop': this.send({ t: 'player-stop' }); break;
-      case 'play': if (this.audio.getAttribute('src')) void this.audio.play()?.catch(() => {}); else this.resume(); break;
-      case 'pause': this.audio.pause(); break;
+      case 'play': { const m = this.media(); if (m.getAttribute('src')) void m.play()?.catch(() => {}); else this.resume(); break; }
+      case 'pause': this.media().pause(); break;
+      case 'tv-1x': case 'tv-2x': case 'tv-fill':
+        this.send({ t: 'player-ui', player: { videoSize: a.slice(3) } }); break;
       case 'toggle': this.toggle(); break;
       case 'close': this.send({ t: 'player-close' }); break;
       case 'list': {
@@ -305,11 +375,11 @@ export class PlayerWidget {
     const s = this.s;
     if (!s) return;
     if (s.source === 'radio' && s.station) this.send({ t: 'player-play', text: s.station.uuid });
-    else if (s.source === 'folder' && s.tracks.length) this.send({ t: 'player-track', n: s.index });
+    else if ((s.source === 'folder' || s.source === 'video') && (s.tracks.length || s.video)) this.send({ t: 'player-track', n: s.tracks.length ? s.index : 0 });
   }
 
   private toggle(): void {
-    const a = this.audio;
+    const a = this.media();
     if (!a.getAttribute('src')) { this.resume(); return; }
     if (a.paused) void a.play()?.catch(() => {}); else a.pause();
   }
@@ -320,18 +390,19 @@ export class PlayerWidget {
   }
 
   private status(text: string): void {
-    const d = this.audio.duration;
+    const d = this.media().duration;
     this.send({ t: 'player-status', text, ...(Number.isFinite(d) && d > 0 ? { player: { duration: d } } : {}) });
   }
 
   private setVolume(v: number, save: boolean): void {
     v = Math.round(Math.min(1, Math.max(0, v)) * 100) / 100;
     this.audio.volume = v;
+    this.vid.volume = v;
     this.vol.value = String(v);
     if (save) this.send({ t: 'player-ui', player: { volume: v } });
   }
 
-  private nudgeVolume(d: number): void { this.setVolume(this.audio.volume + d, true); }
+  private nudgeVolume(d: number): void { this.setVolume(this.media().volume + d, true); }
 
   // ---- posição ----
 
@@ -371,7 +442,8 @@ export class PlayerWidget {
     if (!s) return;
     if (s.status === 'error') { this.lcdTime.textContent = '--:--'; return; }
     if (s.live && s.source === 'radio') { this.lcdTime.textContent = TXT.live; return; }
-    const a = this.audio;
+    const a = this.media();
+    if (s.source === 'video' && a.duration === Infinity) { this.lcdTime.textContent = TXT.live; return; }
     this.lcdTime.textContent = clock(a.currentTime) + (Number.isFinite(a.duration) ? ` / ${clock(a.duration)}` : '');
   }
 
@@ -392,7 +464,7 @@ export class PlayerWidget {
     const st = s.station;
     const meta = st && s.source === 'radio'
       ? [st.codec, st.bitrate ? `${st.bitrate} kbps` : '', st.countryCode].filter(Boolean).join(' · ')
-      : s.source === 'folder' ? `${s.index + 1} de ${s.tracks.length}` : '';
+      : s.tracks.length && (s.source === 'folder' || s.source === 'video') ? `${s.index + 1} de ${s.tracks.length}` : '';
     this.lcdMeta.textContent = meta;
     this.renderTime();
   }
@@ -422,7 +494,7 @@ export class PlayerWidget {
     };
     section(this.favs, TXT.favs, s.favorites.map((v) => this.stationRow(v, v.uuid === cur)));
     section(this.results, s.query ? TXT.results : TXT.popular, s.results.map((v) => this.stationRow(v, v.uuid === cur)));
-    section(this.tracksEl, TXT.tracks, s.source === 'folder' ? s.tracks.map((t, i) => {
+    section(this.tracksEl, s.source === 'video' ? TXT.videos : TXT.tracks, s.source === 'folder' || s.source === 'video' ? s.tracks.map((t, i) => {
       const row = el('div', 'pl-item', `${i + 1}. ${t.name}`);
       row.dataset.n = String(i);
       row.classList.toggle('cur', i === s.index);
