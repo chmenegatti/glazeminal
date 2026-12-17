@@ -63,9 +63,17 @@ type Options struct {
 	// PlayVideo toca no player o vídeo target (caminho absoluto ou link, do
 	// glz video ou do Ctrl+clique num caminho de vídeo); erro vira aviso.
 	PlayVideo func(target string) error
+	// Links: plugins de links; recebe as linhas visíveis (uma runa por
+	// coluna) e devolve os trechos com a URL em Text (nil = sem plugins)
+	Links func(rows []string) []hints.Hint
 }
 
 type Session struct {
+	// trechos de plugin da tela atual (Links) e a consulta remarcada
+	plMu    sync.Mutex
+	plinks  []hints.Hint
+	plTimer *time.Timer
+
 	o    Options
 	scr  *screen.Screen
 	ptmx *os.File
@@ -320,6 +328,9 @@ func (s *Session) flushLoop() {
 			out(ctl)
 		}
 		out(bridge.EncodeFrame(s.o.Pane, seq, f))
+		if len(f.Lines) > 0 {
+			s.linksKick()
+		}
 	}
 }
 
@@ -404,7 +415,7 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 	case "search":
 		s.search(m)
 	case "hints":
-		s.send(bridge.EncodeControl(map[string]any{"t": "hints", "pane": s.o.Pane, "hints": hints.Find(s.scr.VisibleRunes())}))
+		s.send(bridge.EncodeControl(map[string]any{"t": "hints", "pane": s.o.Pane, "hints": s.withPlinks(hints.Find(s.scr.VisibleRunes()))}))
 	case "open":
 		s.open(m.Text, m.Kind)
 	case "open-at":
@@ -554,8 +565,8 @@ func (s *Session) openAt(p screen.Point, link int, row string) {
 	}
 }
 
-// hintAt acha a URL ou o caminho existente sob p na linha mandada pelo
-// front (ou na da tela do Go).
+// hintAt acha a URL, o nome de mídia, o trecho de plugin ou o caminho
+// existente sob p na linha mandada pelo front (ou na da tela do Go).
 func (s *Session) hintAt(p screen.Point, row string) (hints.Hint, bool) {
 	var line []rune
 	if row != "" {
@@ -563,15 +574,28 @@ func (s *Session) hintAt(p screen.Point, row string) (hints.Hint, bool) {
 	} else if rows := s.scr.VisibleRunes(); p.Row >= 0 && p.Row < len(rows) {
 		line = rows[p.Row]
 	}
+	// URL > nome de mídia > trecho de plugin > caminho
+	var path *hints.Hint
 	for _, h := range hints.Find([][]rune{line}) {
-		if (h.Kind == "url" || h.Kind == "path") && p.Col >= h.Col && p.Col < h.Col+h.Len {
-			if h.Kind == "path" {
-				if _, err := opener.Target(h.Text, h.Kind, s.Cwd()); err != nil {
-					return hints.Hint{}, false
-				}
-			}
+		if (h.Kind != "url" && h.Kind != "path") || p.Col < h.Col || p.Col >= h.Col+h.Len {
+			continue
+		}
+		if h.Kind == "url" {
 			return h, true
 		}
+		if _, err := opener.Target(h.Text, h.Kind, s.Cwd()); err != nil {
+			continue
+		}
+		if media.IsImage(h.Text) || media.IsVideo(h.Text) {
+			return h, true
+		}
+		path = &h
+	}
+	if h, ok := s.plinkAt(p); ok {
+		return h, true
+	}
+	if path != nil {
+		return *path, true
 	}
 	return hints.Hint{}, false
 }
@@ -684,6 +708,11 @@ func (s *Session) Close() {
 	default:
 		close(s.stop)
 	}
+	s.plMu.Lock()
+	if s.plTimer != nil {
+		s.plTimer.Stop()
+	}
+	s.plMu.Unlock()
 	if s.cmd.Process != nil {
 		s.cmd.Process.Kill()
 	}
