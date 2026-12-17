@@ -4,9 +4,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+## [0.1.0-rc.2] — 2026-12-17
+
 ### Adicionado
 - **Nomes de mídia clicáveis**: nomes de imagem e de vídeo na saída dos comandos (`ls`, `find`, `tree`…) ficam com sublinhado pontilhado e abrem com um clique simples — imagem na visualização rápida, vídeo no player. Desligado na tela alternativa (vim, less, htop).
-- **Vídeo no player**: `glz video <arquivo|pasta|link>` e Ctrl+clique num caminho de vídeo tocam na tela `GLAZEMINAL TV`, encaixada em cima do player (1×, 2× e ⛶ para ocupar o terminal). Arquivos MP4, WebM, MKV, MOV, M4V e OGV, links diretos de vídeo (inclusive HLS `.m3u8`) e links do YouTube pelo player oficial de incorporação. O `.deb` recomenda os codecs do GStreamer (`gstreamer1.0-libav`, `-plugins-good`, `-plugins-bad`).
+- **Vídeo no player**: `glz video <arquivo|pasta|link>` e Ctrl+clique num caminho de vídeo tocam na tela `GLAZEMINAL TV`, encaixada em cima do player (1×, 2×, ⛶ para ocupar o terminal e a alça ◢ para arrastar largura e altura). Arquivos MP4, WebM, MKV, MOV, M4V e OGV, links diretos de vídeo (inclusive HLS `.m3u8`) e links do YouTube pelo player oficial de incorporação. O `.deb` recomenda os codecs do GStreamer (`gstreamer1.0-libav`, `-plugins-good`, `-plugins-bad`).
 - **Mini-player de rádio e música**: flutua por cima do terminal, com visor, espectro, gaveta de busca e favoritas, e encolhe numa faixa fina. Rádios do Radio Browser (busca por nome ou gênero, em português; "tocando agora" das rádios que informam) e pastas de música (`glz play`, `glz radio`). Teclas de mídia e controle de mídia do GNOME (MPRIS). Ctrl+Shift+M, menu ≡ → Player ou paleta.
 - **Visualização rápida de imagens**: `glz show foto.png` (ou `glz show <pasta>`), Ctrl+clique e hints num caminho de imagem abrem a imagem por cima da janela, com ← → pelas imagens da pasta, Espaço para o tamanho real e O para o visualizador do sistema. `glz` é o próprio Glazeminal com outro nome (ver `docs/glz.md`).
 - **Sobre** no menu ☰: versão, autor e links do projeto, com botão "Verificar atualizações". Ao abrir, o Glazeminal consulta as releases do GitHub no máximo uma vez por dia e avisa se houver versão nova (só avisa; não baixa nada). Desliga com `check_updates = false` ou nas Preferências.
