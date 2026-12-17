@@ -73,6 +73,7 @@ type Session struct {
 	plMu    sync.Mutex
 	plinks  []hints.Hint
 	plTimer *time.Timer
+	plGen   uint64 // sobe a cada tela nova: consulta velha não grava
 
 	o    Options
 	scr  *screen.Screen
