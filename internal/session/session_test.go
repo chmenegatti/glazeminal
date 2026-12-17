@@ -178,6 +178,41 @@ func TestModesControl(t *testing.T) {
 	})
 }
 
+// a tela alternativa vai ao front (sem sublinhar nomes de mídia no vim)
+func TestModesAltScreen(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", `printf '\033[?1049h'; sleep 0.5; printf '\033[?1049l'; sleep 2`}, Cols: 40, Rows: 5, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	// alt:v num controle modes depois do de alt:true (para v=false)
+	seen := func(v string) func() bool {
+		return func() bool {
+			s.Handle(bridge.ClientMsg{T: "ack", N: 2})
+			k.mu.Lock()
+			defer k.mu.Unlock()
+			on := v == "true"
+			for _, c := range k.ctl {
+				if !strings.Contains(c, `"t":"modes"`) {
+					continue
+				}
+				if strings.Contains(c, `"alt":true`) {
+					if on {
+						return true
+					}
+					on = true
+				} else if on && strings.Contains(c, `"alt":false`) {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	waitFor(t, "alt true", seen("true"))
+	waitFor(t, "alt false", seen("false"))
+}
+
 func TestWheelOnAltScreenSendsArrows(t *testing.T) {
 	k := newSink()
 	// a tela alternativa entra, depois o cat devolve o que receber, legível via od

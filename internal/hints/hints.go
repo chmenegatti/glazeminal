@@ -29,8 +29,8 @@ var kinds = []struct {
 }{ // em ordem de prioridade: sobreposição fica com o primeiro
 	{"url", regexp.MustCompile(`(?:https?|file)://[^\s<>"'` + "`" + `]+|mailto:[^\s<>"'@]+@[^\s<>"']+`)},
 	{"path", regexp.MustCompile(`(?:~|\.{1,2})?/[\p{L}\p{N}_.\-/~+@%]*[\p{L}\p{N}_\-~+@%]|[\p{L}\p{N}_.\-]+/[\p{L}\p{N}_.\-/+@%]*[\p{L}\p{N}_\-+@%]`)},
-	// nome solto de imagem (como o ls mostra): só com extensão de imagem
-	{"path", regexp.MustCompile(`[\p{L}\p{N}_\-+@%][\p{L}\p{N}_.\-+@%]*\.(?i:png|jpe?g|gif|webp|svg|bmp|ico|avif)`)},
+	// nome solto de imagem ou vídeo (como o ls mostra): só com essas extensões
+	{"path", regexp.MustCompile(`[\p{L}\p{N}_\-+@%][\p{L}\p{N}_.\-+@%]*\.(?i:png|jpe?g|gif|webp|svg|bmp|ico|avif|mp4|webm|mkv|mov|m4v|ogv)`)},
 	{"ip", regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b|\[[0-9a-fA-F:]+\](?::\d{1,5})?`)},
 	{"hash", regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)},
 }
