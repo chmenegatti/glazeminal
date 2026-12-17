@@ -5,6 +5,7 @@ import { runs, type RunCell } from './ligatures';
 import type { DecodedFrame } from './frame';
 import { baselineFor } from './metrics';
 import { defaultPalette } from './palette';
+import { mediaSpans, type Span } from './medialinks';
 
 export interface FontSpec {
   family: string;
@@ -84,6 +85,8 @@ export class Renderer {
   private glink = new Uint16Array(0);
   private hoverLink = 0;
   private hoverSpan: { row: number; start: number; end: number } | null = null; // URL solta sob o mouse
+  private media = true; // nomes de imagem/vídeo sublinhados (desligado na tela alternativa)
+  private rowMedia: Span[] = []; // os da linha sendo desenhada
   private clusters = new Map<number, string>();
   private palette = defaultPalette();
   private matchCol = matchColors(this.palette);
@@ -415,6 +418,7 @@ export class Renderer {
       x = e;
     }
     const lig = this.font.ligatures ? this.ligRuns(y) : undefined;
+    this.rowMedia = this.mediaSpansOf(y);
     for (x = 0; x < this.cols; x++) {
       const i = base + x, a = this.gattr[i];
       if (a & A.wideTail) continue;
@@ -496,6 +500,27 @@ export class Renderer {
     this.schedule();
   }
 
+  /** liga/desliga o pontilhado dos nomes de imagem e vídeo (e o clique simples) */
+  setMediaLinks(on: boolean): void {
+    if (on === this.media) return;
+    this.media = on;
+    for (let y = 0; y < this.rows; y++) this.dirty.add(y);
+    this.schedule();
+  }
+
+  mediaLinks(): boolean {
+    return this.media;
+  }
+
+  /** nomes de mídia da linha (vazio com o pontilhado desligado) */
+  mediaSpansOf(row: number): Span[] {
+    return this.media ? mediaSpans(this.rowText(row)) : [];
+  }
+
+  private inMedia(x: number): boolean {
+    return this.rowMedia.some((s) => x >= s.start && x < s.end);
+  }
+
   private inHoverSpan(i: number, x: number): boolean {
     const s = this.hoverSpan;
     return s !== null && Math.floor(i / this.cols) === s.row && x >= s.start && x < s.end;
@@ -504,7 +529,7 @@ export class Renderer {
   private drawDecorations(i: number, x: number, py: number, span: number, fg: number): void {
     const a = this.gattr[i], ctx = this.ctx, cw = this.cw, ch = this.ch;
     const x0 = x * cw, w = span * cw;
-    const ul = (a & A.ulMask) >> A.ulShift || (this.hoverLink !== 0 && this.glink[i] === this.hoverLink || this.inHoverSpan(i, x) ? 1 : 0);
+    const ul = (a & A.ulMask) >> A.ulShift || (this.hoverLink !== 0 && this.glink[i] === this.hoverLink || this.inHoverSpan(i, x) ? 1 : this.inMedia(x) ? 4 : 0);
     if (ul) {
       const c = this.gul[i] ? this.color(this.gul[i], true) : fg;
       ctx.fillStyle = css(c);

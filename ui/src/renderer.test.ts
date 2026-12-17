@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { decodeFrame } from './frame';
+import { decodeFrame, type FrameLine } from './frame';
 import { Renderer } from './renderer';
 
 function fakeCtx() {
@@ -41,6 +41,26 @@ describe('Renderer', () => {
     r.apply(f);
     expect(r.folded[1]).toBe(5);
     expect(onMarks).toHaveBeenCalled();
+    r.destroy();
+  });
+
+  it('nomes de mídia da linha; desligados na tela alternativa', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx() as never);
+    const cols = 12, text = 'ver foto.png';
+    const line: FrameLine = {
+      y: 0, ch: Uint32Array.from([...text].map((c) => c.codePointAt(0)!)), fg: new Uint32Array(cols), bg: new Uint32Array(cols),
+      ul: new Uint32Array(cols), attr: new Uint16Array(cols), link: new Uint16Array(cols), selected: new Uint8Array(cols),
+      clusters: new Map(), mark: 0, exit: 0, folded: 0,
+    };
+    const r = new Renderer(document.createElement('canvas'), { family: 'mono', sizePx: 14, lineHeight: 1.2 });
+    r.apply({ pane: 1, seq: 1, cols, rows: 1, cx: 0, cy: 0, cursor: { visible: true, blink: false, style: 0 }, reverse: false,
+      marks: false, viewport: 0, sblen: 0, lines: [line] });
+    expect(r.mediaLinks()).toBe(true);
+    expect(r.mediaSpansOf(0)).toEqual([{ start: 4, end: 12 }]);
+    r.setMediaLinks(false);
+    expect(r.mediaLinks()).toBe(false);
+    expect(r.mediaSpansOf(0)).toEqual([]);
     r.destroy();
   });
 });
