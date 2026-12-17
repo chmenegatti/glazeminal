@@ -173,3 +173,15 @@ func TestFirstEntry(t *testing.T) {
 		t.Fatal("lista vazia")
 	}
 }
+
+func TestCheckURL(t *testing.T) {
+	ctx := context.Background()
+	for _, u := range []string{"http://192.168.0.1/x.m3u8", "http://127.0.0.1:8080/a.m3u8", "http://[::1]/a", "ftp://1.1.1.1/a", "file:///etc/passwd", "http://localhost/a"} {
+		if err := CheckURL(ctx, u); err == nil {
+			t.Errorf("%s: aceito", u)
+		}
+	}
+	if err := CheckURL(ctx, "https://1.1.1.1/live.m3u8"); err != nil {
+		t.Fatal(err)
+	}
+}

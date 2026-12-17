@@ -38,10 +38,19 @@ type fakeMPRIS struct {
 	mu     sync.Mutex
 	states []mpris.State
 	closed int
+	fail   bool
 }
 
-func (f *fakeMPRIS) Update(s mpris.State) { f.mu.Lock(); f.states = append(f.states, s); f.mu.Unlock() }
-func (f *fakeMPRIS) Close()               { f.mu.Lock(); f.closed++; f.mu.Unlock() }
+func (f *fakeMPRIS) Update(s mpris.State) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail {
+		return errors.New("barramento fechado")
+	}
+	f.states = append(f.states, s)
+	return nil
+}
+func (f *fakeMPRIS) Close() { f.mu.Lock(); f.closed++; f.mu.Unlock() }
 func (f *fakeMPRIS) last() mpris.State {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -126,7 +135,10 @@ func msg(t string, text string) bridge.ClientMsg { return bridge.ClientMsg{T: t,
 
 func (r *rig) searchDone(t *testing.T) {
 	t.Helper()
-	waitFor(t, "busca", func() bool { s := r.snap(); return s != nil && s["searching"] == false && len(s["results"].([]StationView)) > 0 })
+	waitFor(t, "busca", func() bool {
+		s := r.snap()
+		return s != nil && s["searching"] == false && len(s["results"].([]StationView)) > 0
+	})
 }
 
 func TestPlayRadioSnapshot(t *testing.T) {
@@ -169,7 +181,10 @@ func TestSearchErrorKeepsFavorites(t *testing.T) {
 	r.search = func(string) ([]radio.Station, error) { return nil, errors.New("sem rede") }
 	r.p = New(r.p.o)
 	r.p.Handle(msg("player-search", "x"))
-	waitFor(t, "erro", func() bool { s := r.snap(); return s != nil && s["searchError"] == "Sem conexão com o catálogo de rádios." })
+	waitFor(t, "erro", func() bool {
+		s := r.snap()
+		return s != nil && s["searchError"] == "Sem conexão com o catálogo de rádios."
+	})
 	r.p.Handle(msg("player-play", "b"))
 	if s := r.snap(); s["url"] != "radio/id1" || s["title"] != "Rádio B" {
 		t.Fatal(s)
@@ -467,5 +482,55 @@ func TestOpenSearchExpandsCollapsed(t *testing.T) {
 	}
 	if r.store.Load().Collapsed {
 		t.Fatal("não gravou")
+	}
+}
+
+// rádio ao vivo não termina: fim do fluxo é queda
+func TestRadioEndedIsError(t *testing.T) {
+	r := newRig(t)
+	r.p.Handle(msg("player-search", ""))
+	r.searchDone(t)
+	r.p.Handle(msg("player-play", "a"))
+	r.p.Handle(msg("player-status", "playing"))
+	r.p.Handle(msg("player-status", "ended"))
+	if s := r.snap(); s["status"] != "error" || s["error"] != "Rádio fora do ar" {
+		t.Fatal(s)
+	}
+}
+
+// HLS toca direto na página: o endereço passa pela mesma guarda do repasse
+func TestHLSCheckedBeforePlaying(t *testing.T) {
+	r := newRig(t)
+	r.p.o.CheckURL = func(_ context.Context, u string) error { return errors.New("endereço recusado") }
+	r.p.Handle(msg("player-search", ""))
+	r.searchDone(t)
+	r.p.Handle(msg("player-play", "c"))
+	waitFor(t, "recusa", func() bool { s := r.snap(); return s["status"] == "error" })
+	if s := r.snap(); s["error"] != "Rádio fora do ar" || s["url"] != "" {
+		t.Fatal(s)
+	}
+	r.p.o.CheckURL = func(context.Context, string) error { return nil }
+	r.p.Handle(msg("player-play", "c"))
+	waitFor(t, "url", func() bool { s := r.snap(); return s["url"] == "http://c/x.m3u8" && s["status"] == "loading" })
+}
+
+// barramento caiu: o player larga o anúncio e registra de novo no próximo item
+func TestMPRISDeadIsDropped(t *testing.T) {
+	r := newRig(t)
+	starts := 0
+	r.p.o.MPRIS = func(mpris.Controller) (MPRISServer, error) { starts++; return r.mp, nil }
+	r.p.Handle(msg("player-search", ""))
+	r.searchDone(t)
+	r.p.Handle(msg("player-play", "a"))
+	r.mp.mu.Lock()
+	r.mp.fail = true
+	r.mp.mu.Unlock()
+	r.p.Handle(msg("player-status", "playing"))
+	r.mp.mu.Lock()
+	r.mp.fail = false
+	r.mp.mu.Unlock()
+	r.p.Handle(msg("player-play", "b"))
+	if starts != 2 {
+		t.Fatalf("registros: %d", starts)
 	}
 }

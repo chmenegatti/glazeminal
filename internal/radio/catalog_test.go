@@ -178,3 +178,19 @@ func TestCountryAndTags(t *testing.T) {
 		t.Fatal(tagEN("Notícias"), tagEN("anos 80"))
 	}
 }
+
+// servidor do catálogo fora do ar: tenta o próximo na mesma busca
+func TestSearchFailsOverToAnotherServer(t *testing.T) {
+	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) }))
+	defer dead.Close()
+	good := httptest.NewServer(&fakeRB{by: func(url.Values) []rbStation { return []rbStation{{UUID: "a", Name: "A", URL: "http://a/"}} }})
+	defer good.Close()
+	c := &Catalog{servers: func(context.Context) []string { return []string{dead.URL, good.URL} }}
+	got, err := c.Search(context.Background(), "rock")
+	if err != nil || len(got) != 1 {
+		t.Fatal(got, err)
+	}
+	if c.Base != good.URL {
+		t.Fatal(c.Base)
+	}
+}

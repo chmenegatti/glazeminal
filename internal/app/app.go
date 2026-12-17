@@ -79,6 +79,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 			}
 			return mpris.Start(addr, c)
 		},
+		CheckURL: radio.CheckURL,
 	})
 	relay.OnTitle = pl.Title
 	ws = workspace.New(workspace.Options{
