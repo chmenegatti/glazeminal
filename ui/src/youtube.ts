@@ -22,6 +22,7 @@ export class YouTubeFrame {
   private poll = 0;
   private title = '';
   private state = -2;
+  private duration = 0; // as entregas parciais não repetem a duração
 
   constructor(private container: HTMLElement, private onEvent: (e: YTEvent) => void) {
     window.addEventListener('message', this.onMessage);
@@ -69,6 +70,7 @@ export class YouTubeFrame {
     this.queue = [];
     this.title = '';
     this.state = -2;
+    this.duration = 0;
   }
 
   private command(func: string, args: unknown[] = []): void {
@@ -96,7 +98,8 @@ export class YouTubeFrame {
       case 'infoDelivery': case 'initialDelivery': {
         const i = (m.info ?? {}) as Info;
         if (typeof i.playerState === 'number') this.setState(i.playerState);
-        if (typeof i.currentTime === 'number') this.onEvent({ type: 'time', time: i.currentTime, duration: Number(i.duration) || 0 });
+        if (typeof i.duration === 'number') this.duration = i.duration;
+        if (typeof i.currentTime === 'number') this.onEvent({ type: 'time', time: i.currentTime, duration: this.duration });
         const t = i.videoData?.title;
         if (t && t !== this.title) { this.title = t; this.onEvent({ type: 'title', title: t }); }
         break;

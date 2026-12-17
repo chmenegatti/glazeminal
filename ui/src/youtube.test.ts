@@ -61,6 +61,14 @@ describe('YouTubeFrame', () => {
     expect(got).toContainEqual({ type: 'error', code: 150 });
   });
 
+  it('entrega parcial guarda a duração', () => {
+    f.load('aqz-KE-bpKQ', 0);
+    frameWin();
+    from({ event: 'initialDelivery', info: { currentTime: 1, duration: 60 } });
+    from({ event: 'infoDelivery', info: { currentTime: 2 } });
+    expect(got.at(-1)).toEqual({ type: 'time', time: 2, duration: 60 });
+  });
+
   it('ignora outra origem e outro frame', () => {
     f.load('aqz-KE-bpKQ', 0);
     frameWin();
