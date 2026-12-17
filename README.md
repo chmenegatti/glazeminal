@@ -81,6 +81,7 @@ make install-desktop    # instala em ~/.local, com ícone e atalho no menu
 - Visualização rápida de imagens: `glz show foto.png`, ou Ctrl+clique num caminho de imagem; setas passam pela pasta (ver [docs/glz.md](docs/glz.md)).
 - Mini-player de rádio e música: `glz radio jazz` busca rádios no Radio Browser e `glz play ~/Música` toca uma pasta, num player flutuante com visor, espectro, favoritas e controle pelas teclas de mídia e pelo GNOME (Ctrl+Shift+M mostra ou esconde).
 - Vídeo no player: `glz video filme.mp4`, uma pasta, um link do YouTube ou um link direto (`.mp4`, `.m3u8`…) tocam numa tela flutuante encaixada no player, com 1×, 2× e ⛶ (ocupa o terminal); Ctrl+clique num caminho de vídeo também abre.
+- Plugins em WebAssembly (Extism), isolados e só com permissão: links na saída (tickets do Jira, PRs, commits) e comandos na paleta (formatar JSON, decodificar JWT…). Ver [docs/plugins.md](docs/plugins.md).
 - Sobre no menu ☰, com aviso de versão nova (consulta o GitHub no máximo uma vez por dia; desliga nas Preferências).
 
 ## Atalhos padrão

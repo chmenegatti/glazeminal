@@ -204,7 +204,8 @@ Descartável. Responde: o WebView aguenta?
 - [ ] Testado com Claude Code e Codex.
 
 ### Fase 7 — Plugins (4–5 semanas)
-- [ ] Runtime wazero, API host, manifesto, permissões e iframe sandbox.
+- [x] 7a: runtime Extism (wazero), manifesto, consentimento, links na saída e comandos na paleta; plugins `links` e `fmt` ([plano](docs/superpowers/plans/2026-12-17-plugins-7a.md)).
+- [ ] Painel em iframe sandbox (7b).
 - [ ] Instalação/atualização pelo GitHub e tela de gerenciamento.
 - [ ] SDK Go/TinyGo + template de repositório + 3 plugins de exemplo.
 

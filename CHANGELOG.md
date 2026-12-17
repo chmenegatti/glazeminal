@@ -4,6 +4,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+### Adicionado
+- **Plugins (primeira parte)**: plugins WebAssembly pelo Extism, sem rede nem arquivos, com tempo e memória limitados e permissão pedida numa caixa antes de rodar. Pontos de extensão: links na saída (sublinham, Ctrl+clique, hints e menu) e comandos na paleta. Dois plugins no repositório: `links` (regras `padrão → URL` no `[plugin.links]`) e `fmt` (JSON, JWT, timestamp e base64 da seleção). `make install-plugins` instala; ver `docs/plugins.md`.
+
 ## [0.1.0-rc.2] — 2026-12-17
 
 ### Adicionado
