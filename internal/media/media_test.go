@@ -134,3 +134,25 @@ func TestIsAudioAndListAudio(t *testing.T) {
 		t.Fatal("pasta vazia")
 	}
 }
+
+func TestIsVideoAndListVideo(t *testing.T) {
+	for n, want := range map[string]bool{"a.mp4": true, "B.WEBM": true, "c.mkv": true, "d.mov": true, "e.m4v": true, "f.ogv": true, "g.mp3": false, "h.png": false, "sem": false} {
+		if IsVideo(n) != want {
+			t.Errorf("%s: %v", n, !want)
+		}
+	}
+	d := t.TempDir()
+	for _, n := range []string{"b.mp4", "a.mkv", "x.mp3"} {
+		os.WriteFile(filepath.Join(d, n), []byte("x"), 0o644)
+	}
+	v, err := ListVideo(filepath.Join(d, "b.mp4"))
+	if err != nil || len(v.Items) != 2 || v.Items[0].Name != "a.mkv" || v.Items[1].Name != "b.mp4" || v.Index != 1 {
+		t.Fatal(v, err)
+	}
+	if _, err := ListVideo(filepath.Join(d, "x.mp3")); err == nil || !strings.Contains(err.Error(), "não é um vídeo") {
+		t.Fatal(err)
+	}
+	if p, ok := FirstVideo(d); !ok || filepath.Base(p) != "a.mkv" {
+		t.Fatal(p, ok)
+	}
+}

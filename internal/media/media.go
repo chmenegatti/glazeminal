@@ -49,6 +49,17 @@ func ListAudio(abs string) (View, error) { return list(abs, IsAudio, "não é um
 // FirstAudio é a primeira música da pasta em ordem de nome (sem ocultos).
 func FirstAudio(dir string) (string, bool) { return first(dir, IsAudio) }
 
+var videoExts = map[string]bool{".mp4": true, ".webm": true, ".mkv": true, ".mov": true, ".m4v": true, ".ogv": true}
+
+// IsVideo diz se o nome tem extensão de vídeo (sem diferenciar maiúsculas).
+func IsVideo(name string) bool { return videoExts[strings.ToLower(filepath.Ext(name))] }
+
+// ListVideo é List para vídeo: os vídeos da pasta de abs, com abs atual.
+func ListVideo(abs string) (View, error) { return list(abs, IsVideo, "não é um vídeo") }
+
+// FirstVideo é o primeiro vídeo da pasta em ordem de nome (sem ocultos).
+func FirstVideo(dir string) (string, bool) { return first(dir, IsVideo) }
+
 func list(abs string, is func(string) bool, notKind string) (View, error) {
 	fi, err := os.Stat(abs)
 	if err != nil {

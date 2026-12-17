@@ -1,6 +1,7 @@
 package media
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,5 +78,32 @@ func TestRegistryBMPType(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest("GET", "/"+id+"/0", nil))
 	if ct := rec.Header().Get("Content-Type"); ct != "image/bmp" {
 		t.Fatalf("Content-Type %q", ct)
+	}
+}
+
+func TestRegistryVideoTypesAndRange(t *testing.T) {
+	d := t.TempDir()
+	names := []string{"filme com espaço.mkv", "b.mov", "c.m4v", "d.ogv"}
+	var items []Item
+	for _, n := range names {
+		os.WriteFile(filepath.Join(d, n), []byte("0123456789"), 0o644)
+		items = append(items, Item{Path: filepath.Join(d, n), Name: n})
+	}
+	var r Registry
+	id := r.Set(View{Items: items})
+	srv := httptest.NewServer(&r)
+	defer srv.Close()
+	for i, want := range []string{"video/x-matroska", "video/quicktime", "video/x-m4v", "video/ogg"} {
+		res, _ := http.Get(srv.URL + "/" + id + "/" + string(rune('0'+i)))
+		if res.Header.Get("Content-Type") != want {
+			t.Errorf("%s: %q", names[i], res.Header.Get("Content-Type"))
+		}
+	}
+	req, _ := http.NewRequest("GET", srv.URL+"/"+id+"/0", nil)
+	req.Header.Set("Range", "bytes=0-3")
+	res, _ := http.DefaultClient.Do(req)
+	b, _ := io.ReadAll(res.Body)
+	if res.StatusCode != 206 || string(b) != "0123" {
+		t.Fatal(res.StatusCode, string(b))
 	}
 }
