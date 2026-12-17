@@ -22,7 +22,7 @@ A imagem abre por cima da janela, ajustada ao tamanho dela. Nada fica na saída 
 
 Formatos: PNG, JPEG, GIF (animado), WebP, SVG, BMP, ICO e AVIF. Os que o WebView não desenha (HEIC, TIFF, RAW) mostram um aviso; **O** abre no visualizador do sistema.
 
-**Sem o `glz`:** Ctrl+clique num caminho de imagem (ou num link `file://`, como os do `ls --hyperlink=auto`), "Abrir link" no menu do botão direito e a letra dos hints também abrem a visualização. Outros arquivos e links continuam abrindo no programa padrão.
+**Sem o `glz`:** nomes de imagem e de vídeo na saída dos comandos (`ls`, `ls -la`, `find`, `tree`…) aparecem com sublinhado pontilhado, e um clique simples abre (arrastar continua selecionando; no vim, less e htop nada muda). O nome vale na pasta atual do terminal: depois de `ls ~/Fotos`, entre na pasta ou use o caminho. Nomes com espaço ainda não. Ctrl+clique num caminho de imagem (ou num link `file://`, como os do `ls --hyperlink=auto`), "Abrir link" no menu do botão direito e a letra dos hints também abrem a visualização. Outros arquivos e links continuam abrindo no programa padrão.
 
 ## `glz play`
 
