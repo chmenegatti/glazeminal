@@ -43,12 +43,11 @@ type Conn struct {
 	mu  sync.Mutex
 }
 
-// NewServer sobe a ponte: o front embutido, o WebSocket e, em
-// /<prefixo>/…, os handlers de routes (media: imagens da visualização
-// rápida; music e radio: o player; handler nil = 404), tudo atrás do token.
-// NewServer sobe o servidor da janela. routes ficam sob o token mestre
-// (/<token>/<prefixo>/…); open são atendidas sem ele (/<prefixo>/…, caminho
-// inteiro para o handler): os painéis de plugin, que têm token próprio.
+// NewServer sobe a ponte: o front embutido, o WebSocket e os handlers.
+// routes ficam sob o token mestre (/<token>/<prefixo>/…; media: imagens da
+// visualização rápida; music, radio e video: os players; handler nil = 404);
+// open são atendidas sem ele (/<prefixo>/…, caminho inteiro para o handler):
+// os painéis de plugin, que têm token próprio.
 func NewServer(assets fs.FS, routes map[string]http.Handler, onConn func(c *Conn), open map[string]http.Handler) (*Server, error) {
 	tok := make([]byte, 16)
 	if _, err := rand.Read(tok); err != nil {
