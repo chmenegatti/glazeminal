@@ -1,0 +1,16 @@
+api = 1
+name = "snippets"
+version = "0.1.0"
+description = "Comandos salvos: busque e cole no prompt sem Enter"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "storage", "pane.write"]
+
+[panel]
+title = "Snippets"
+entry = "panel/index.html"
+width = 440
+height = 380
+
+[[commands]]
+id = "save"
+title = "Salvar seleção como snippet"
