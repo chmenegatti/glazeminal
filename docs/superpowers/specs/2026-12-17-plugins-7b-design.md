@@ -1,0 +1,230 @@
+# Plugins 7b — painel em iframe isolado
+
+Fase 7 do [PLANO](../../../PLANO.md), segunda parte. A 7a
+([design](2026-12-17-plugins-7a-design.md)) entregou runtime WASM (Extism),
+manifesto, consentimento, links na saída e comandos na paleta. A 7b dá ao
+plugin uma **janela própria**: HTML/JS do plugin num iframe isolado, que só
+fala com o terminal por uma API pequena e com permissão.
+
+## Por quê
+
+Na 7a o plugin só devolve trechos sublinhados ou texto copiado com toast.
+Qualquer coisa visual (árvore, lista, formulário) precisa de tela. O PLANO
+prevê "front opcional em HTML/JS dentro de iframe isolado". Os dois painéis
+que validam a API são do dia a dia do Cesar:
+
+1. **Visualizador de JSON/JWT** (estende o `fmt`): resposta de `curl`, log
+   JSON, token de API, em árvore.
+2. **Snippets** (plugin novo): comandos longos salvos (kubectl, gateway,
+   docker), um clique cola no prompt sem Enter.
+
+## Objetivos
+
+- Ponto de extensão `[panel]` no manifesto; permissões novas `ui.panel`,
+  `storage` e `pane.write`.
+- Arquivos do painel servidos pelo Go com CSP dura; iframe `sandbox` sem
+  `allow-same-origin`; navegação do iframe para fora bloqueada no WebKit.
+- API do iframe por `postMessage`: `selection`, `storage`, `paste`, `copy`,
+  `toast`, `call` (export do WASM), `close`; eventos `open` e `theme`.
+- Moldura flutuante (arrasta, redimensiona, ×), como a do player.
+- Comando de plugin pode abrir o painel com dados.
+- `fmt` com "Ver JSON" e "Ver JWT"; plugin `snippets`.
+- `docs/plugins.md` com a API do painel.
+
+## Não objetivos (ficam para depois)
+
+- Rede (`net`), rodar programas (`exec`), arquivos (`fs:`), IA — e o painel
+  do Kubernetes que depende deles. Entram depois da 7c/7e (loja + assinatura).
+- Painel encaixado como split ou aba; vários painéis do mesmo plugin.
+- Instalação pelo GitHub e tela de gerenciamento (7c), SDK/template (7d).
+
+## Anti-objetivos
+
+- Painel que consegue mandar dado para fora (rede, navegação, popup).
+- Painel que escreve no terminal sem você estar usando ele.
+- Painel que lê a seleção ou o texto sem `pane.read`.
+- Painel que trava ou rouba o teclado do terminal.
+
+## Abordagens consideradas
+
+- **A. Iframe isolado com API do terminal** — escolhida pelo Cesar. Plugin
+  faz a UI que quiser; `call` reaproveita a lógica Go do WASM. Custo:
+  segurança delicada (CSP, sandbox, navegação) e visual por conta do plugin
+  (mitigado pelo evento `theme`).
+- B. UI declarativa (WASM devolve JSON, terminal desenha). Mais segura e
+  uniforme, mas limita o plugin e todo componente novo vira trabalho no
+  núcleo; foge do PLANO.
+- C. Iframe só JS, sem `call`. Mais simples, mas o plugin fica dividido em
+  duas linguagens e o `fmt` não reaproveita o decodificador Go.
+
+## Manifesto
+
+```toml
+permissions = ["pane.read", "ui.panel", "storage", "pane.write"]
+
+[panel]
+title  = "Snippets"          # título da moldura e item da paleta
+entry  = "panel/index.html"  # relativo à pasta do plugin
+width  = 420                 # tamanho inicial em px (opcional)
+height = 360
+```
+
+- `[panel]` exige `ui.panel`; `entry` não sai da pasta do plugin (sem `..`,
+  sem caminho absoluto) e precisa existir.
+- Permissões conhecidas passam a ser `pane.read`, `ui.panel`, `storage`,
+  `pane.write`. Desconhecida continua invalidando o manifesto.
+- `storage` e `pane.write` só fazem sentido com `[panel]`; sem painel, o
+  manifesto é inválido (evita pedir permissão inútil).
+- O sha do consentimento passa a cobrir **todos os arquivos do plugin**
+  (wasm + manifesto + arquivos do painel), não só o `.wasm`: trocar o JS do
+  painel pede de novo. Hash: sha256 sobre a lista ordenada `caminho\0sha256`
+  de cada arquivo regular da pasta (symlinks ignorados).
+- Textos da caixa de permissão:
+  - `ui.panel`: "mostrar uma janela própria"
+  - `storage`: "guardar dados próprios"
+  - `pane.write`: **"escrever no terminal (colar comandos)"**, em destaque.
+
+## Como abre
+
+- Plugin com `[panel]` ganha item na paleta **"<title> — <plugin>"** que
+  abre o painel vazio.
+- Um comando (`command`) pode abrir o painel com dados: a saída ganha o campo
+  opcional `"panel": <qualquer JSON>`. O host abre (ou traz para frente) o
+  painel e entrega os dados no evento `open`. Só para plugin com `[panel]`
+  e `ui.panel`; senão o campo é ignorado.
+- Painel já aberto: o `open` novo chega ao mesmo iframe (sem recarregar).
+- Fecha pelo ×, pela API `close()` ou, se o plugin não tratar, por Esc com o
+  foco no painel (o script da API faz isso por padrão).
+- Um painel por plugin; painéis de plugins diferentes convivem.
+- Posição e tamanho lembrados por plugin (estado da UI, como o player).
+- Recarregar plugins ou tirar a permissão fecha o painel do plugin.
+
+## Isolamento
+
+- **Rota** `/<token>/plugin/<nome>/<caminho>` serve só arquivos regulares
+  dentro da pasta do plugin que está carregado e permitido (sem `..`, sem
+  symlink, sem listar diretório). Plugin pendente, negado ou quebrado: 404.
+- **Cabeçalhos** em toda resposta dessa rota:
+  - `Content-Security-Policy: default-src 'none'; script-src <base>;
+    style-src <base> 'unsafe-inline'; img-src <base> data:; font-src <base>;
+    connect-src 'none'; form-action 'none'; frame-src 'none';
+    base-uri 'none'` (`<base>` = URL absoluta da pasta do plugin).
+  - `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`.
+- **Iframe** `sandbox="allow-scripts"` (sem `allow-same-origin`,
+  `allow-popups`, `allow-top-navigation`, `allow-forms`, `allow-modals`):
+  origem opaca, sem acesso à página do terminal, sem `alert`.
+- **Navegação**: o iframe pode navegar a si mesmo para fora (vazamento por
+  URL). O Go liga o sinal `decide-policy` do WebKitGTK na webview (purego,
+  como o Glaze já faz) e **recusa navegação de subframe** para qualquer
+  destino fora do próprio servidor (`127.0.0.1:<porta>`), exceto os
+  destinos do vídeo do player (`www.youtube-nocookie.com`). Primeira tarefa
+  do plano é um spike provando isso no Glaze real; se não der, para e volta
+  ao Cesar.
+- WebRTC desligado na webview (confirmar o padrão do WebKitGTK; ligar a
+  configuração `enable-webrtc = false` se precisar).
+- No `webrun` (Chrome, só desenvolvimento) não há guarda de navegação.
+
+## API do painel
+
+A rota serve `glz.js` como arquivo virtual da própria pasta do plugin
+(`/<token>/plugin/<nome>/glz.js`, ganha de um arquivo real com esse nome),
+porque o `script-src` só permite essa pasta. O HTML do plugin inclui
+`<script src="glz.js"></script>`, que expõe `window.glz`:
+
+| Chamada | Permissão | Retorno |
+|---|---|---|
+| `glz.selection()` | `pane.read` | texto selecionado no painel em foco (`""` se nada) |
+| `glz.storage.get(chave)` | `storage` | valor JSON ou `null` |
+| `glz.storage.set(chave, valor)` | `storage` | — (valor `null` apaga) |
+| `glz.storage.keys()` | `storage` | lista de chaves |
+| `glz.paste(texto)` | `pane.write` | — |
+| `glz.copy(texto)` | nenhuma | — |
+| `glz.toast(texto)` | nenhuma | — |
+| `glz.call(export, entrada)` | nenhuma além do plugin rodar | saída do export (string) |
+| `glz.close()` | nenhuma | — |
+| `glz.on('open', fn)` | — | `fn(dados)` a cada abertura |
+| `glz.on('theme', fn)` | — | `fn({bg, fg, accent, font, fontSize})` ao abrir e ao trocar tema |
+
+- Tudo é `Promise`; erro vira rejeição com mensagem em português
+  ("sem permissão: pane.write").
+- `glz.js` também aplica o tema em variáveis CSS (`--glz-bg`, `--glz-fg`,
+  `--glz-accent`, `--glz-font`, `--glz-font-size`) no `:root`.
+- **Protocolo**: `postMessage` com `{id, op, args}` → `{id, ok, value|error}`.
+  O host só aceita mensagens cujo `source` é o `contentWindow` do iframe
+  daquele plugin (origem é `"null"`, não serve para conferir), e responde só
+  para ele.
+- O front não decide permissão: repassa ao Go
+  (`{t:"plugin-api", name, id, op, args}`), que confere o manifesto + grant
+  e responde (`{t:"plugin-api-res", name, id, ok, value|error}`).
+- **Limites**: mensagem até 1 MiB (maior é recusada); `storage` até 1 MiB no
+  total por plugin; `call` com o prazo de comando (2 s) e as regras de
+  plugin quebrado da 7a; `toast` cortado em 300 caracteres, `copy` em 1 MiB.
+- **`paste`**:
+  - só aceito com o painel em foco no momento (o host confere
+    `document.activeElement === iframe`); fora disso, erro "painel sem foco";
+  - vai ao painel do terminal que estava em foco antes de o painel do plugin
+    ganhar o foco;
+  - passa pelo mesmo caminho do Colar (`input.EncodePaste`, respeita
+    bracketed paste), sem `\r`/`\n` no fim; caracteres de controle exceto
+    `\t` e `\n` removidos;
+  - depois de colar, o foco volta ao terminal.
+- **`selection`**: a seleção do painel do terminal em foco (o mesmo
+  `SelectionText` da 7a).
+- **`call`**: chama qualquer export do WASM exceto `links` e `command`,
+  entrada e saída como string.
+
+## Dados guardados
+
+`$XDG_DATA_HOME/glazeminal/plugin-data/<nome>.json`, objeto
+`{chave: valor}`, gravação atômica (temp + rename). Sobrevive a atualizar o
+plugin; apagar fica para a tela de gerenciamento (7c).
+
+## Moldura
+
+- Flutuante sobre o terminal, como o player: barra com título e ×, arrastar
+  pela barra, redimensionar pelo canto, mínimo 240×160, não sai da janela.
+- Foco: clicar no iframe dá foco a ele (teclado vai para o painel); clicar
+  no terminal devolve. Nenhum atalho do terminal é engolido com o painel
+  fora de foco.
+- Tema da moldura segue o terminal.
+
+## Plugins do repositório
+
+### fmt
+
+- Permissões viram `["pane.read", "ui.panel"]`; `[panel] title = "JSON"`.
+- Comandos novos **Ver JSON** e **Ver JWT**: o WASM valida e devolve
+  `{"panel": {"kind": "json"|"jwt", ...}}`. JWT decodificado no Go (header,
+  payload, `exp`/`iat`/`nbf` como data local).
+- Painel: árvore recolhível, busca que filtra chaves e valores, clique numa
+  chave copia o caminho (`.items[3].name`), clique no valor copia o valor.
+  Seleção inválida: toast de erro, painel não abre.
+
+### snippets
+
+- Permissões `["pane.read", "ui.panel", "storage", "pane.write"]`.
+- Comandos: **Snippets** (abre) e **Salvar seleção como snippet** (abre com
+  a seleção num formulário de novo snippet).
+- Painel: lista com busca (nome, comando, tags); Enter ou clique cola no
+  prompt; editar e apagar; snippet = `{name, cmd, tags[]}` em
+  `storage` na chave `snippets`.
+- WASM mínimo (só `command`), JS faz o resto.
+
+## Testes que importam
+
+- Rota: `..`, symlink, plugin pendente/negado → 404; CSP e `nosniff`
+  presentes; `glz.js` servido.
+- Manifesto: `[panel]` sem `ui.panel`, `entry` fora da pasta, `storage` sem
+  painel → inválido; sha muda quando muda um arquivo do painel.
+- API no Go: cada op sem a permissão → erro; limites de tamanho;
+  `storage` atômico e com teto.
+- Front: mensagem de outro `source` ignorada; `paste` sem foco recusado;
+  painel fecha ao recarregar plugins.
+- Navegação: spike no Glaze real (subframe para fora recusado; vídeo do
+  YouTube continua tocando).
+
+## Fica com o construtor
+
+- Extrair a moldura do player para um componente comum ou fazer uma nova.
+- Formato exato do estado de posição/tamanho.
+- Visual interno dos dois painéis (seguindo o tema).
