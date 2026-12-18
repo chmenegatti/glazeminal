@@ -95,3 +95,29 @@ describe('glz.js', () => {
     expect(sent.map((m) => m.op)).toEqual(['close']);
   });
 });
+
+describe('glz.js: foco', () => {
+  it('janela do painel ganha o foco sem nada focado: volta ao último campo', () => {
+    document.body.innerHTML = '<input id="a"><input id="b">';
+    const b = document.getElementById('b') as HTMLInputElement;
+    b.focus();
+    b.blur();
+    expect(document.activeElement).toBe(document.body);
+    window.dispatchEvent(new Event('focus'));
+    expect(document.activeElement).toBe(b);
+  });
+
+  it('evento focus do terminal escolhe o campo (autofocus é bloqueado no iframe)', () => {
+    document.body.innerHTML = '<input id="a"><input id="c" autofocus>';
+    (document.activeElement as HTMLElement | null)?.blur();
+    reply({ event: 'focus' });
+    expect(document.activeElement?.id).toBe('c');
+  });
+
+  it('sem campo anterior, vai ao [autofocus]', () => {
+    document.body.innerHTML = '<input id="a"><input id="c" autofocus>';
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.dispatchEvent(new Event('focus'));
+    expect(document.activeElement?.id).toBe('c');
+  });
+});

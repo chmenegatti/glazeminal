@@ -1,7 +1,8 @@
+// @vitest-environment happy-dom
 // lógica do painel do plugin snippets (plugins/snippets/panel/list.js)
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 type Snip = { name: string; cmd: string; tags: string[] };
 type List = {
@@ -43,5 +44,39 @@ describe('snippets: list.js', () => {
     const l = L.fromStore(Object.keys(data), (k) => data[k]);
     expect(l.map((s) => s.id)).toEqual(['a']);
     expect(l[0].name).toBe(kub.name);
+  });
+});
+
+describe('snippets: panel.js', () => {
+  const dir = resolve(__dirname, '../../plugins/snippets/panel');
+  function boot() {
+    const html = readFileSync(resolve(dir, 'index.html'), 'utf8');
+    document.body.innerHTML = html.slice(html.indexOf('<body>') + 6, html.indexOf('<script src="panel.js">'));
+    const on: Record<string, (d: unknown) => void> = {};
+    const set = vi.fn(() => Promise.resolve(null));
+    const glz = {
+      storage: { keys: () => Promise.resolve([]), get: () => Promise.resolve(null), set },
+      paste: vi.fn(() => Promise.resolve(null)), toast: vi.fn(() => Promise.resolve(null)),
+      on: (ev: string, fn: (d: unknown) => void) => { on[ev] = fn; },
+    };
+    new Function('glz', 'GlzSnippets', readFileSync(resolve(dir, 'panel.js'), 'utf8'))(glz, L);
+    return { on, set };
+  }
+
+  // o iframe é sandbox sem allow-forms: submit de <form> não dispara
+  it('salvar não depende de <form> (clique e Enter gravam)', async () => {
+    const { on, set } = boot();
+    on.open({ mode: 'new', cmd: 'ls -la' });
+    expect(document.querySelector('form')).toBeNull();
+    const inputs = document.querySelectorAll('#main input');
+    (inputs[0] as HTMLInputElement).value = 'Lista';
+    const save = [...document.querySelectorAll('#main button')].find((b) => b.textContent === 'Salvar') as HTMLButtonElement;
+    save.click();
+    expect(set).toHaveBeenCalledWith(expect.stringMatching(/^s:/), { name: 'Lista', cmd: 'ls -la', tags: [] });
+    on.open({ mode: 'new', cmd: 'pwd' });
+    const name = document.querySelector('#main input') as HTMLInputElement;
+    name.value = 'Onde';
+    name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(set).toHaveBeenLastCalledWith(expect.stringMatching(/^s:/), { name: 'Onde', cmd: 'pwd', tags: [] });
   });
 });
