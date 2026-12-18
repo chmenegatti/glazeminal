@@ -17,6 +17,7 @@ import (
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/media"
 	"github.com/chmenegatti/glazeminal/internal/mpris"
+	"github.com/chmenegatti/glazeminal/internal/navguard"
 	"github.com/chmenegatti/glazeminal/internal/notify"
 	"github.com/chmenegatti/glazeminal/internal/opener"
 	"github.com/chmenegatti/glazeminal/internal/player"
@@ -182,6 +183,11 @@ func Run(opts Options) error {
 		u += "?" + opts.Query
 	}
 	w.Navigate(u)
+	// painel de plugin (iframe) não navega para fora; o vídeo do YouTube
+	// do player é a exceção
+	if err := navguard.Install(w.Window(), navguard.Rule{Origin: srv.Origin(), Extra: []string{"www.youtube-nocookie.com"}}, log.Printf); err != nil {
+		log.Printf("glazeminal: %v", err)
+	}
 	w.Run()
 	return nil
 }

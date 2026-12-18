@@ -134,6 +134,9 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 }
 
 // URL é o endereço da página, já com o token.
+// Origin é o esquema e o endereço do servidor, sem barra no fim.
+func (s *Server) Origin() string { return "http://" + s.ln.Addr().String() }
+
 func (s *Server) URL() string { return "http://" + s.ln.Addr().String() + "/" + s.token + "/" }
 
 func (s *Server) Close() error { return s.srv.Close() }

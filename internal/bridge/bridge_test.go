@@ -326,3 +326,14 @@ func TestRoutesBehindToken(t *testing.T) {
 		t.Fatalf("token errado: %d", code)
 	}
 }
+
+func TestServerOrigin(t *testing.T) {
+	s, err := NewServer(fstest.MapFS{}, nil, func(*Conn) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if o := s.Origin(); !strings.HasPrefix(s.URL(), o+"/") || strings.Count(o, "/") != 2 {
+		t.Fatalf("Origin %q, URL %q", o, s.URL())
+	}
+}
