@@ -35,10 +35,10 @@ li .tags { font-size: 11px; color: var(--glz-accent); }
 li .acts { float: right; visibility: hidden; }
 li:hover .acts, li.sel .acts { visibility: visible; }
 li .acts button { padding: 0 6px; margin-left: 4px; }
-form { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
-form label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; opacity: .85; }
+.form { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.form label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; opacity: .85; }
 textarea { font: inherit; color: inherit; background: color-mix(in srgb, var(--glz-fg) 8%, var(--glz-bg));
   border: 1px solid color-mix(in srgb, var(--glz-fg) 20%, transparent); border-radius: 4px; padding: 4px 6px; min-height: 60px; resize: vertical; }
-form .row { display: flex; gap: 6px; justify-content: flex-end; }
+.form .row { display: flex; gap: 6px; justify-content: flex-end; }
 .primary { background: var(--glz-accent); border-color: var(--glz-accent); color: var(--glz-bg); }
 main { padding: 0; white-space: normal; }

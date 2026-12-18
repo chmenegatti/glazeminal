@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { keyEventToMsg, localShortcut, mouseButton, modsOf, ctrlClickOpens, FocusReporter } from './input';
 import { hoverAt, insideTerminal, plainClickOpens } from './input';
@@ -243,5 +244,20 @@ describe('plainClickOpens', () => {
     expect(plainClickOpens({ ...plain, button: 2 }, false, true)).toBe(false);
     expect(plainClickOpens(plain, true, true)).toBe(false);
     expect(plainClickOpens(plain, false, false)).toBe(false);
+  });
+});
+
+import { onWindowFocus } from './input';
+
+describe('onWindowFocus (volta à janela)', () => {
+  it('iframe focado (painel de plugin, player) fica com o foco', () => {
+    const f = document.createElement('iframe');
+    expect(onWindowFocus(f, null)).toBe('keep');
+  });
+  it('camada aberta ganha o foco; senão o terminal', () => {
+    const m = document.createElement('div');
+    expect(onWindowFocus(document.body, m)).toBe(m);
+    expect(onWindowFocus(document.body, null)).toBe('terminal');
+    expect(onWindowFocus(null, null)).toBe('terminal');
   });
 });

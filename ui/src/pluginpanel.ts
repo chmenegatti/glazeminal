@@ -9,7 +9,7 @@ export interface PanelTheme { bg: string; fg: string; accent: string; font: stri
 const MIN_W = 240, MIN_H = 160;
 const MAX_MSG = 1 << 20;
 
-interface Open { name: string; url: string; root: HTMLDivElement; frame: HTMLIFrameElement; data?: unknown; loaded: boolean }
+interface Open { name: string; url: string; root: HTMLDivElement; frame: HTMLIFrameElement; data?: unknown; loaded: boolean; wantFocus?: boolean }
 
 export class PluginPanels {
   private refs = new Map<string, PanelRef>();
@@ -47,6 +47,21 @@ export class PluginPanels {
     document.body.appendChild(p.root); // por cima dos outros
     p.data = data;
     if (p.loaded) this.post(p, { event: 'open', data });
+    // você abriu o painel para usar: o teclado vai para ele (depois de a
+    // paleta, que fecha neste mesmo clique, devolver o foco ao terminal);
+    // painel ainda carregando ganha o foco no load (o documento novo nasce
+    // sem foco)
+    const q = p;
+    q.wantFocus = !q.loaded;
+    setTimeout(() => this.giveFocus(q), 0);
+  }
+
+  /** foco no iframe e, dentro dele, no campo que o glz.js escolher
+   * (autofocus não vale em iframe de outra origem) */
+  private giveFocus(p: Open): void {
+    if (!p.root.isConnected) return;
+    p.frame.focus();
+    if (p.loaded) this.post(p, { event: 'focus' });
   }
 
   /** mensagens do Go; true = era de painel */
@@ -158,6 +173,10 @@ export class PluginPanels {
       p.loaded = true;
       if (this.th) this.post(p, { event: 'theme', data: this.th });
       this.post(p, { event: 'open', data: p.data });
+      if (p.wantFocus) {
+        p.wantFocus = false;
+        this.giveFocus(p);
+      }
     });
     x.addEventListener('click', () => this.close(ref.plugin));
     this.drag(p, bar);

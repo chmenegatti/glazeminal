@@ -32,6 +32,7 @@
 
   function drawList() {
     editing = null;
+    q.autofocus = true; // glz.js foca o [autofocus] quando o painel ganha o foco
     main.textContent = '';
     shown = all.filter(function (s) { return S.match(s, q.value); });
     sel = Math.min(sel, Math.max(0, shown.length - 1));
@@ -70,7 +71,8 @@
   function drawForm(s) {
     editing = s || {};
     main.textContent = '';
-    var f = el('form');
+    // div, não <form>: o iframe é sandbox sem allow-forms (submit não dispara)
+    var f = el('div', 'form');
     var name = el('input');
     name.value = editing.name || '';
     name.required = true;
@@ -86,22 +88,29 @@
     var cancel = el('button', '', 'Cancelar');
     cancel.type = 'button';
     var save = el('button', 'primary', 'Salvar');
-    save.type = 'submit';
+    save.type = 'button';
     row.append(cancel, save);
     f.append(l1, l2, l3, row);
     cancel.addEventListener('click', drawList);
-    f.addEventListener('submit', function (e) {
-      e.preventDefault();
+    function submit() {
       if (!name.value.trim() || !cmd.value.trim()) return;
       var id = editing.id || S.newID();
       glz.storage.set('s:' + id, { name: name.value.trim(), cmd: cmd.value.replace(/\s+$/, ''), tags: S.parseTags(tags.value) })
         .then(function () { editing = null; return load(); })
         .then(function () { glz.toast('Snippet salvo'); })
         .catch(fail);
+    }
+    save.addEventListener('click', submit);
+    f.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); drawList(); }
+      // Enter grava (no textarea do comando, Enter é quebra de linha)
+      else if (e.key === 'Enter' && e.target !== cmd) { e.preventDefault(); submit(); }
     });
-    f.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); drawList(); } });
     main.appendChild(f);
-    (editing.cmd ? name : cmd).focus();
+    var first = editing.cmd ? name : cmd;
+    q.autofocus = false;
+    first.autofocus = true;
+    first.focus();
   }
 
   q.addEventListener('input', function () { sel = 0; drawList(); });

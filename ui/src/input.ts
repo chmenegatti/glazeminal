@@ -297,8 +297,19 @@ export function attachKeyboard(root: HTMLElement, ctx: InputCtx): Keyboard {
   window.addEventListener('blur', () => reporter.blur(false));
   root.addEventListener('mousedown', () => focus());
   // de volta à janela: o foco vai para a camada aberta (preferências), se houver
-  window.addEventListener('focus', () => { const m = ctx.modalFocus?.(); if (m) m.focus(); else focus(); });
+  window.addEventListener('focus', () => {
+    const t = onWindowFocus(document.activeElement, ctx.modalFocus?.() ?? null);
+    if (t === 'terminal') focus(); else if (t !== 'keep') t.focus();
+  });
   return { focus, setBaseFont, currentFont: () => fontSize, placeIME, pasteClipboard, guard, run: (s) => runShortcut(s) };
+}
+
+/** Para onde vai o foco quando a janela volta a tê-lo: um iframe focado
+ * (painel de plugin, player) fica com ele; senão a camada aberta
+ * (preferências), se houver; senão o terminal. */
+export function onWindowFocus(active: Element | null, modal: HTMLElement | null): 'keep' | 'terminal' | HTMLElement {
+  if (active instanceof HTMLIFrameElement) return 'keep';
+  return modal ?? 'terminal';
 }
 
 /** O elemento que recebeu o foco é do próprio terminal (dentro do root,

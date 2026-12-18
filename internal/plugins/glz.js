@@ -50,11 +50,26 @@
       return;
     }
     const ev = m.event;
+    if (ev === 'focus') { focusField(); return; }
     if (!handlers[ev]) return;
     if (ev === 'theme') applyTheme(m.data || {});
     if (ev !== 'storage') last[ev] = m.data;
     for (const fn of handlers[ev].slice()) fn(m.data);
   }, { signal: ac.signal });
+
+  // o terminal dá o foco ao iframe, não a um campo: ao ganhar o foco sem
+  // nada focado, volta ao último campo usado (ou ao [autofocus])
+  let lastFocus = null;
+  document.addEventListener('focusin', (e) => {
+    if (e.target instanceof HTMLElement) lastFocus = e.target;
+  }, { signal: ac.signal });
+  function focusField() {
+    const a = document.activeElement;
+    if (a && a !== document.body && a !== document.documentElement) return;
+    const t = lastFocus && lastFocus.isConnected ? lastFocus : document.querySelector('[autofocus]');
+    if (t) t.focus();
+  }
+  window.addEventListener('focus', focusField, { signal: ac.signal });
 
   // Esc fecha o painel, a menos que o plugin trate a tecla (preventDefault)
   window.addEventListener('keydown', (e) => {

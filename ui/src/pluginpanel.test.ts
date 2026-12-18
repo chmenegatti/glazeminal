@@ -143,6 +143,40 @@ describe('PluginPanels', () => {
     expect([root.style.width, root.style.height]).toEqual(['240px', '160px']);
   });
 
+  it('abrir dá o foco ao painel (depois de a paleta devolver ao terminal)', async () => {
+    pp.update([ref()]);
+    pp.open('fmt');
+    const f = frame();
+    const focus = vi.spyOn(f, 'focus');
+    expect(focus).not.toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(focus).toHaveBeenCalled();
+  });
+
+  it('painel que carrega depois de aberto ganha o foco ao carregar e escolhe o campo', () => {
+    pp.update([ref()]);
+    pp.open('fmt');
+    const post = spyPost();
+    const focus = vi.spyOn(frame(), 'focus');
+    frame().dispatchEvent(new Event('load'));
+    expect(focus).toHaveBeenCalled();
+    expect(post).toHaveBeenCalledWith({ glz: 1, event: 'focus' }, '*');
+    post.mockClear();
+    frame().dispatchEvent(new Event('load')); // recarga sem novo pedido: não rouba o foco
+    expect(post).not.toHaveBeenCalledWith({ glz: 1, event: 'focus' }, '*');
+  });
+
+  it('painel já carregado: abrir manda o evento de foco', async () => {
+    pp.update([ref()]);
+    pp.open('fmt');
+    const post = spyPost();
+    frame().dispatchEvent(new Event('load'));
+    post.mockClear();
+    pp.open('fmt');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(post).toHaveBeenCalledWith({ glz: 1, event: 'focus' }, '*');
+  });
+
   it('hasFocus', () => {
     pp.update([ref()]);
     pp.open('fmt');
