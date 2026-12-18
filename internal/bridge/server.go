@@ -46,7 +46,10 @@ type Conn struct {
 // NewServer sobe a ponte: o front embutido, o WebSocket e, em
 // /<prefixo>/…, os handlers de routes (media: imagens da visualização
 // rápida; music e radio: o player; handler nil = 404), tudo atrás do token.
-func NewServer(assets fs.FS, routes map[string]http.Handler, onConn func(c *Conn)) (*Server, error) {
+// NewServer sobe o servidor da janela. routes ficam sob o token mestre
+// (/<token>/<prefixo>/…); open são atendidas sem ele (/<prefixo>/…, caminho
+// inteiro para o handler): os painéis de plugin, que têm token próprio.
+func NewServer(assets fs.FS, routes map[string]http.Handler, onConn func(c *Conn), open map[string]http.Handler) (*Server, error) {
 	tok := make([]byte, 16)
 	if _, err := rand.Read(tok); err != nil {
 		return nil, err
@@ -58,6 +61,10 @@ func NewServer(assets fs.FS, routes map[string]http.Handler, onConn func(c *Conn
 	s := &Server{ln: ln, token: hex.EncodeToString(tok), onConn: onConn}
 	files := http.FileServerFS(assets)
 	s.srv = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if prefix, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/"); open[prefix] != nil && strings.Count(r.URL.Path, "/") >= 2 {
+			open[prefix].ServeHTTP(w, r)
+			return
+		}
 		rest, ok := s.checkToken(r.URL.Path)
 		if !ok {
 			http.Error(w, "proibido", http.StatusForbidden)

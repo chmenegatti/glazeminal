@@ -146,7 +146,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 			}
 			ws.Handle(m)
 		}
-	})
+	}, map[string]http.Handler{"p": plg.PanelHandler()})
 	if err != nil {
 		ws.Close()
 		return nil, nil, err
