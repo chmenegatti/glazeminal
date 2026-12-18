@@ -30,7 +30,8 @@ func newRuntime(cacheDir string) *runtime {
 
 // plugin é uma instância Extism (não concorrente: mu).
 type plugin struct {
-	man Manifest
+	man   Manifest
+	panel map[string][]byte // arquivos do painel, lidos no load (nil sem [panel])
 
 	mu     sync.Mutex
 	cp     *extism.CompiledPlugin

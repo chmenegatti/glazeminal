@@ -2,8 +2,6 @@ package plugins
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -115,13 +113,11 @@ func (m *Manager) load() {
 			errs = append(errs, e.Name()+": "+err.Error())
 			continue
 		}
-		code, err := os.ReadFile(filepath.Join(dir, "plugin.wasm"))
+		code, panel, sha, err := ReadFiles(dir, man)
 		if err != nil {
 			errs = append(errs, man.Name+": "+err.Error())
 			continue
 		}
-		sum := sha256.Sum256(code)
-		sha := hex.EncodeToString(sum[:])
 		g, ok := grants[man.Name]
 		if !Granted(g, ok, sha, man.Permissions) {
 			if !denied[man.Name] {
@@ -134,6 +130,7 @@ func (m *Manager) load() {
 			errs = append(errs, man.Name+": "+err.Error())
 			continue
 		}
+		p.panel = panel
 		ready = append(ready, p)
 	}
 	sort.Slice(ready, func(i, j int) bool { return ready[i].man.Name < ready[j].man.Name })
