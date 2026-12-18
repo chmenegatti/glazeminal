@@ -115,7 +115,7 @@ func (m *Manager) PanelHandler() http.Handler {
 		h := w.Header()
 		h.Set("Content-Security-Policy", "default-src 'none'; script-src "+base+"; style-src "+base+
 			" 'unsafe-inline'; img-src "+base+" data:; font-src "+base+
-			"; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'")
+			"; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'; sandbox allow-scripts")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Cache-Control", "no-store")
 		ct := mime.TypeByExtension(path.Ext(file))

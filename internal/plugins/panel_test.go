@@ -64,7 +64,7 @@ func TestPanelHandler(t *testing.T) {
 	}
 	csp := "default-src 'none'; script-src http://127.0.0.1:4321" + base + "; style-src http://127.0.0.1:4321" + base +
 		" 'unsafe-inline'; img-src http://127.0.0.1:4321" + base + " data:; font-src http://127.0.0.1:4321" + base +
-		"; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"
+		"; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'; sandbox allow-scripts"
 	if hd.Get("Content-Security-Policy") != csp || hd.Get("X-Content-Type-Options") != "nosniff" ||
 		hd.Get("Cache-Control") != "no-store" || !strings.HasPrefix(hd.Get("Content-Type"), "text/html") {
 		t.Fatalf("cabeçalhos: %v", hd)
