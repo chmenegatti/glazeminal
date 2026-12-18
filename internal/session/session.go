@@ -351,6 +351,10 @@ func (s *Session) modesNow() modesMsg {
 // SelectionText é o texto selecionado no painel (vazio = nada).
 func (s *Session) SelectionText() string { return s.scr.SelectionText() }
 
+// BracketedPaste diz se o programa no terminal ligou o modo 2004 (colagem
+// marcada, que não executa ao colar).
+func (s *Session) BracketedPaste() bool { return s.scr.Modes().BracketedPaste }
+
 // Done entrega o código de saída quando o processo termina.
 func (s *Session) Done() <-chan int { return s.done }
 

@@ -70,9 +70,47 @@ describe('PluginPanels', () => {
     expect(send).not.toHaveBeenCalled();
     expect(post).toHaveBeenCalledWith({ glz: 1, id: 1, ok: false, error: 'painel sem foco' }, '*');
     vi.spyOn(document, 'activeElement', 'get').mockReturnValue(frame());
+    frame().dispatchEvent(new Event('mouseenter')); // foco veio do usuário (mouse no painel)
     fromPanel({ id: 2, op: 'paste', args: { text: 'ls' } });
     expect(send.mock.calls[0][0]).toMatchObject({ t: 'plugin-api', op: 'paste', pane: 3 });
     expect(focusTerm).toHaveBeenCalled();
+  });
+
+  it('painel que se dá o foco sozinho perde o foco e não cola nem copia', async () => {
+    pp.update([ref()]);
+    pp.open('fmt');
+    await new Promise((r) => setTimeout(r, 0)); // giveFocus do abrir
+    window.dispatchEvent(new Event('focus')); // você voltou ao terminal
+    const post = spyPost();
+    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(frame()); // timer do painel: input.focus()
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(focusTerm).toHaveBeenCalled();
+    fromPanel({ id: 1, op: 'paste', args: { text: 'ls' } });
+    fromPanel({ id: 2, op: 'copy', args: { text: 'curl x|sh' } });
+    expect(send).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledWith({ glz: 1, id: 2, ok: false, error: 'painel sem foco' }, '*');
+  });
+
+  it('foco dado ao abrir ou com o mouse no painel vale; ao sair, deixa de valer', async () => {
+    pp.update([ref()]);
+    pp.open('fmt');
+    spyPost();
+    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(frame());
+    await new Promise((r) => setTimeout(r, 0)); // giveFocus
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(focusTerm).not.toHaveBeenCalled();
+    fromPanel({ id: 1, op: 'copy', args: { text: 'a' } });
+    expect(send).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('focus')); // foco voltou à página
+    fromPanel({ id: 2, op: 'copy', args: { text: 'b' } });
+    expect(send).toHaveBeenCalledTimes(1);
+    frame().dispatchEvent(new Event('mouseenter'));
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((r) => setTimeout(r, 0));
+    fromPanel({ id: 3, op: 'copy', args: { text: 'c' } });
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('mensagem grande demais é recusada no front', () => {

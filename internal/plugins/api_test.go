@@ -42,7 +42,7 @@ type fakeEnv struct {
 func (f *fakeEnv) env() APIEnv {
 	return APIEnv{
 		Selection: func() string { f.sel++; return "selecionado" },
-		Paste:     func(s string) { f.pasted = append(f.pasted, s) },
+		Paste:     func(s string) error { f.pasted = append(f.pasted, s); return nil },
 		Copy:      func(s string) { f.copied = append(f.copied, s) },
 		Toast:     func(s string) { f.toast = append(f.toast, s) },
 	}

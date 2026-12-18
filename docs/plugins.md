@@ -178,6 +178,7 @@ O painel roda num iframe isolado:
 - `sandbox="allow-scripts"`: origem própria e opaca. Sem acesso ao terminal, a cookies, a `localStorage`, a janelas novas, a formulários (`<form>` não envia: trate o clique ou o Enter no JS) e sem navegar a janela.
 - CSP: só carrega arquivos da própria pasta do painel; sem `fetch`, WebSocket, imagens ou fontes de fora (`data:` vale para imagens).
 - Fala com o terminal só pela API `glz` abaixo, e cada chamada passa pelas permissões.
+- A janela só navega para o próprio terminal e para o player do YouTube (`youtube-nocookie.com`). Se essa guarda não puder ser instalada, os painéis ficam desligados, com um aviso.
 
 Inclua o `glz.js` (o terminal serve esse arquivo junto com os do painel) antes do seu script:
 
@@ -186,7 +187,7 @@ Inclua o `glz.js` (o terminal serve esse arquivo junto com os do painel) antes d
 <script src="painel.js"></script>
 ```
 
-Todas as funções devolvem Promise; erro vira rejeição com a mensagem.
+Todas as funções devolvem Promise; erro vira rejeição com a mensagem. `paste` e `copy` só valem com o painel em foco dado por você (abriu o painel, ou clicou nele): painel que tenta se focar sozinho devolve o foco ao terminal, e as duas chamadas são recusadas com "painel sem foco".
 
 | Chamada | Permissão | O que faz |
 |---|---|---|
@@ -194,7 +195,7 @@ Todas as funções devolvem Promise; erro vira rejeição com a mensagem.
 | `glz.storage.get(chave)` | `storage` | valor guardado (ou `null`) |
 | `glz.storage.set(chave, valor)` | `storage` | guarda qualquer JSON; `null` apaga. Total até 1 MiB |
 | `glz.storage.keys()` | `storage` | chaves guardadas |
-| `glz.paste(texto)` | `pane.write` | cola no terminal em foco (como colar com o mouse: sem Enter). Só com o painel em foco; tira caracteres de controle e o `\n` do fim |
+| `glz.paste(texto)` | `pane.write` | cola no terminal em foco (como colar com o mouse: sem Enter). Tira caracteres de controle e o `\n` do fim; várias linhas só quando o programa no terminal usa colagem marcada (bracketed paste, como bash e zsh), senão a quebra de linha rodaria comandos |
 | `glz.copy(texto)` | — | copia para a área de transferência (até 1 MiB) |
 | `glz.toast(texto)` | — | aviso no canto (até 300 caracteres) |
 | `glz.call(export, entrada)` | — | chama um export do próprio `.wasm`; entrada texto ou JSON, saída texto |

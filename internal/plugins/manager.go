@@ -74,6 +74,7 @@ type Manager struct {
 	pending []Pending
 	errs    []string
 	denied  map[string]bool
+	noPanel string // painéis desligados (motivo): a janela não tem a guarda de navegação
 	loaded  bool // já houve um Load: config nova recarrega
 }
 
@@ -196,6 +197,15 @@ func equalCfg(a, b map[string]map[string]string) bool {
 	return true
 }
 
+// DisablePanels desliga os painéis de plugin (rota 404, fora da paleta):
+// sem a guarda de navegação, um painel poderia mandar dados para fora.
+func (m *Manager) DisablePanels(why string) {
+	m.mu.Lock()
+	m.noPanel = why
+	m.mu.Unlock()
+	m.Publish()
+}
+
 // Publish manda ao front a lista de comandos, os pendentes e os erros.
 func (m *Manager) Publish() {
 	ui := m.readPanelUI()
@@ -206,12 +216,16 @@ func (m *Manager) Publish() {
 		for _, c := range p.man.Commands {
 			cmds = append(cmds, CommandRef{Plugin: p.man.Name, ID: c.ID, Title: c.Title})
 		}
-		if r := panelRef(p, ui); r != nil {
+		if r := panelRef(p, ui); r != nil && m.noPanel == "" {
 			panels = append(panels, *r)
 		}
 	}
+	errs := append([]string{}, m.errs...)
+	if m.noPanel != "" {
+		errs = append(errs, "painéis de plugin desligados: "+m.noPanel)
+	}
 	msg := map[string]any{"t": "plugins", "commands": cmds, "panels": panels,
-		"pending": append([]Pending{}, m.pending...), "errors": append([]string{}, m.errs...)}
+		"pending": append([]Pending{}, m.pending...), "errors": errs}
 	m.mu.Unlock()
 	if m.o.Send != nil {
 		m.o.Send(msg)

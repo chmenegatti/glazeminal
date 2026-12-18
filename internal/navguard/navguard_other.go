@@ -2,7 +2,12 @@
 
 package navguard
 
-import "unsafe"
+import (
+	"errors"
+	"unsafe"
+)
 
-// Install não faz nada fora do Linux (ainda).
-func Install(window unsafe.Pointer, r Rule, log func(string, ...any)) error { return nil }
+// Install ainda não existe fora do Linux: o erro desliga os painéis.
+func Install(window unsafe.Pointer, r Rule, log func(string, ...any)) error {
+	return errors.New("guarda de navegação só existe no Linux")
+}
