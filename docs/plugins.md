@@ -104,7 +104,7 @@ Comandos na paleta que agem sobre a seleção e copiam o resultado:
 
 ### snippets
 
-Comandos que você guarda para colar no prompt. **Salvar seleção como snippet** (paleta) abre o formulário com o texto selecionado; dê nome e tags (separadas por espaço). **Snippets — snippets** na paleta abre a lista: busca por nome, comando ou tags; ↑/↓ escolhem, Enter ou clique cola no terminal em foco, **sem Enter** — você confere e roda. Editar e apagar (dois cliques) ficam em cada item. Pede `pane.write` para colar e `storage` para guardar.
+Comandos que você guarda para colar no prompt. **Salvar seleção como snippet** (paleta) abre o formulário com o texto selecionado; dê nome e tags (separadas por espaço). **Snippets — snippets** na paleta abre a lista: busca por nome, comando ou tags; ↑/↓ escolhem, Enter ou clique cola no terminal em foco, **sem Enter** — você confere e roda. Editar e apagar (dois cliques) ficam em cada item. Comando de várias linhas só cola em shell que protege a colagem (bash, zsh, fish); o formulário avisa. Pede `pane.write` para colar e `storage` para guardar.
 
 ## Escrever um plugin
 
@@ -180,6 +180,11 @@ O painel roda num iframe isolado:
 - Fala com o terminal só pela API `glz` abaixo, e cada chamada passa pelas permissões.
 - A janela só navega para o próprio terminal e para o player do YouTube (`youtube-nocookie.com`). Se essa guarda não puder ser instalada, os painéis ficam desligados, com um aviso.
 
+O isolamento tem limites. Instale só plugins de quem você confia:
+
+- A guarda de navegação vale para a janela toda (o WebKit não diz de qual iframe veio o pedido), então um painel pode navegar a si mesmo para `youtube-nocookie.com` e levar dados no endereço. O YouTube veria esses dados.
+- Dicas de conexão (`<link rel="preconnect">` e `dns-prefetch`) podem escapar da CSP em alguns navegadores e fazer uma consulta de DNS a um nome escolhido pelo painel, o que vaza pouca coisa, mas vaza.
+
 Inclua o `glz.js` (o terminal serve esse arquivo junto com os do painel) antes do seu script:
 
 ```html
@@ -187,7 +192,7 @@ Inclua o `glz.js` (o terminal serve esse arquivo junto com os do painel) antes d
 <script src="painel.js"></script>
 ```
 
-Todas as funções devolvem Promise; erro vira rejeição com a mensagem. `paste` e `copy` só valem com o painel em foco dado por você (abriu o painel, ou clicou nele): painel que tenta se focar sozinho devolve o foco ao terminal, e as duas chamadas são recusadas com "painel sem foco".
+Todas as funções devolvem Promise; erro vira rejeição com a mensagem. `paste` e `copy` só valem com o painel em foco dado por você (abriu o painel, ou está com o mouse sobre ele): painel que tenta se focar sozinho devolve o foco ao terminal, e as duas chamadas são recusadas com "painel sem foco".
 
 | Chamada | Permissão | O que faz |
 |---|---|---|
