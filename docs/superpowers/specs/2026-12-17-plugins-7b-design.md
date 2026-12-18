@@ -75,10 +75,19 @@ height = 360
   `pane.write`. Desconhecida continua invalidando o manifesto.
 - `storage` e `pane.write` só fazem sentido com `[panel]`; sem painel, o
   manifesto é inválido (evita pedir permissão inútil).
-- O sha do consentimento passa a cobrir **todos os arquivos do plugin**
-  (wasm + manifesto + arquivos do painel), não só o `.wasm`: trocar o JS do
-  painel pede de novo. Hash: sha256 sobre a lista ordenada `caminho\0sha256`
-  de cada arquivo regular da pasta (symlinks ignorados).
+- **Pasta do painel** = o diretório do `entry` (ex.: `panel/`). Só os
+  arquivos regulares dentro dela são servidos; o resto da pasta do plugin
+  nunca é (arquivo velho deixado por `cp -r` fora de `panel/` não importa).
+- O sha do consentimento passa a cobrir `plugin.wasm` + `plugin.toml` +
+  arquivos da pasta do painel: trocar o JS do painel pede de novo. Hash:
+  sha256 sobre a lista ordenada `caminho\0sha256` de cada arquivo (symlinks
+  ignorados). *(decisão minha)*
+- **Arquivos lidos uma vez, no load**, junto com o `.wasm`, e servidos da
+  memória: o que foi permitido é exatamente o que roda; trocar no disco só
+  vale depois de recarregar (e aí pede de novo). Teto de 8 MiB por pasta de
+  painel. *(decisão minha)*
+- `make install-plugins` passa a apagar a pasta de cada plugin antes de
+  copiar.
 - Textos da caixa de permissão:
   - `ui.panel`: "mostrar uma janela própria"
   - `storage`: "guardar dados próprios"
@@ -101,25 +110,40 @@ height = 360
 
 ## Isolamento
 
-- **Rota** `/<token>/plugin/<nome>/<caminho>` serve só arquivos regulares
-  dentro da pasta do plugin que está carregado e permitido (sem `..`, sem
-  symlink, sem listar diretório). Plugin pendente, negado ou quebrado: 404.
+- **Rota própria, fora do token mestre** *(decisão minha)*: o JS do plugin lê
+  a própria URL, então ela não pode conter o token que protege a ponte. Cada
+  plugin carregado ganha um token aleatório próprio (128 bits, novo a cada
+  carga) e a rota é `/p/<token-do-plugin>/<caminho>`, tratada antes do
+  `checkToken` mestre. Serve só os arquivos da pasta do painel guardados em
+  memória (sem `..`, sem listar). Token desconhecido, plugin pendente, negado
+  ou quebrado: 404. Um painel não consegue chegar à ponte, à mídia nem ao
+  painel de outro plugin (não conhece os tokens).
 - **Cabeçalhos** em toda resposta dessa rota:
   - `Content-Security-Policy: default-src 'none'; script-src <base>;
     style-src <base> 'unsafe-inline'; img-src <base> data:; font-src <base>;
     connect-src 'none'; form-action 'none'; frame-src 'none';
-    base-uri 'none'` (`<base>` = URL absoluta da pasta do plugin).
+    base-uri 'none'` (`<base>` = URL absoluta `/p/<token-do-plugin>/`).
   - `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`.
 - **Iframe** `sandbox="allow-scripts"` (sem `allow-same-origin`,
   `allow-popups`, `allow-top-navigation`, `allow-forms`, `allow-modals`):
   origem opaca, sem acesso à página do terminal, sem `alert`.
 - **Navegação**: o iframe pode navegar a si mesmo para fora (vazamento por
   URL). O Go liga o sinal `decide-policy` do WebKitGTK na webview (purego,
-  como o Glaze já faz) e **recusa navegação de subframe** para qualquer
-  destino fora do próprio servidor (`127.0.0.1:<porta>`), exceto os
-  destinos do vídeo do player (`www.youtube-nocookie.com`). Primeira tarefa
-  do plano é um spike provando isso no Glaze real; se não der, para e volta
-  ao Cesar.
+  como o Glaze já faz) e confere **toda** navegação de subframe, inclusive
+  redirecionamentos. *(decisão minha)* Em ordem de preferência:
+  1. Se o WebKit disser qual frame navega (nome do frame; o iframe do
+     plugin tem `name="glz-plugin-<nome>"`): frame de plugin só navega
+     dentro de `/p/<token-dele>/`; os outros subframes ficam como hoje.
+  2. Se não disser: todo subframe só navega para o próprio servidor ou para
+     a lista de hosts que o vídeo do YouTube precisa (levantada no spike).
+     Aceitável porque nenhum desses hosts é do autor do plugin e os
+     redirecionamentos também passam pela guarda.
+
+  Primeira tarefa do plano é um spike no Glaze real. Passa se (1) ou (2)
+  funcionar **e** o vídeo do YouTube seguir tocando. Não passa (para e volta
+  ao Cesar) se não der para recusar navegação de subframe ou se a lista do
+  vídeo precisar de domínio que aceite redirecionamento aberto sem a guarda
+  conferir.
 - WebRTC desligado na webview (confirmar o padrão do WebKitGTK; ligar a
   configuração `enable-webrtc = false` se precisar).
 - No `webrun` (Chrome, só desenvolvimento) não há guarda de navegação.
@@ -127,7 +151,7 @@ height = 360
 ## API do painel
 
 A rota serve `glz.js` como arquivo virtual da própria pasta do plugin
-(`/<token>/plugin/<nome>/glz.js`, ganha de um arquivo real com esse nome),
+(`/p/<token-do-plugin>/glz.js`, ganha de um arquivo real com esse nome),
 porque o `script-src` só permite essa pasta. O HTML do plugin inclui
 `<script src="glz.js"></script>`, que expõe `window.glz`:
 
@@ -144,6 +168,7 @@ porque o `script-src` só permite essa pasta. O HTML do plugin inclui
 | `glz.close()` | nenhuma | — |
 | `glz.on('open', fn)` | — | `fn(dados)` a cada abertura |
 | `glz.on('theme', fn)` | — | `fn({bg, fg, accent, font, fontSize})` ao abrir e ao trocar tema |
+| `glz.on('storage', fn)` | `storage` | `fn(chaves)` quando outra janela muda os dados |
 
 - Tudo é `Promise`; erro vira rejeição com mensagem em português
   ("sem permissão: pane.write").
@@ -176,8 +201,18 @@ porque o `script-src` só permite essa pasta. O HTML do plugin inclui
 ## Dados guardados
 
 `$XDG_DATA_HOME/glazeminal/plugin-data/<nome>.json`, objeto
-`{chave: valor}`, gravação atômica (temp + rename). Sobrevive a atualizar o
-plugin; apagar fica para a tela de gerenciamento (7c).
+`{chave: valor}`. Sobrevive a atualizar o plugin; apagar fica para a tela de
+gerenciamento (7c).
+
+Várias janelas (um processo cada) usam o mesmo arquivo *(decisão minha)*:
+- `set` relê o arquivo, troca só aquela chave e grava atômico (temp +
+  rename), como o `plugins.json` da 7a: chaves diferentes nunca se apagam;
+  a mesma chave, a última gravação vence.
+- O Go observa o arquivo (fsnotify, como o `Watch` dos grants) e manda o
+  evento `glz.on('storage', fn)` com as chaves que mudaram por fora, para o
+  painel recarregar a lista.
+- Por isso o snippets guarda **uma chave por snippet** (`s:<id>`), não um
+  array numa chave só.
 
 ## Moldura
 
@@ -207,17 +242,21 @@ plugin; apagar fica para a tela de gerenciamento (7c).
   a seleção num formulário de novo snippet).
 - Painel: lista com busca (nome, comando, tags); Enter ou clique cola no
   prompt; editar e apagar; snippet = `{name, cmd, tags[]}` em
-  `storage` na chave `snippets`.
+  `storage`, uma chave `s:<id>` por snippet; a lista recarrega no evento
+  `storage`.
 - WASM mínimo (só `command`), JS faz o resto.
 
 ## Testes que importam
 
-- Rota: `..`, symlink, plugin pendente/negado → 404; CSP e `nosniff`
-  presentes; `glz.js` servido.
+- Rota: `..`, symlink, arquivo fora da pasta do painel, token de outro
+  plugin ou velho, plugin pendente/negado → 404; arquivo trocado no disco
+  depois do load não muda o servido; CSP e `nosniff` presentes; `glz.js`
+  servido; a URL do painel não contém o token mestre.
 - Manifesto: `[panel]` sem `ui.panel`, `entry` fora da pasta, `storage` sem
   painel → inválido; sha muda quando muda um arquivo do painel.
 - API no Go: cada op sem a permissão → erro; limites de tamanho;
-  `storage` atômico e com teto.
+  `storage` atômico e com teto; duas gravações de chaves diferentes por
+  processos diferentes mantêm as duas; evento `storage` chega.
 - Front: mensagem de outro `source` ignorada; `paste` sem foco recusado;
   painel fecha ao recarregar plugins.
 - Navegação: spike no Glaze real (subframe para fora recusado; vídeo do
