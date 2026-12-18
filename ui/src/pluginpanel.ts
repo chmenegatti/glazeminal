@@ -108,19 +108,10 @@ export class PluginPanels {
     for (const p of this.panels.values()) if (p.loaded) this.post(p, { event: 'theme', data: t });
   }
 
-  hasFocus(): boolean {
-    const a = document.activeElement;
-    return [...this.panels.values()].some((p) => p.frame === a);
-  }
-
-  closeAll(): void {
-    for (const name of [...this.panels.keys()]) this.close(name);
-  }
-
   private close(name: string): void {
     const p = this.panels.get(name);
     if (!p) return;
-    const hadFocus = document.activeElement === p.frame;
+    const hadFocus = p.root.contains(document.activeElement); // iframe ou o ×
     p.root.remove();
     this.panels.delete(name);
     for (const [k, c] of this.calls) if (c.name === name) this.calls.delete(k);
