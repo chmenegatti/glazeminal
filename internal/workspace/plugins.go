@@ -17,6 +17,7 @@ type Plugins interface {
 	API(name, op string, args json.RawMessage, env plugins.APIEnv) (any, error)
 	Allow(name, sha string) error
 	Deny(name string)
+	SavePanelUI(name string, ui plugins.PanelUI) error
 	Load()
 	Publish()
 }
@@ -86,6 +87,11 @@ func (w *Workspace) pluginMsg(m bridge.ClientMsg) {
 		pl.Deny(m.Name)
 	case "plugins-reload":
 		pl.Load()
+	case "plugin-panel-ui": // Value = {x,y,w,h}
+		var ui plugins.PanelUI
+		if json.Unmarshal(m.Value, &ui) == nil {
+			pl.SavePanelUI(m.Name, ui)
+		}
 	}
 }
 

@@ -3,13 +3,15 @@
 import { formatChord, HELP_SECTIONS } from './help';
 import { normalize, SECTIONS } from './prefs';
 
-export type CommandKind = 'action' | 'theme' | 'profile' | 'section' | 'plugin';
+export type CommandKind = 'action' | 'theme' | 'profile' | 'section' | 'plugin' | 'panel';
 export interface CommandItem { kind: CommandKind; id: string; label: string; chord: string; active: boolean }
 export interface CommandSources {
   keys: Record<string, string[]>; themes: string[]; activeTheme: string;
   profiles: string[]; activeProfile: string; recents: string[];
   /** comandos dos plugins carregados */
   plugins?: PluginCommand[];
+  /** painéis dos plugins carregados */
+  panels?: { plugin: string; title: string }[];
 }
 
 /** comando oferecido por um plugin */
@@ -67,6 +69,7 @@ export function commandItems(src: CommandSources, q: string): CommandItem[] {
   }
   for (const [id, label] of SECTIONS) all.push({ kind: 'section', id, label: `Preferências: ${label}`, chord: '', active: false });
   for (const c of src.plugins ?? []) all.push({ kind: 'plugin', id: `${c.plugin}/${c.id}`, label: `${c.title} — ${c.plugin}`, chord: '', active: false });
+  for (const p of src.panels ?? []) all.push({ kind: 'panel', id: p.plugin, label: `${p.title} — ${p.plugin}`, chord: '', active: false });
   all.push({ kind: 'plugin', id: '', label: 'Plugins: recarregar', chord: '', active: false });
 
   if (!q.trim()) {

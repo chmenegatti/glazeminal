@@ -15,6 +15,8 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
   private activeProfile = '';
   private recents: string[] = [];
   private plugins: PluginCommand[] = [];
+  private panels: { plugin: string; title: string }[] = [];
+  private openPanel: (name: string) => void = () => {};
   protected startAtActive = false;
 
   constructor(
@@ -46,6 +48,13 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
     if (this.isOpen) this.render();
   }
 
+  /** painéis dos plugins (item "Título — plugin" abre o painel) */
+  setPanels(panels: { plugin: string; title: string }[], open: (name: string) => void): void {
+    this.panels = panels;
+    this.openPanel = open;
+    if (this.isOpen) this.render();
+  }
+
   update(m: PrefsMsg): void {
     if (!this.isOpen) return;
     this.themes = (m.state.themes ?? []).map((t) => t.name);
@@ -59,7 +68,7 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
   protected itemsFor(q: string): CommandItem[] {
     return commandItems({
       keys: this.keys(), themes: this.themes, activeTheme: this.activeTheme,
-      profiles: this.profiles, activeProfile: this.activeProfile, recents: this.recents, plugins: this.plugins,
+      profiles: this.profiles, activeProfile: this.activeProfile, recents: this.recents, plugins: this.plugins, panels: this.panels,
     }, q);
   }
 
@@ -91,6 +100,9 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
         return;
       case 'plugin':
         this.send(pluginMsg(it.id));
+        return;
+      case 'panel':
+        this.openPanel(it.id);
         return;
     }
   }

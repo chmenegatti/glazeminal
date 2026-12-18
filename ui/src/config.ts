@@ -8,6 +8,9 @@ export interface UIConfig {
   keys: Record<string, string[]>;
   selection: number;
   background: number;
+  /** cor do texto e de destaque do tema (painéis de plugin) */
+  foreground?: number;
+  accent?: number;
 }
 
 export function fontSpec(c: UIConfig): FontSpec {

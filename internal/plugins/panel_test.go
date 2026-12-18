@@ -124,3 +124,24 @@ func TestPanelTokensDiffer(t *testing.T) {
 		t.Fatal(body)
 	}
 }
+
+func TestPanelUIState(t *testing.T) {
+	e := newEnv(t)
+	e.installPanel("tp")
+	m := e.manager(nil)
+	m.Load()
+	e.allowAll(m)
+	if err := m.SavePanelUI("tp", PanelUI{X: 10, Y: 20, W: 600, H: 300}); err != nil {
+		t.Fatal(err)
+	}
+	m.SavePanelUI("tp", PanelUI{X: 11, Y: 21, W: 100, H: 50}) // abaixo do mínimo
+	m2 := e.manager(nil)
+	m2.Load()
+	ps := e.panels()
+	if len(ps) != 1 || ps[0].X == nil || *ps[0].X != 11 || *ps[0].Y != 21 || ps[0].Width != 240 || ps[0].Height != 160 {
+		t.Fatalf("%+v", ps)
+	}
+	if err := m.SavePanelUI("../x", PanelUI{}); err == nil {
+		t.Fatal("nome inválido aceito")
+	}
+}

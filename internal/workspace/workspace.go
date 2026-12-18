@@ -349,7 +349,7 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		if w.o.Player != nil {
 			w.o.Player.Handle(m)
 		}
-	case "plugin-cmd", "plugin-allow", "plugin-deny", "plugins-reload", "plugin-api":
+	case "plugin-cmd", "plugin-allow", "plugin-deny", "plugins-reload", "plugin-api", "plugin-panel-ui":
 		if w.o.Plugins != nil {
 			go w.pluginMsg(m) // o plugin pode levar até 2 s; recarregar compila
 		}
@@ -530,6 +530,8 @@ type configMsg struct {
 	Keys      map[string]config.Keys `json:"keys"`
 	Selection uint32                 `json:"selection"`
 	BG        uint32                 `json:"background"`
+	FG        uint32                 `json:"foreground"` // painéis de plugin
+	Accent    uint32                 `json:"accent"`
 	Preview   bool                   `json:"preview,omitempty"` // de uma prévia: o front não relê as preferências
 }
 
@@ -591,7 +593,7 @@ func (w *Workspace) previewWith(name string, c *bridge.ThemeColors) {
 		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
 	}
 	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
-		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG, Preview: true}))
+		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG, FG: l.Theme.FG, Accent: l.Theme.ANSI[4], Preview: true}))
 }
 
 func (w *Workspace) sendConfigTo(send func([]byte)) {
@@ -602,7 +604,7 @@ func (w *Workspace) sendConfigTo(send func([]byte)) {
 		return
 	}
 	send(bridge.EncodeControl(configMsg{T: "config", Font: c.Config.Font, Cursor: c.Config.Cursor,
-		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG}))
+		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG, FG: c.Theme.FG, Accent: c.Theme.ANSI[4]}))
 }
 
 // Apply troca a config: tema e cursor em todos os painéis (cores que um
@@ -627,7 +629,7 @@ func (w *Workspace) Apply(l config.Loaded) {
 		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
 	}
 	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
-		Keys: l.Config.Keys, Selection: th.SelBG, BG: th.BG}))
+		Keys: l.Config.Keys, Selection: th.SelBG, BG: th.BG, FG: th.FG, Accent: th.ANSI[4]}))
 }
 
 // Notice mostra (ou, com "", esconde) o aviso de config na janela.

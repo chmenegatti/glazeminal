@@ -66,6 +66,7 @@ type Manager struct {
 	consent ConsentStore
 	rt      *runtime
 	loadMu  sync.Mutex // uma carga por vez: a última pedida lê a config mais nova
+	uiMu    sync.Mutex // plugin-panels.json
 
 	mu      sync.Mutex
 	cfg     map[string]map[string]string
@@ -197,6 +198,7 @@ func equalCfg(a, b map[string]map[string]string) bool {
 
 // Publish manda ao front a lista de comandos, os pendentes e os erros.
 func (m *Manager) Publish() {
+	ui := m.readPanelUI()
 	m.mu.Lock()
 	cmds := []CommandRef{}
 	panels := []PanelRef{}
@@ -204,7 +206,7 @@ func (m *Manager) Publish() {
 		for _, c := range p.man.Commands {
 			cmds = append(cmds, CommandRef{Plugin: p.man.Name, ID: c.ID, Title: c.Title})
 		}
-		if r := panelRef(p); r != nil {
+		if r := panelRef(p, ui); r != nil {
 			panels = append(panels, *r)
 		}
 	}

@@ -18,6 +18,8 @@ type fakePlugins struct {
 	loads, publishes int
 	allowed, denied  []string
 	links            []hints.Hint
+	ui               []string
+	uiv              plugins.PanelUI
 }
 
 func (f *fakePlugins) Links([]string) []hints.Hint { return f.links }
@@ -59,6 +61,13 @@ func (f *fakePlugins) Deny(name string) {
 	f.mu.Lock()
 	f.denied = append(f.denied, name)
 	f.mu.Unlock()
+}
+func (f *fakePlugins) SavePanelUI(name string, ui plugins.PanelUI) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ui = append(f.ui, name)
+	f.uiv = ui
+	return nil
 }
 func (f *fakePlugins) Load()    { f.mu.Lock(); f.loads++; f.mu.Unlock() }
 func (f *fakePlugins) Publish() { f.mu.Lock(); f.publishes++; f.mu.Unlock() }
@@ -131,4 +140,16 @@ func TestWorkspacePluginPanel(t *testing.T) {
 	waitCtrl(t, "toast", func() bool { return l.has(`"t":"toast"`, "olá") && l.has(`"id":9`, `"ok":true`) })
 	w.Handle(bridge.ClientMsg{T: "plugin-api", Name: "fmt", ID: 10, Op: "paste", Pane: 1, Args: json.RawMessage(`{"text":"ls -la"}`)})
 	waitFor(t, "colou com bracketed paste", func() bool { return strings.Contains(w.session(1).Dump(), "^[[200~ls -la^[[201~") })
+}
+
+func TestWorkspacePanelUI(t *testing.T) {
+	l, fp := &ctrlLog{}, &fakePlugins{}
+	w := New(Options{Out: l.out, Cmd: []string{"sh", "-c", "sleep 30"}, Plugins: fp})
+	t.Cleanup(w.Close)
+	w.Handle(bridge.ClientMsg{T: "plugin-panel-ui", Name: "fmt", Value: json.RawMessage(`{"x":1,"y":2,"w":300,"h":200}`)})
+	waitCtrl(t, "guardou", func() bool {
+		fp.mu.Lock()
+		defer fp.mu.Unlock()
+		return len(fp.ui) == 1 && fp.ui[0] == "fmt" && fp.uiv == plugins.PanelUI{X: 1, Y: 2, W: 300, H: 200}
+	})
 }

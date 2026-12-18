@@ -16,6 +16,7 @@ type configSink struct {
 	mu       sync.Mutex
 	bgs      []uint32
 	previews []bool
+	fg, acc  uint32
 }
 
 func (c *configSink) out(b []byte) {
@@ -25,10 +26,13 @@ func (c *configSink) out(b []byte) {
 	var m struct {
 		T       string `json:"t"`
 		BG      uint32 `json:"background"`
+		FG      uint32 `json:"foreground"`
+		Acc     uint32 `json:"accent"`
 		Preview bool   `json:"preview"`
 	}
 	if json.Unmarshal(b[1:], &m) == nil && m.T == "config" {
 		c.mu.Lock()
+		c.fg, c.acc = m.FG, m.Acc
 		c.bgs = append(c.bgs, m.BG)
 		c.previews = append(c.previews, m.Preview)
 		c.mu.Unlock()
@@ -280,5 +284,16 @@ func TestThemePreviewConfigMarked(t *testing.T) {
 	defer k.mu.Unlock()
 	if !k.previews[n] || k.previews[n+1] {
 		t.Fatalf("marcas: %v", k.previews[n:])
+	}
+}
+
+// o painel de plugin usa as cores do tema (texto e destaque)
+func TestConfigCarriesThemeColors(t *testing.T) {
+	_, k, _ := newWSTheme(t)
+	th := dracula(t).Theme
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.fg != th.FG || k.acc != th.ANSI[4] || k.fg == 0 {
+		t.Fatalf("fg %06x acc %06x, quer %06x %06x", k.fg, k.acc, th.FG, th.ANSI[4])
 	}
 }

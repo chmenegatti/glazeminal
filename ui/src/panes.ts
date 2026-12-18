@@ -23,6 +23,7 @@ import { SearchBar, type SearchResult } from './search';
 import { HintOverlay, type Hint } from './hints';
 import { showNotice } from './notice';
 import { newErrors, PluginConsent, type PendingPlugin } from './plugins';
+import { PluginPanels, type PanelRef } from './pluginpanel';
 import type { PluginCommand } from './commands';
 import { foldChips, foldStateAt, gutterBars } from './gutter';
 
@@ -207,6 +208,7 @@ export class Panes {
   private themes = new ThemeSwitchView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus());
 
   private consent = new PluginConsent((m) => this.ctx.send(m as never));
+  private pluginPanels = new PluginPanels((m) => this.ctx.send(m as never), () => this.focused()?.pane, () => this.kb?.focus());
   private pluginErrors: string[] = [];
   private palette = new CommandPaletteView((m) => this.ctx.send(m as never), () => this.keys, () => this.kb?.focus(),
     (id) => this.runAction(id), (s) => this.openPrefs(s));
@@ -471,6 +473,11 @@ export class Panes {
         break;
       case 'plugins': {
         this.palette.setPlugins((c.commands as PluginCommand[] | undefined) ?? []);
+        {
+          const panels = (c.panels as PanelRef[] | undefined) ?? [];
+          this.pluginPanels.update(panels);
+          this.palette.setPanels(panels, (name) => this.pluginPanels.open(name));
+        }
         this.consent.update((c.pending as PendingPlugin[] | undefined) ?? []);
         const errs = (c.errors as string[] | undefined) ?? [];
         const fresh = newErrors(this.pluginErrors, errs);
@@ -478,6 +485,9 @@ export class Panes {
         if (fresh.length) showNotice(`Plugins com problema:\n${fresh.join('\n')}`);
         break;
       }
+      case 'plugin-panel': case 'plugin-api-res': case 'plugin-storage':
+        this.pluginPanels.control(c as never);
+        break;
       case 'plinks':
         e?.view.renderer.setPluginLinks((c.links as { row: number; col: number; len: number }[] | undefined) ?? []);
         break;
@@ -514,6 +524,8 @@ export class Panes {
     const size = keepZoom(prevSize, c.font.size, this.kb?.currentFont() ?? c.font.size);
     if (prevSize !== c.font.size) this.kb?.setBaseFont(c.font.size);
     this.setFont({ ...fontSpec(c), sizePx: size });
+    this.pluginPanels.theme({ bg: hex(c.background), fg: hex(c.foreground ?? 0xd0d0d0), accent: hex(c.accent ?? 0x5c8fd6),
+      font: fontSpec(c).family, fontSize: size });
   }
 
   setFont(font: FontSpec): void {
