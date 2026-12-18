@@ -83,6 +83,11 @@
     tags.value = (editing.tags || []).join(' ');
     var l1 = el('label', '', 'Nome'); l1.appendChild(name);
     var l2 = el('label', '', 'Comando'); l2.appendChild(cmd);
+    // várias linhas só colam com bracketed paste; sem ele o terminal recusa
+    var note = el('div', 'note', 'Várias linhas: só cola em shell que protege a colagem (bash, zsh, fish). Em sh, REPLs e afins, o terminal recusa.');
+    function checkLines() { note.hidden = !/\n/.test(cmd.value.replace(/\s+$/, '')); }
+    cmd.addEventListener('input', checkLines);
+    checkLines();
     var l3 = el('label', '', 'Tags (separe por espaço)'); l3.appendChild(tags);
     var row = el('div', 'row');
     var cancel = el('button', '', 'Cancelar');
@@ -90,7 +95,7 @@
     var save = el('button', 'primary', 'Salvar');
     save.type = 'button';
     row.append(cancel, save);
-    f.append(l1, l2, l3, row);
+    f.append(l1, l2, note, l3, row);
     cancel.addEventListener('click', drawList);
     function submit() {
       if (!name.value.trim() || !cmd.value.trim()) return;

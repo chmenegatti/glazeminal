@@ -79,4 +79,19 @@ describe('snippets: panel.js', () => {
     name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(set).toHaveBeenLastCalledWith(expect.stringMatching(/^s:/), { name: 'Onde', cmd: 'pwd', tags: [] });
   });
+
+  // colar várias linhas só vale em terminal com bracketed paste (bash, zsh, fish)
+  it('avisa quando o comando tem várias linhas', () => {
+    const { on } = boot();
+    const note = () => (document.querySelector('#main .note') as HTMLElement | null);
+    on.open({ mode: 'new', cmd: 'ls -la\n' }); // quebra no fim não conta
+    expect(note()?.hidden).toBe(true);
+    const cmd = document.querySelector('#main textarea') as HTMLTextAreaElement;
+    cmd.value = 'cd /tmp\nls';
+    cmd.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(note()?.hidden).toBe(false);
+    expect(note()?.textContent).toMatch(/várias linhas/i);
+    on.open({ mode: 'new', cmd: 'a\nb' });
+    expect(note()?.hidden).toBe(false);
+  });
 });
