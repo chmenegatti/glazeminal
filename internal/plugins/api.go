@@ -18,7 +18,7 @@ const (
 
 // APIEnv é o que a API do painel pode fazer no terminal (o workspace dá).
 type APIEnv struct {
-	Selection func() string // seleção do painel do terminal em foco
+	Selection func() string      // seleção do painel do terminal em foco
 	Paste     func(string) error // cola (já limpo) no painel do terminal; erro = recusou
 	Copy      func(string)
 	Toast     func(string)

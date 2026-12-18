@@ -75,7 +75,7 @@ type Manager struct {
 	errs    []string
 	denied  map[string]bool
 	noPanel string // painéis desligados (motivo): a janela não tem a guarda de navegação
-	loaded  bool // já houve um Load: config nova recarrega
+	loaded  bool   // já houve um Load: config nova recarrega
 }
 
 // New cria o Manager; nada carrega até Load.
