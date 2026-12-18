@@ -130,7 +130,7 @@ func (m *Manager) load() {
 			errs = append(errs, man.Name+": "+err.Error())
 			continue
 		}
-		p.panel = panel
+		p.panel, p.token = panel, newToken()
 		ready = append(ready, p)
 	}
 	sort.Slice(ready, func(i, j int) bool { return ready[i].man.Name < ready[j].man.Name })
@@ -198,12 +198,16 @@ func equalCfg(a, b map[string]map[string]string) bool {
 func (m *Manager) Publish() {
 	m.mu.Lock()
 	cmds := []CommandRef{}
+	panels := []PanelRef{}
 	for _, p := range m.ready {
 		for _, c := range p.man.Commands {
 			cmds = append(cmds, CommandRef{Plugin: p.man.Name, ID: c.ID, Title: c.Title})
 		}
+		if r := panelRef(p); r != nil {
+			panels = append(panels, *r)
+		}
 	}
-	msg := map[string]any{"t": "plugins", "commands": cmds,
+	msg := map[string]any{"t": "plugins", "commands": cmds, "panels": panels,
 		"pending": append([]Pending{}, m.pending...), "errors": append([]string{}, m.errs...)}
 	m.mu.Unlock()
 	if m.o.Send != nil {

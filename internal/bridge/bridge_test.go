@@ -120,7 +120,7 @@ func TestEncodeControl(t *testing.T) {
 var assets = fstest.MapFS{"index.html": {Data: []byte("<html>ok</html>")}}
 
 func TestServerRejectsBadToken(t *testing.T) {
-	srv, err := NewServer(assets, nil, func(*Conn) {})
+	srv, err := NewServer(assets, nil, func(*Conn) {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestSecondConnReplacesFirst(t *testing.T) {
 				return
 			}
 		}
-	})
+	}, nil)
 	defer srv.Close()
 	c1, err := dial(t, srv)
 	if err != nil {
@@ -220,7 +220,7 @@ func TestRoundTrip(t *testing.T) {
 		got <- m
 		c.Send(EncodeFrame(0, 1, sampleFrame()))
 		c.Recv() // espera o cliente fechar
-	})
+	}, nil)
 	defer srv.Close()
 	c, err := dial(t, srv)
 	if err != nil {
@@ -265,7 +265,7 @@ func TestEncodeFrameClampsLongStrings(t *testing.T) {
 
 func TestMediaBehindToken(t *testing.T) {
 	media := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(r.URL.Path)) })
-	srv, err := NewServer(assets, map[string]http.Handler{"media": media}, func(*Conn) {})
+	srv, err := NewServer(assets, map[string]http.Handler{"media": media}, func(*Conn) {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +287,7 @@ func TestMediaBehindToken(t *testing.T) {
 	if code, _ := get(host + "/errado/media/abc/0"); code != http.StatusForbidden {
 		t.Fatalf("token errado: %d", code)
 	}
-	none, _ := NewServer(assets, nil, func(*Conn) {})
+	none, _ := NewServer(assets, nil, func(*Conn) {}, nil)
 	defer none.Close()
 	if code, _ := get(none.URL() + "media/abc/0"); code != http.StatusNotFound {
 		t.Fatalf("sem mídia: %d", code)
@@ -298,7 +298,7 @@ func TestRoutesBehindToken(t *testing.T) {
 	echo := func(tag string) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(tag + r.URL.Path)) })
 	}
-	srv, err := NewServer(assets, map[string]http.Handler{"media": echo("m"), "music": echo("s"), "radio": echo("r"), "nil": nil}, func(*Conn) {})
+	srv, err := NewServer(assets, map[string]http.Handler{"media": echo("m"), "music": echo("s"), "radio": echo("r"), "nil": nil}, func(*Conn) {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,12 +328,39 @@ func TestRoutesBehindToken(t *testing.T) {
 }
 
 func TestServerOrigin(t *testing.T) {
-	s, err := NewServer(fstest.MapFS{}, nil, func(*Conn) {})
+	s, err := NewServer(fstest.MapFS{}, nil, func(*Conn) {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
 	if o := s.Origin(); !strings.HasPrefix(s.URL(), o+"/") || strings.Count(o, "/") != 2 {
 		t.Fatalf("Origin %q, URL %q", o, s.URL())
+	}
+}
+
+func TestServerOpenRoute(t *testing.T) {
+	open := map[string]http.Handler{"p": http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("aberto " + r.URL.Path))
+	})}
+	srv, err := NewServer(assets, nil, func(*Conn) {}, open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	for u, want := range map[string]string{
+		srv.Origin() + "/p/tok/a.html": "aberto /p/tok/a.html",
+		srv.Origin() + "/p":            "",
+		srv.Origin() + "/px/a":         "",
+		srv.URL() + "p/tok/a.html":     "", // dentro do token mestre não é a rota aberta
+	} {
+		res, err := http.Get(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if want != "" && string(b) != want || want == "" && strings.HasPrefix(string(b), "aberto") {
+			t.Errorf("%s: %d %q", u, res.StatusCode, b)
+		}
 	}
 }

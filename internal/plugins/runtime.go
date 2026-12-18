@@ -32,6 +32,7 @@ func newRuntime(cacheDir string) *runtime {
 type plugin struct {
 	man   Manifest
 	panel map[string][]byte // arquivos do painel, lidos no load (nil sem [panel])
+	token string            // rota /p/<token>/ do painel; nova a cada load
 
 	mu     sync.Mutex
 	cp     *extism.CompiledPlugin
@@ -99,6 +100,12 @@ func (p *plugin) call(fn string, in []byte, d time.Duration) ([]byte, error) {
 		return nil, errors.New(strings.TrimSpace(err.Error()))
 	}
 	return out, nil
+}
+
+func (p *plugin) isBroken() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.broken
 }
 
 func (p *plugin) markBroken() (first bool) {
