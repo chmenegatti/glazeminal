@@ -62,3 +62,43 @@ func TestMinVersionIgnoresPrerelease(t *testing.T) {
 		t.Errorf("dev aceita tudo: %v", err)
 	}
 }
+
+// painel: pasta panel/ com index.html
+func panelDir(t *testing.T, toml string) string {
+	t.Helper()
+	d := pluginDir(t, "links", toml, true)
+	os.MkdirAll(filepath.Join(d, "panel"), 0o755)
+	os.WriteFile(filepath.Join(d, "panel", "index.html"), []byte("<p>oi</p>"), 0o644)
+	return d
+}
+
+const panelHead = head + "permissions = [\"ui.panel\"]\n[panel]\ntitle = \"Painel\"\nentry = \"panel/index.html\"\n"
+
+func TestManifestPanel(t *testing.T) {
+	m, err := ReadManifest(panelDir(t, panelHead), "0.1.0")
+	if err != nil || m.Panel == nil || *m.Panel != (Panel{Title: "Painel", Entry: "panel/index.html", Width: 420, Height: 360}) {
+		t.Fatalf("%+v %v", m.Panel, err)
+	}
+	m, err = ReadManifest(panelDir(t, panelHead+"width = 100\nheight = 50\n"), "0.1.0")
+	if err != nil || m.Panel.Width != 240 || m.Panel.Height != 160 {
+		t.Fatalf("mínimo: %+v %v", m.Panel, err)
+	}
+	perms := head + "permissions = [\"ui.panel\", \"storage\", \"pane.write\", \"pane.read\"]\n[panel]\ntitle = \"P\"\nentry = \"panel/index.html\"\n"
+	if _, err := ReadManifest(panelDir(t, perms), "0.1.0"); err != nil {
+		t.Fatalf("permissões novas: %v", err)
+	}
+	for _, c := range []struct{ toml, want string }{
+		{head + "[panel]\ntitle = \"P\"\nentry = \"panel/index.html\"\n", "[panel] precisa de ui.panel"},
+		{head + "permissions = [\"ui.panel\"]\n[panel]\ntitle = \"P\"\nentry = \"../x.html\"\n", "entry fora da pasta"},
+		{head + "permissions = [\"ui.panel\"]\n[panel]\ntitle = \"P\"\nentry = \"/etc/passwd\"\n", "entry fora da pasta"},
+		{head + "permissions = [\"ui.panel\"]\n[panel]\ntitle = \"P\"\nentry = \"panel/nada.html\"\n", "falta o entry"},
+		{head + "permissions = [\"ui.panel\"]\n[panel]\nentry = \"panel/index.html\"\n", "[panel] sem title"},
+		{head + "permissions = [\"storage\"]\n", "storage precisa de [panel]"},
+		{head + "permissions = [\"pane.write\"]\n", "pane.write precisa de [panel]"},
+	} {
+		_, err := ReadManifest(panelDir(t, c.toml), "0.1.0")
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: erro = %v, quer %q", c.toml, err, c.want)
+		}
+	}
+}
