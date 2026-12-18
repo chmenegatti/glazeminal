@@ -6,6 +6,15 @@ describe('permText', () => {
   it('diz o que o plugin pede', () => {
     expect(permText(['pane.read'])).toBe('Pede: ler o texto da tela e a seleção.');
     expect(permText([])).toBe('Não pede nada além do que recebe.');
+    expect(permText(['ui.panel', 'storage', 'pane.write'])).toBe(
+      'Pede: mostrar uma janela própria, guardar dados próprios, escrever no terminal (colar comandos).');
+  });
+
+  it('escrever no terminal fica em destaque na caixa', () => {
+    new PluginConsent(() => {}).update([{ name: 'snippets', version: '1', sha: 's', perms: ['pane.read', 'pane.write'] }]);
+    const d = document.querySelectorAll('.plugin-consent .pc-perms .danger');
+    expect([...d].map((e) => e.textContent)).toEqual(['escrever no terminal (colar comandos)']);
+    document.body.innerHTML = '';
   });
 });
 

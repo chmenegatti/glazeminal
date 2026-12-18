@@ -86,3 +86,11 @@ describe('comandos de plugin', () => {
     expect(pluginMsg('')).toEqual({ t: 'plugins-reload' });
   });
 });
+
+describe('painéis de plugin', () => {
+  it('cada painel vira item "Título — plugin" do tipo panel', () => {
+    const items = commandItems({ keys: {}, themes: [], activeTheme: '', profiles: [], activeProfile: '', recents: [],
+      panels: [{ plugin: 'snippets', title: 'Snippets' }] }, 'snip');
+    expect(items[0]).toMatchObject({ kind: 'panel', id: 'snippets', label: 'Snippets — snippets' });
+  });
+});

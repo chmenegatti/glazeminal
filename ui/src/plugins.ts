@@ -3,11 +3,36 @@
 
 export interface PendingPlugin { name: string; version: string; sha: string; perms: string[] }
 
+const PERM_TXT: Record<string, string> = {
+  'pane.read': 'ler o texto da tela e a seleção',
+  'ui.panel': 'mostrar uma janela própria',
+  'storage': 'guardar dados próprios',
+  'pane.write': 'escrever no terminal (colar comandos)',
+};
+/** permissões que aparecem em destaque na caixa */
+const DANGER = new Set(['pane.write']);
+
 /** o que o plugin pede, em uma linha */
 export function permText(perms: string[]): string {
   if (!perms.length) return 'Não pede nada além do que recebe.';
-  const txt: Record<string, string> = { 'pane.read': 'ler o texto da tela e a seleção' };
-  return `Pede: ${perms.map((p) => txt[p] ?? p).join(', ')}.`;
+  return `Pede: ${perms.map((p) => PERM_TXT[p] ?? p).join(', ')}.`;
+}
+
+/** a mesma linha, com as permissões perigosas em <b class="danger"> */
+function permNodes(el: HTMLElement, perms: string[]): void {
+  if (!perms.length) { el.textContent = permText(perms); return; }
+  el.append('Pede: ');
+  perms.forEach((p, i) => {
+    if (i) el.append(', ');
+    const t = PERM_TXT[p] ?? p;
+    if (DANGER.has(p)) {
+      const b = document.createElement('b');
+      b.className = 'danger';
+      b.textContent = t;
+      el.append(b);
+    } else el.append(t);
+  });
+  el.append('.');
 }
 
 /** erros de carga que ainda não apareceram */
@@ -38,7 +63,7 @@ export class PluginConsent {
     title.append('Plugin ', b, ` ${p.version} quer rodar`);
     const perms = document.createElement('div');
     perms.className = 'pc-perms';
-    perms.textContent = permText(p.perms);
+    permNodes(perms, p.perms);
     const row = document.createElement('div');
     row.className = 'pc-buttons';
     const allow = document.createElement('button');
