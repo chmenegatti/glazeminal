@@ -18,7 +18,7 @@ test:
 	cd ui && pnpm test --run
 
 # plugins do repositório (Go padrão para wasip1); testplug só nos testes
-PLUGINS := links fmt
+PLUGINS := links fmt snippets
 PLUGINS_DIR := $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/glazeminal/plugins
 
 plugins:
