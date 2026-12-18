@@ -42,3 +42,5 @@ textarea { font: inherit; color: inherit; background: color-mix(in srgb, var(--g
 .form .row { display: flex; gap: 6px; justify-content: flex-end; }
 .primary { background: var(--glz-accent); border-color: var(--glz-accent); color: var(--glz-bg); }
 main { padding: 0; white-space: normal; }
+.form .note { font-size: 11px; opacity: .8; border-left: 2px solid var(--glz-accent); padding-left: 6px; }
+.form .note[hidden] { display: none; }
