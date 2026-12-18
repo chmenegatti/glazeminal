@@ -3,7 +3,9 @@ package plugins
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -116,5 +118,40 @@ func TestStorageWatch(t *testing.T) {
 	defer mu.Unlock()
 	if len(got) == 0 || !slices.Equal(got[len(got)-1], []string{"x", "nova"}) {
 		t.Fatalf("%v", got)
+	}
+}
+
+// duas janelas são dois processos: a trava de Set vale entre processos
+func TestStorageCrossProcess(t *testing.T) {
+	if os.Getenv("GLZ_STORAGE_CHILD") != "" {
+		st := Storage{Dir: os.Getenv("GLZ_STORAGE_DIR")}
+		for i := 0; i < 60; i++ {
+			if err := st.Set("snippets", fmt.Sprintf("%s:%d", os.Getenv("GLZ_STORAGE_CHILD"), i), json.RawMessage(`1`)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return
+	}
+	dir := t.TempDir()
+	var cmds []*exec.Cmd
+	for _, c := range []string{"a", "b", "c"} {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestStorageCrossProcess$")
+		cmd.Env = append(os.Environ(), "GLZ_STORAGE_CHILD="+c, "GLZ_STORAGE_DIR="+dir)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		cmds = append(cmds, cmd)
+	}
+	for _, cmd := range cmds {
+		if err := cmd.Wait(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keys, err := Storage{Dir: dir}.Keys("snippets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 180 {
+		t.Fatalf("ficaram %d chaves de 180", len(keys))
 	}
 }

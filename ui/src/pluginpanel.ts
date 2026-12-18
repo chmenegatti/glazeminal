@@ -9,7 +9,7 @@ export interface PanelTheme { bg: string; fg: string; accent: string; font: stri
 const MIN_W = 240, MIN_H = 160;
 const MAX_MSG = 1 << 20;
 
-interface Open { name: string; url: string; root: HTMLDivElement; frame: HTMLIFrameElement; data?: unknown; loaded: boolean; wantFocus?: boolean }
+interface Open { name: string; url: string; root: HTMLDivElement; frame: HTMLIFrameElement; data?: unknown; loaded: boolean; wantFocus?: boolean; given?: boolean; hovered?: boolean; userFocus?: boolean }
 
 export class PluginPanels {
   private refs = new Map<string, PanelRef>();
@@ -25,6 +25,19 @@ export class PluginPanels {
     private origin = location.origin,
   ) {
     window.addEventListener('message', (e) => this.onMessage(e));
+    // o foco só vale quando veio de você: o terminal o deu (abrir) ou o mouse
+    // está no painel; painel que se foca sozinho (timer) devolve o foco
+    window.addEventListener('blur', () => setTimeout(() => this.checkFocus(), 0));
+    window.addEventListener('focus', () => {
+      for (const p of this.panels.values()) { p.given = false; p.userFocus = false; }
+    });
+  }
+
+  private checkFocus(): void {
+    const p = [...this.panels.values()].find((x) => x.frame === document.activeElement);
+    if (!p) return;
+    p.userFocus = !!(p.given || p.hovered);
+    if (!p.userFocus) this.focusTerminal();
   }
 
   /** painéis dos plugins carregados (mensagem plugins); some ou mudou de token: fecha */
@@ -60,6 +73,8 @@ export class PluginPanels {
    * (autofocus não vale em iframe de outra origem) */
   private giveFocus(p: Open): void {
     if (!p.root.isConnected) return;
+    p.given = true;
+    p.userFocus = true;
     p.frame.focus();
     if (p.loaded) this.post(p, { event: 'focus' });
   }
@@ -130,8 +145,10 @@ export class PluginPanels {
       this.close(p.name);
       return;
     }
-    if (m.op === 'paste') {
-      if (document.activeElement !== p.frame) { fail('painel sem foco'); return; }
+    // colar e copiar só com o painel em foco dado por você (copiar em
+    // segundo plano trocaria a área de transferência por baixo de você)
+    if (m.op === 'paste' || m.op === 'copy') {
+      if (document.activeElement !== p.frame || !p.userFocus) { fail('painel sem foco'); return; }
     }
     const goID = ++this.seq;
     this.calls.set(goID, { name: p.name, id });
@@ -169,6 +186,8 @@ export class PluginPanels {
     this.place(root, left, top);
 
     const p: Open = { name: ref.plugin, url: ref.url, root, frame, loaded: false };
+    frame.addEventListener('mouseenter', () => { p.hovered = true; if (document.activeElement === frame) p.userFocus = true; });
+    frame.addEventListener('mouseleave', () => { p.hovered = false; });
     frame.addEventListener('load', () => {
       p.loaded = true;
       if (this.th) this.post(p, { event: 'theme', data: this.th });

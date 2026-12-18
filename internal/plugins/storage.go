@@ -75,6 +75,14 @@ func (s Storage) Set(name, key string, v json.RawMessage) error {
 	}
 	storageMu.Lock()
 	defer storageMu.Unlock()
+	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
+		return err
+	}
+	unlock, err := lockFile(filepath.Join(s.Dir, "."+name+".lock"))
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	m, err := s.read(name)
 	if err != nil {
 		return err
@@ -89,9 +97,6 @@ func (s Storage) Set(name, key string, v json.RawMessage) error {
 	b, _ := json.Marshal(m)
 	if len(b) > MaxStorageBytes {
 		return errors.New("dados grandes demais (máximo 1 MiB)")
-	}
-	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
-		return err
 	}
 	tmp, err := os.CreateTemp(s.Dir, "."+name+"-*")
 	if err != nil {

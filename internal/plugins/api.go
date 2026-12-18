@@ -19,7 +19,7 @@ const (
 // APIEnv é o que a API do painel pode fazer no terminal (o workspace dá).
 type APIEnv struct {
 	Selection func() string // seleção do painel do terminal em foco
-	Paste     func(string)  // cola (já limpo) no painel do terminal
+	Paste     func(string) error // cola (já limpo) no painel do terminal; erro = recusou
 	Copy      func(string)
 	Toast     func(string)
 }
@@ -75,7 +75,9 @@ func (m *Manager) API(name, op string, args json.RawMessage, env APIEnv) (any, e
 	case "storage.keys":
 		return st.Keys(name)
 	case "paste":
-		env.Paste(cleanPaste(a.Text))
+		if err := env.Paste(cleanPaste(a.Text)); err != nil {
+			return nil, err
+		}
 	case "copy":
 		env.Copy(clip(a.Text, MaxCopyBytes))
 	case "toast":

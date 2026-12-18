@@ -39,7 +39,7 @@ func (f *fakePlugins) API(name, op string, args json.RawMessage, env plugins.API
 	json.Unmarshal(args, &a)
 	switch op {
 	case "paste":
-		env.Paste(a.Text)
+		return nil, env.Paste(a.Text)
 	case "copy":
 		env.Copy(a.Text)
 	case "toast":
@@ -142,6 +142,23 @@ func TestWorkspacePluginPanel(t *testing.T) {
 	waitFor(t, "colou com bracketed paste", func() bool { return strings.Contains(w.session(1).Dump(), "^[[200~ls -la^[[201~") })
 }
 
+// sem bracketed paste, \n vira Enter: várias linhas executariam
+func TestWorkspacePluginPasteMultilineNeedsBracketed(t *testing.T) {
+	l, fp := &ctrlLog{}, &fakePlugins{}
+	w := New(Options{Out: l.out, Cmd: []string{"sh", "-c", `printf 'oi'; stty raw -echo; cat -v`}, Plugins: fp})
+	t.Cleanup(w.Close)
+	w.Reattach(l.out)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 60, Rows: 5})
+	waitFor(t, "shell", func() bool { return w.session(1) != nil && strings.Contains(w.session(1).Dump(), "oi") })
+	w.Handle(bridge.ClientMsg{T: "plugin-api", Name: "snippets", ID: 1, Op: "paste", Pane: 1, Args: json.RawMessage(`{"text":"cd /tmp\nrm -rf x"}`)})
+	waitCtrl(t, "recusou", func() bool { return l.has(`"id":1`, `"ok":false`, "várias linhas") })
+	w.Handle(bridge.ClientMsg{T: "plugin-api", Name: "snippets", ID: 2, Op: "paste", Pane: 1, Args: json.RawMessage(`{"text":"ls -la"}`)})
+	waitFor(t, "uma linha cola", func() bool { return strings.Contains(w.session(1).Dump(), "ls -la") })
+	if strings.Contains(w.session(1).Dump(), "cd /tmp") {
+		t.Fatal("várias linhas chegaram ao terminal")
+	}
+}
+
 func TestWorkspacePanelUI(t *testing.T) {
 	l, fp := &ctrlLog{}, &fakePlugins{}
 	w := New(Options{Out: l.out, Cmd: []string{"sh", "-c", "sleep 30"}, Plugins: fp})
@@ -152,4 +169,21 @@ func TestWorkspacePanelUI(t *testing.T) {
 		defer fp.mu.Unlock()
 		return len(fp.ui) == 1 && fp.ui[0] == "fmt" && fp.uiv == plugins.PanelUI{X: 1, Y: 2, W: 300, H: 200}
 	})
+}
+
+type offPlugins struct {
+	fakePlugins
+	why string
+}
+
+func (o *offPlugins) DisablePanels(why string) { o.why = why }
+
+func TestWorkspaceDisablePanels(t *testing.T) {
+	op := &offPlugins{}
+	w := New(Options{Out: func([]byte) {}, Cmd: []string{"sh", "-c", "sleep 30"}, Plugins: op})
+	t.Cleanup(w.Close)
+	w.DisablePanels("sem guarda")
+	if op.why != "sem guarda" {
+		t.Fatalf("%q", op.why)
+	}
 }

@@ -2,6 +2,8 @@ package workspace
 
 import (
 	"encoding/json"
+	"errors"
+	"strings"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/hints"
@@ -63,10 +65,17 @@ func (w *Workspace) pluginMsg(m bridge.ClientMsg) {
 				}
 				return s.SelectionText()
 			},
-			Paste: func(text string) {
-				if s != nil && text != "" {
-					s.Handle(bridge.ClientMsg{T: "paste", Text: text})
+			Paste: func(text string) error {
+				if s == nil || text == "" {
+					return nil
 				}
+				// sem bracketed paste, cada \n vira Enter: colar várias
+				// linhas rodaria comandos sem você confirmar
+				if strings.Contains(text, "\n") && !s.BracketedPaste() {
+					return errors.New("este terminal não protege colagem de várias linhas; use uma linha só")
+				}
+				s.Handle(bridge.ClientMsg{T: "paste", Text: text})
+				return nil
 			},
 			Copy:  func(text string) { w.SendControl(map[string]any{"t": "copy", "pane": m.Pane, "text": text}) },
 			Toast: toast,
@@ -105,5 +114,13 @@ func (w *Workspace) RefreshLinks() {
 	w.mu.Unlock()
 	for _, s := range ss {
 		s.RefreshLinks()
+	}
+}
+
+// DisablePanels desliga os painéis de plugin da janela (sem a guarda de
+// navegação, um painel poderia mandar dados para fora).
+func (w *Workspace) DisablePanels(why string) {
+	if d, ok := w.o.Plugins.(interface{ DisablePanels(string) }); ok {
+		d.DisablePanels(why)
 	}
 }

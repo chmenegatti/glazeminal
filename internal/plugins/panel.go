@@ -98,7 +98,7 @@ func (m *Manager) PanelHandler() http.Handler {
 		var body []byte
 		m.mu.Lock()
 		for _, p := range m.ready {
-			if p.token == tok && p.panel != nil && !p.isBroken() {
+			if p.token == tok && p.panel != nil && !p.isBroken() && m.noPanel == "" {
 				body = p.panel[file]
 				if file == "glz.js" {
 					body = glzJS

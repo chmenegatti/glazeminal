@@ -145,3 +145,23 @@ func TestPanelUIState(t *testing.T) {
 		t.Fatal("nome inválido aceito")
 	}
 }
+
+// sem a guarda de navegação da janela, painel nenhum carrega
+func TestDisablePanels(t *testing.T) {
+	e := newEnv(t)
+	e.installPanel("tp")
+	m := e.manager(nil)
+	m.Load()
+	e.allowAll(m)
+	u := e.panels()[0].URL
+	m.DisablePanels("guarda de navegação não instalada")
+	if ps := e.panels(); len(ps) != 0 {
+		t.Fatalf("panels: %+v", ps)
+	}
+	if code, _, _ := get(t, m.PanelHandler(), u); code != 404 {
+		t.Fatalf("código %d", code)
+	}
+	if errs := e.last()["errors"].([]string); len(errs) != 1 || !strings.Contains(errs[0], "painéis de plugin desligados") {
+		t.Fatalf("erros: %v", errs)
+	}
+}

@@ -191,6 +191,7 @@ func Run(opts Options) error {
 	// do player é a exceção
 	if err := navguard.Install(w.Window(), navguard.Rule{Origin: srv.Origin(), Extra: []string{"www.youtube-nocookie.com"}}, log.Printf); err != nil {
 		log.Printf("glazeminal: %v", err)
+		ws.DisablePanels(err.Error()) // sem guarda, painel poderia mandar dados para fora
 	}
 	w.Run()
 	return nil
