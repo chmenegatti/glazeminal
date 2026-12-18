@@ -172,12 +172,14 @@ func TestCommandsAndSelection(t *testing.T) {
 	if !slices.Contains(cmds, CommandRef{Plugin: "testplug", ID: "echo", Title: "Eco"}) || !slices.Contains(cmds, CommandRef{Plugin: "semler", ID: "echo", Title: "Eco"}) {
 		t.Fatalf("commands = %v", cmds)
 	}
-	c, _, err := m.Run("testplug", "echo", func() string { return "oi" })
+	r, err := m.Run("testplug", "echo", func() string { return "oi" })
+	c := r.Copy
 	if err != nil || c != "oi" {
 		t.Fatalf("%q %v", c, err)
 	}
 	called := false
-	c, _, err = m.Run("semler", "echo", func() string { called = true; return "segredo" })
+	r, err = m.Run("semler", "echo", func() string { called = true; return "segredo" })
+	c = r.Copy
 	if err != nil || c != "" || called {
 		t.Fatalf("seleção sem pane.read: %q %v called=%v", c, err, called)
 	}
@@ -189,22 +191,22 @@ func TestPluginErrorAndTimeout(t *testing.T) {
 	m := e.manager(nil)
 	m.Load()
 	e.allowAll(m)
-	if _, _, err := m.Run("testplug", "boom", nil); err == nil || err.Error() != "testplug: deu ruim" {
+	if _, err := m.Run("testplug", "boom", nil); err == nil || err.Error() != "testplug: deu ruim" {
 		t.Fatalf("boom: %v", err)
 	}
 	t0 := time.Now()
-	if _, _, err := m.Run("testplug", "loop", nil); err == nil {
+	if _, err := m.Run("testplug", "loop", nil); err == nil {
 		t.Fatal("laço sem erro")
 	}
 	if d := time.Since(t0); d > 2500*time.Millisecond {
 		t.Fatalf("demorou %v", d)
 	}
-	if _, _, err := m.Run("testplug", "echo", func() string { return "x" }); err == nil || !strings.Contains(err.Error(), "com erro") {
+	if _, err := m.Run("testplug", "echo", func() string { return "x" }); err == nil || !strings.Contains(err.Error(), "com erro") {
 		t.Fatalf("depois do laço: %v", err)
 	}
 	m.Load()
-	if c, _, err := m.Run("testplug", "echo", func() string { return "x" }); err != nil || c != "x" {
-		t.Fatalf("depois de recarregar: %q %v", c, err)
+	if r, err := m.Run("testplug", "echo", func() string { return "x" }); err != nil || r.Copy != "x" {
+		t.Fatalf("depois de recarregar: %q %v", r.Copy, err)
 	}
 }
 

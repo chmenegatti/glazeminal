@@ -27,6 +27,9 @@ func command() int32 {
 	case "boom":
 		pdk.SetErrorString("deu ruim")
 		return 1
+	case "panel":
+		pdk.OutputString(`{"panel":{"kind":"json","sel":` + strconv.Quote(in.Selection) + `},"toast":"abriu"}`)
+		return 0
 	}
 	out, _ := json.Marshal(map[string]string{"copy": in.Selection})
 	pdk.Output(out)
@@ -51,6 +54,19 @@ func links() int32 {
 		return 0
 	}
 	pdk.OutputString(`{"links":[{"row":0,"col":0,"len":3,"url":"javascript:x"},{"row":0,"col":4,"len":2,"url":"https://ok"}]}`)
+	return 0
+}
+
+// echo2 devolve a entrada (glz.call); "loop" trava
+//
+//go:wasmexport echo2
+func echo2() int32 {
+	in := pdk.Input()
+	if string(in) == "loop" {
+		for {
+		}
+	}
+	pdk.Output(in)
 	return 0
 }
 

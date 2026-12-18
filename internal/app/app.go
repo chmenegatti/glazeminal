@@ -89,7 +89,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	// meio segundo na primeira vez)
 	plg := plugins.New(plugins.Options{
 		Dir: plugins.Dir(), StatePath: filepath.Join(state.Dir(), "plugins.json"),
-		CacheDir: plugins.CacheDir(), Version: ver,
+		CacheDir: plugins.CacheDir(), Version: ver, DataDir: plugins.DataDir(),
 		Send:   func(v any) { ws.SendControl(v) },
 		OnLoad: func() { ws.RefreshLinks() },
 	})
@@ -125,6 +125,10 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	go autoCheck(ctx, checkOn, owner, state.Dir(), check, time.Now, ws.UpdateResult)
 	go plg.Load()
 	go plg.Watch(ctx)
+	// dados de plugin mudados (outra janela): o painel aberto recarrega
+	go plugins.Storage{Dir: plugins.DataDir()}.Watch(ctx, func(name string, keys []string) {
+		ws.SendControl(map[string]any{"t": "plugin-storage", "name": name, "keys": keys})
+	})
 	go func() {
 		if err := config.Watch(ctx, dir, apply, nil); err != nil {
 			log.Printf("glazeminal: vigiar %s: %v", dir, err)
