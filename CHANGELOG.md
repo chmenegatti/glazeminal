@@ -6,6 +6,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ### Adicionado
 - **Plugins (primeira parte)**: plugins WebAssembly pelo Extism, sem rede nem arquivos, com tempo e memória limitados e permissão pedida numa caixa antes de rodar. Pontos de extensão: links na saída (sublinham, Ctrl+clique, hints e menu) e comandos na paleta. Dois plugins no repositório: `links` (regras `padrão → URL` no `[plugin.links]`) e `fmt` (JSON, JWT, timestamp e base64 da seleção). `make install-plugins` instala; ver `docs/plugins.md`.
+- **Painel de plugin**: com `[panel]` e a permissão `ui.panel`, o plugin ganha uma janela HTML própria por cima do terminal (arrasta, redimensiona, lembra posição), num iframe isolado (sandbox, CSP sem rede) que só fala com o terminal pela API `glz`. Permissões novas `storage` (dados próprios, até 1 MiB) e `pane.write` (colar no terminal, em destaque na caixa). O `fmt` ganhou **Ver JSON** e **Ver JWT** (árvore com busca, caminho no estilo do `jq`, datas do JWT em hora local) e chegou o plugin **snippets** (comandos guardados com busca e tags; colam no prompt sem Enter). A janela só navega para o próprio terminal e para o player do YouTube.
 
 ## [0.1.0-rc.2] — 2026-12-17
 
