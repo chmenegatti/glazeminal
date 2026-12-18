@@ -1,15 +1,20 @@
 package workspace
 
 import (
+	"encoding/json"
+
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/hints"
+	"github.com/chmenegatti/glazeminal/internal/layout"
+	"github.com/chmenegatti/glazeminal/internal/plugins"
 	"github.com/chmenegatti/glazeminal/internal/session"
 )
 
 // Plugins é o que a janela usa dos plugins (plugins.Manager).
 type Plugins interface {
 	Links(rows []string) []hints.Hint
-	Run(name, id string, sel func() string) (copyText, toast string, err error)
+	Run(name, id string, sel func() string) (plugins.RunResult, error)
+	API(name, op string, args json.RawMessage, env plugins.APIEnv) (any, error)
 	Allow(name, sha string) error
 	Deny(name string)
 	Load()
@@ -32,17 +37,47 @@ func (w *Workspace) pluginMsg(m bridge.ClientMsg) {
 			}
 			return s.SelectionText()
 		}
-		c, t, err := pl.Run(m.Name, m.Text, sel)
+		r, err := pl.Run(m.Name, m.Text, sel)
 		if err != nil {
 			toast(err.Error())
 			return
 		}
-		if c != "" {
-			w.SendControl(map[string]any{"t": "copy", "pane": uint32(p), "text": c})
+		if r.Copy != "" {
+			w.SendControl(map[string]any{"t": "copy", "pane": uint32(p), "text": r.Copy})
 		}
-		if t != "" {
-			toast(t)
+		if r.Toast != "" {
+			toast(r.Toast)
 		}
+		if r.Panel != nil {
+			w.SendControl(map[string]any{"t": "plugin-panel", "name": m.Name, "data": r.Panel})
+		}
+	case "plugin-api": // painel do plugin; Pane = painel do terminal que tinha o foco
+		w.mu.Lock()
+		s := w.sess[layout.PaneID(m.Pane)]
+		w.mu.Unlock()
+		env := plugins.APIEnv{
+			Selection: func() string {
+				if s == nil {
+					return ""
+				}
+				return s.SelectionText()
+			},
+			Paste: func(text string) {
+				if s != nil && text != "" {
+					s.Handle(bridge.ClientMsg{T: "paste", Text: text})
+				}
+			},
+			Copy:  func(text string) { w.SendControl(map[string]any{"t": "copy", "pane": m.Pane, "text": text}) },
+			Toast: toast,
+		}
+		v, err := pl.API(m.Name, m.Op, m.Args, env)
+		res := map[string]any{"t": "plugin-api-res", "name": m.Name, "id": m.ID, "ok": err == nil}
+		if err != nil {
+			res["error"] = err.Error()
+		} else {
+			res["value"] = v
+		}
+		w.SendControl(res)
 	case "plugin-allow": // Text = sha256 do .wasm que o usuário viu
 		if err := pl.Allow(m.Name, m.Text); err != nil {
 			toast(err.Error())

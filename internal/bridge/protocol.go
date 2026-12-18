@@ -171,6 +171,9 @@ type ClientMsg struct {
 	Colors *ThemeColors `json:"colors,omitempty"`
 	// t:"keys-set": atalhos por ação (null = voltar ao padrão)
 	Keys map[string][]string `json:"keys,omitempty"`
+	// t:"plugin-api": id da chamada do painel (Name = plugin, Op = operação)
+	ID   int             `json:"id,omitempty"`
+	Args json.RawMessage `json:"args,omitempty"`
 }
 
 // ThemeColors são as cores de um tema em edição, em 0xRRGGBB.

@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
 	"github.com/chmenegatti/glazeminal/internal/hints"
+	"github.com/chmenegatti/glazeminal/internal/plugins"
 )
 
 // plugins falso: comando "eco" devolve a seleção; "erro" falha
@@ -19,11 +21,33 @@ type fakePlugins struct {
 }
 
 func (f *fakePlugins) Links([]string) []hints.Hint { return f.links }
-func (f *fakePlugins) Run(name, id string, sel func() string) (string, string, error) {
-	if id == "erro" {
-		return "", "", errors.New(name + ": deu ruim")
+func (f *fakePlugins) Run(name, id string, sel func() string) (plugins.RunResult, error) {
+	switch id {
+	case "erro":
+		return plugins.RunResult{}, errors.New(name + ": deu ruim")
+	case "painel":
+		return plugins.RunResult{Panel: json.RawMessage(`{"kind":"json"}`)}, nil
 	}
-	return sel(), "copiado", nil
+	return plugins.RunResult{Copy: sel(), Toast: "copiado"}, nil
+}
+
+// API falsa: paste/copy/toast/selection vão ao env; "erro" falha; o resto ecoa os args
+func (f *fakePlugins) API(name, op string, args json.RawMessage, env plugins.APIEnv) (any, error) {
+	var a struct{ Text string }
+	json.Unmarshal(args, &a)
+	switch op {
+	case "paste":
+		env.Paste(a.Text)
+	case "copy":
+		env.Copy(a.Text)
+	case "toast":
+		env.Toast(a.Text)
+	case "selection":
+		return env.Selection(), nil
+	case "erro":
+		return nil, errors.New("sem permissão: pane.write")
+	}
+	return args, nil
 }
 func (f *fakePlugins) Allow(name, sha string) error {
 	f.mu.Lock()
@@ -84,4 +108,27 @@ func (l *ctrlLog) has(parts ...string) bool {
 		}
 	}
 	return false
+}
+
+func TestWorkspacePluginPanel(t *testing.T) {
+	l, fp := &ctrlLog{}, &fakePlugins{}
+	// bracketed paste ligado; cat -v mostra o que chega
+	w := New(Options{Out: l.out, Cmd: []string{"sh", "-c", `printf 'oi\033[?2004h'; stty raw -echo; cat -v`}, Plugins: fp})
+	t.Cleanup(w.Close)
+	w.Reattach(l.out)
+	w.Handle(bridge.ClientMsg{T: "resize", Cols: 60, Rows: 5})
+	waitFor(t, "painel", func() bool { return w.session(1) != nil && strings.Contains(w.session(1).Dump(), "oi") })
+	w.Handle(bridge.ClientMsg{T: "select", Pane: 1, All: true})
+
+	w.Handle(bridge.ClientMsg{T: "plugin-cmd", Name: "fmt", Text: "painel"})
+	waitCtrl(t, "abre o painel", func() bool { return l.has(`"t":"plugin-panel"`, `"name":"fmt"`, `"data":{"kind":"json"}`) })
+
+	w.Handle(bridge.ClientMsg{T: "plugin-api", Name: "fmt", ID: 7, Op: "selection", Pane: 1})
+	waitCtrl(t, "seleção", func() bool { return l.has(`"t":"plugin-api-res"`, `"id":7`, `"ok":true`, `"value":"oi`) })
+	w.Handle(bridge.ClientMsg{T: "plugin-api", Name: "fmt", ID: 8, Op: "erro", Pane: 1})
+	waitCtrl(t, "erro", func() bool { return l.has(`"id":8`, `"ok":false`, `"error":"sem permissão: pane.write"`) })
+	w.Handle(bridge.ClientMsg{T: "plugin-api", Name: "fmt", ID: 9, Op: "toast", Args: json.RawMessage(`{"text":"olá"}`)})
+	waitCtrl(t, "toast", func() bool { return l.has(`"t":"toast"`, "olá") && l.has(`"id":9`, `"ok":true`) })
+	w.Handle(bridge.ClientMsg{T: "plugin-api", Name: "fmt", ID: 10, Op: "paste", Pane: 1, Args: json.RawMessage(`{"text":"ls -la"}`)})
+	waitFor(t, "colou com bracketed paste", func() bool { return strings.Contains(w.session(1).Dump(), "^[[200~ls -la^[[201~") })
 }

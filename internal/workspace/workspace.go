@@ -349,7 +349,7 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		if w.o.Player != nil {
 			w.o.Player.Handle(m)
 		}
-	case "plugin-cmd", "plugin-allow", "plugin-deny", "plugins-reload":
+	case "plugin-cmd", "plugin-allow", "plugin-deny", "plugins-reload", "plugin-api":
 		if w.o.Plugins != nil {
 			go w.pluginMsg(m) // o plugin pode levar até 2 s; recarregar compila
 		}

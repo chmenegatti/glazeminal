@@ -40,6 +40,7 @@ type Options struct {
 	Version   string // versão do Glazeminal (min_glazeminal)
 	Send      func(any)
 	Config    map[string]map[string]string // [plugin.<nome>]
+	DataDir   string                       // dados dos plugins (storage)
 	// OnLoad roda depois de cada carga (os painéis consultam os links de novo)
 	OnLoad func()
 }
@@ -310,9 +311,15 @@ func okScheme(u string) bool {
 	return strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "mailto:")
 }
 
+// RunResult é a resposta de um comando de plugin.
+type RunResult struct {
+	Copy, Toast string
+	Panel       json.RawMessage // abre o painel com estes dados (só com [panel] e ui.panel)
+}
+
 // Run executa o comando id do plugin name. sel só é chamada se o plugin tem
 // pane.read; o erro já vem como "<plugin>: <motivo>".
-func (m *Manager) Run(name, id string, sel func() string) (copyText, toast string, err error) {
+func (m *Manager) Run(name, id string, sel func() string) (RunResult, error) {
 	m.mu.Lock()
 	i := slices.IndexFunc(m.ready, func(p *plugin) bool { return p.man.Name == name })
 	var p *plugin
@@ -321,7 +328,7 @@ func (m *Manager) Run(name, id string, sel func() string) (copyText, toast strin
 	}
 	m.mu.Unlock()
 	if p == nil || !slices.ContainsFunc(p.man.Commands, func(c Command) bool { return c.ID == id }) {
-		return "", "", fmt.Errorf("%s: comando %q não existe", name, id)
+		return RunResult{}, fmt.Errorf("%s: comando %q não existe", name, id)
 	}
 	selection := ""
 	if sel != nil && slices.Contains(p.man.Permissions, PermPaneRead) {
@@ -331,16 +338,22 @@ func (m *Manager) Run(name, id string, sel func() string) (copyText, toast strin
 	b, err := p.call("command", in, CommandTimeout)
 	if err != nil {
 		m.failed(p, err, false)
-		return "", "", fmt.Errorf("%s: %v", name, err)
+		return RunResult{}, fmt.Errorf("%s: %v", name, err)
 	}
 	var res struct {
-		Copy  string `json:"copy"`
-		Toast string `json:"toast"`
+		Copy  string          `json:"copy"`
+		Toast string          `json:"toast"`
+		Panel json.RawMessage `json:"panel"`
 	}
 	if err := json.Unmarshal(b, &res); err != nil {
-		return "", "", fmt.Errorf("%s: resposta inválida", name)
+		return RunResult{}, fmt.Errorf("%s: resposta inválida", name)
 	}
-	return res.Copy, res.Toast, nil
+	r := RunResult{Copy: clip(res.Copy, MaxCopyBytes), Toast: clipRunes(res.Toast, MaxToastRunes)}
+	if p.man.Panel != nil && slices.Contains(p.man.Permissions, PermUIPanel) && len(res.Panel) > 0 &&
+		string(res.Panel) != "null" && len(res.Panel) <= MaxAPIBytes {
+		r.Panel = res.Panel
+	}
+	return r, nil
 }
 
 // failed: erro fatal (tempo, memória, módulo fechado) desliga o plugin até
