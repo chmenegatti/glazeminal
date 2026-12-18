@@ -4,6 +4,42 @@ Plugins são programas WebAssembly que o Glazeminal roda isolados, sem rede, sem
 
 Esta é a primeira parte (7a): instalação copiando a pasta, links na saída e comandos na paleta. Painel próprio, instalação pelo GitHub, tela de gerenciamento e assinatura vêm depois.
 
+## Começo rápido
+
+1. **Instale** os dois plugins do repositório (compila e copia para `~/.local/share/glazeminal/plugins/`):
+
+   ```sh
+   make install-plugins
+   ```
+
+2. **Abra o Glazeminal de novo.** Feche todas as janelas antes: janela aberta com binário antigo não conhece plugins.
+
+3. **Permita.** No canto aparece uma caixa por plugin, "Plugin **fmt** 0.1.0 quer rodar". Clique **Permitir** em cada uma. Vale para todas as janelas e não pergunta de novo enquanto o `.wasm` não mudar.
+
+4. **Teste o `fmt`** (não precisa de configuração):
+
+   ```sh
+   echo '{"a":1,"b":[1,2]}'
+   ```
+
+   Selecione o JSON com o mouse, abra a paleta (Ctrl+Shift+P), digite `formatar` e escolha **Formatar JSON — fmt**. Aparece "JSON formatado copiado"; cole com Ctrl+Shift+V.
+
+5. **Configure o `links`.** Sem regras ele não faz nada. No `~/.config/glazeminal/config.toml`:
+
+   ```toml
+   [plugin.links]
+   rules = [
+     { pattern = 'PROJ-\d+', url = 'https://jira.suaempresa.com/browse/$0' },
+     { pattern = '#(\d+)',   url = 'https://github.com/dono/repo/pull/$1' },
+   ]
+   ```
+
+   Ao salvar, o terminal recarrega sozinho. Teste com `echo "fecha PROJ-12 e #99"`: os trechos sublinham ao passar o mouse, Ctrl+clique abre, e aparecem nos hints (Ctrl+Shift+H) e no menu do botão direito.
+
+**Atualizou um plugin?** `make install-plugins` de novo e **Plugins: recarregar** na paleta. Como o `.wasm` mudou, a caixa de permissão volta.
+
+**Nada aconteceu?** Plugin com problema mostra um aviso "Plugins com problema:" com o motivo (manifesto inválido, versão mínima, estourou tempo ou memória). Sem caixa e sem aviso: confira se a pasta tem `plugin.toml` e `plugin.wasm` e se o nome da pasta é igual ao `name` do manifesto.
+
 ## Onde ficam
 
 Cada plugin é uma pasta em `~/.local/share/glazeminal/plugins/<nome>/` (ou `$XDG_DATA_HOME/glazeminal/plugins`):
