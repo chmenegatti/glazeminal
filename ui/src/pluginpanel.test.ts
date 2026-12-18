@@ -16,7 +16,7 @@ beforeEach(() => {
   Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true });
   pp = new PluginPanels(send, () => 3, focusTerm, 'http://127.0.0.1:9');
 });
-afterEach(() => { pp.closeAll(); document.body.innerHTML = ''; });
+afterEach(() => { vi.restoreAllMocks(); pp.update([]); document.body.innerHTML = ''; });
 
 const frame = () => document.querySelector('.plugin-panel iframe') as HTMLIFrameElement;
 // mensagem do iframe com postMessage capturado
@@ -215,11 +215,13 @@ describe('PluginPanels', () => {
     expect(post).toHaveBeenCalledWith({ glz: 1, event: 'focus' }, '*');
   });
 
-  it('hasFocus', () => {
+  it('fechar no × devolve o foco ao terminal', () => {
     pp.update([ref()]);
     pp.open('fmt');
-    expect(pp.hasFocus()).toBe(false);
-    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(frame());
-    expect(pp.hasFocus()).toBe(true);
+    focusTerm.mockClear();
+    const x = document.querySelector('.plugin-panel .pp-close') as HTMLButtonElement;
+    x.focus(); // o clique foca o botão, não o iframe
+    x.click();
+    expect(focusTerm).toHaveBeenCalled();
   });
 });
