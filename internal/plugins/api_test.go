@@ -35,7 +35,7 @@ func (e *env) allowAllM(m *Manager) {
 }
 
 type fakeEnv struct {
-	sel                  int
+	sel                   int
 	pasted, copied, toast []string
 }
 
