@@ -423,7 +423,9 @@ func TestOpenSearch(t *testing.T) {
 	r := newRig(t)
 	var qs []string
 	var qmu sync.Mutex
+	gate := make(chan struct{}) // a busca só termina depois do primeiro retrato
 	r.search = func(q string) ([]radio.Station, error) {
+		<-gate
 		qmu.Lock()
 		qs = append(qs, q)
 		qmu.Unlock()
@@ -434,6 +436,7 @@ func TestOpenSearch(t *testing.T) {
 	if s["visible"] != true || s["focusSearch"] != true || s["query"] != "rock" || s["ui"].(map[string]any)["drawer"] != true {
 		t.Fatal(s)
 	}
+	close(gate)
 	r.searchDone(t)
 	if s := r.snap(); s["focusSearch"] != false {
 		t.Fatal("focusSearch vale uma vez só")
