@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -53,5 +54,40 @@ func TestBase64(t *testing.T) {
 func TestEmptySelection(t *testing.T) {
 	if _, _, err := run(t, "json", "  "); err == nil || err.Error() != "selecione um texto antes" {
 		t.Fatal(err)
+	}
+}
+
+func TestView(t *testing.T) {
+	out := func(id, sel string) string {
+		t.Helper()
+		v, err := View(id, sel)
+		if err != nil {
+			t.Fatalf("%s %q: %v", id, sel, err)
+		}
+		b, _ := json.Marshal(v)
+		return string(b)
+	}
+	if got := out("json-view", ` {"a": [1, 2.50, 12345678901234567890]} `); got != `{"kind":"json","value":{"a":[1,2.50,12345678901234567890]}}` {
+		t.Fatal(got)
+	}
+	// header {"alg":"HS256"} payload {"sub":"x","exp":1700000000,"iat":1690000000}
+	jwt := "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4IiwiZXhwIjoxNzAwMDAwMDAwLCJpYXQiOjE2OTAwMDAwMDB9.c2ln"
+	want := `{"kind":"jwt","header":{"alg":"HS256"},"payload":{"sub":"x","exp":1700000000,"iat":1690000000},"dates":{"exp":1700000000,"iat":1690000000}}`
+	if got := out("jwt-view", jwt); got != want {
+		t.Fatal(got)
+	}
+	if got := out("jwt-view", strings.Join(strings.Split(jwt, ".")[:2], ".")); got != want {
+		t.Fatal("2 partes:", got)
+	}
+	for _, c := range []struct{ id, sel, want string }{
+		{"json-view", "{quebrado", "não é JSON"},
+		{"json-view", "  ", "selecione um texto antes"},
+		{"jwt-view", "abc", "não é um JWT"},
+		{"jwt-view", "eyJhIjoxfQ.bm9wZQ", "não é um JWT"},
+		{"nada", "x", "comando desconhecido"},
+	} {
+		if _, err := View(c.id, c.sel); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s %q: %v", c.id, c.sel, err)
+		}
 	}
 }

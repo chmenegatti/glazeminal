@@ -85,3 +85,70 @@ func b64(s string) ([]byte, error) {
 	}
 	return base64.RawURLEncoding.DecodeString(s)
 }
+
+// jsonView e jwtView são os dados que abrem o painel (campo "panel").
+type jsonView struct {
+	Kind  string          `json:"kind"`
+	Value json.RawMessage `json:"value"`
+}
+
+type jwtView struct {
+	Kind    string                 `json:"kind"`
+	Header  json.RawMessage        `json:"header"`
+	Payload json.RawMessage        `json:"payload"`
+	Dates   map[string]json.Number `json:"dates,omitempty"` // exp/iat/nbf em segundos; o painel mostra na hora local
+}
+
+// View monta os dados do painel para os comandos json-view e jwt-view.
+func View(id, sel string) (any, error) {
+	sel = strings.TrimSpace(sel)
+	if sel == "" {
+		return nil, errors.New("selecione um texto antes")
+	}
+	compact := func(b []byte) (json.RawMessage, error) {
+		var buf bytes.Buffer
+		if err := json.Compact(&buf, b); err != nil {
+			return nil, err
+		}
+		return buf.Bytes(), nil
+	}
+	switch id {
+	case "json-view":
+		v, err := compact([]byte(sel))
+		if err != nil {
+			return nil, fmt.Errorf("não é JSON: %v", err)
+		}
+		return jsonView{Kind: "json", Value: v}, nil
+	case "jwt-view":
+		parts := strings.Split(sel, ".")
+		if len(parts) < 2 || len(parts) > 3 {
+			return nil, errors.New("não é um JWT")
+		}
+		var raw [2]json.RawMessage
+		for i, p := range parts[:2] {
+			b, err := b64(p)
+			if err != nil {
+				return nil, errors.New("não é um JWT")
+			}
+			if raw[i], err = compact(b); err != nil {
+				return nil, errors.New("não é um JWT")
+			}
+		}
+		var claims map[string]json.RawMessage
+		if json.Unmarshal(raw[1], &claims) != nil {
+			return nil, errors.New("não é um JWT")
+		}
+		v := jwtView{Kind: "jwt", Header: raw[0], Payload: raw[1]}
+		for _, k := range []string{"exp", "iat", "nbf"} {
+			var n json.Number
+			if c, ok := claims[k]; ok && json.Unmarshal(c, &n) == nil {
+				if v.Dates == nil {
+					v.Dates = map[string]json.Number{}
+				}
+				v.Dates[k] = n
+			}
+		}
+		return v, nil
+	}
+	return nil, fmt.Errorf("comando desconhecido: %s", id)
+}

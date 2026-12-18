@@ -1,9 +1,15 @@
 api = 1
 name = "fmt"
 version = "0.1.0"
-description = "Formata ou decodifica a seleção: JSON, JWT, timestamp e base64"
+description = "Formata ou decodifica a seleção: JSON, JWT, timestamp e base64; mostra JSON e JWT em árvore"
 author = "Glazeminal"
-permissions = ["pane.read"]
+permissions = ["pane.read", "ui.panel"]
+
+[panel]
+title = "JSON"
+entry = "panel/index.html"
+width = 460
+height = 420
 
 [[commands]]
 id = "json"
@@ -20,3 +26,11 @@ title = "Converter timestamp"
 [[commands]]
 id = "base64"
 title = "Decodificar base64"
+
+[[commands]]
+id = "json-view"
+title = "Ver JSON"
+
+[[commands]]
+id = "jwt-view"
+title = "Ver JWT"

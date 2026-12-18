@@ -23,14 +23,16 @@ PLUGINS_DIR := $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/glazeminal/plugins
 
 plugins:
 	@for p in $(PLUGINS); do \
-		mkdir -p plugins/dist/$$p && \
+		rm -rf plugins/dist/$$p && mkdir -p plugins/dist/$$p && \
 		(cd plugins && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o dist/$$p/plugin.wasm ./$$p) && \
-		cp plugins/$$p/plugin.toml plugins/dist/$$p/ || exit 1; \
+		cp plugins/$$p/plugin.toml plugins/dist/$$p/ && \
+		if [ -d plugins/$$p/panel ]; then cp -r plugins/$$p/panel plugins/dist/$$p/; fi || exit 1; \
 	done
 
+# cada plugin é trocado inteiro (arquivo velho de painel não fica para trás)
 install-plugins: plugins
 	mkdir -p $(PLUGINS_DIR)
-	cp -r plugins/dist/* $(PLUGINS_DIR)/
+	@for p in $(PLUGINS); do rm -rf $(PLUGINS_DIR)/$$p && cp -r plugins/dist/$$p $(PLUGINS_DIR)/ || exit 1; done
 
 dev: build
 	./$(BIN) -debug
