@@ -109,7 +109,7 @@ func (in *Inline) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	fi, err := f.Stat()
-	if err != nil || !fi.Mode().IsRegular() || (it.kind == "html" && fi.Size() > maxInlineHTML) {
+	if err != nil || !fi.Mode().IsRegular() || (it.kind == "html" && sub == "" && fi.Size() > maxInlineHTML) {
 		http.NotFound(w, r)
 		return
 	}
@@ -124,9 +124,9 @@ func (in *Inline) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Type", ct)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "no-store")
-	if strings.HasPrefix(ct, "text/html") || ct == "image/svg+xml" {
-		h.Set("Content-Security-Policy", InlineCSP)
-	}
+	// em toda resposta: um documento aberto a partir da página (xhtml, xml,
+	// svg…) continua sem rede
+	h.Set("Content-Security-Policy", InlineCSP)
 	http.ServeContent(w, r, "", fi.ModTime(), f)
 }
 

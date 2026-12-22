@@ -96,6 +96,7 @@ describe('MediaLayer', () => {
     layer.sync(vis([def(3), 0, 0]), 8, 16);
     const f = host.querySelector('iframe')!;
     expect(f.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(f.getAttribute('referrerpolicy')).toBe('no-referrer'); // a URL da janela tem o token mestre
     expect(f.getAttribute('src')).toBe('/inline/K/');
   });
 
@@ -159,5 +160,13 @@ describe('controles', () => {
     v.dispatchEvent(new Event('error'));
     expect(host.querySelector('.inline-msg')!.textContent).toContain('não toca aqui');
     expect(host.querySelector('.inline-msg button')).toBeNull();
+  });
+});
+
+describe('nomes estranhos', () => {
+  it('link de áudio com % inválido não quebra', () => {
+    const { host, layer } = setup();
+    expect(() => layer.sync(vis([def(2, 'url:http://h/100%.mp3', 1, 1), 0, 0]), 8, 16)).not.toThrow();
+    expect(host.querySelector('.ia-name')!.textContent).toBe('100%');
   });
 });

@@ -147,3 +147,30 @@ func TestInlineHTMLRootIsPage(t *testing.T) {
 		t.Fatalf("vídeo: %d", w.Code)
 	}
 }
+
+func TestInlineHTMLBigSiblingServed(t *testing.T) {
+	d := t.TempDir()
+	write(t, filepath.Join(d, "index.html"), "<video src=demo.mp4>")
+	f, _ := os.Create(filepath.Join(d, "demo.mp4"))
+	f.Truncate(16<<20 + 10)
+	f.Close()
+	var in Inline
+	k, _ := in.Add("html", filepath.Join(d, "index.html"))
+	if w := iget(&in, "/inline/"+k+"/demo.mp4", "Range", "bytes=0-9"); w.Code != http.StatusPartialContent {
+		t.Fatalf("vídeo grande ao lado do HTML: %d", w.Code)
+	}
+}
+
+func TestInlineCSPEverywhere(t *testing.T) {
+	d := t.TempDir()
+	write(t, filepath.Join(d, "index.html"), "x")
+	write(t, filepath.Join(d, "x.xhtml"), "<html xmlns='http://www.w3.org/1999/xhtml'/>")
+	write(t, filepath.Join(d, "a.css"), "p{}")
+	var in Inline
+	k, _ := in.Add("html", filepath.Join(d, "index.html"))
+	for _, p := range []string{"x.xhtml", "a.css"} {
+		if w := iget(&in, "/inline/"+k+"/"+p); w.Code != 200 || w.Header().Get("Content-Security-Policy") != InlineCSP {
+			t.Fatalf("%s: %d %q", p, w.Code, w.Header().Get("Content-Security-Policy"))
+		}
+	}
+}
