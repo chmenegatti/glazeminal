@@ -60,6 +60,8 @@ Os 44 testes de DECCARA/DECRARA passaram a passar com o XTREPORTSGR, mas as duas
 
 Corrigido durante a rodada da Fase 1: DECRQCRA, XTWINOPS 18/19/22/23, DECID.
 
+Fase 4 (imagens): o DA1 anuncia sixel (atributo 4); XTSMGRAPHICS (`CSI ? Pi ; Pa ; Pv S`) responde 256 cores e 4096 × 4096; XTWINOPS 14 e 16 informam a área e a célula em pixels; DECSDM (modo 80). Ver [midia.md](midia.md).
+
 ## Apps
 
 Capturas da janela real em `docs/img/`, tiradas com `GDK_BACKEND=x11` e `import -window`. Os roteiros interativos rodaram no `vtrun`.
