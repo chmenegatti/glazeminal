@@ -46,3 +46,18 @@ func TestGranted(t *testing.T) {
 		t.Fatal("não deveria valer")
 	}
 }
+
+func TestConsentRemove(t *testing.T) {
+	c := ConsentStore{Path: filepath.Join(t.TempDir(), "plugins.json")}
+	c.Allow("a", Grant{SHA: "1"})
+	c.Allow("b", Grant{SHA: "2"})
+	if err := c.Remove("a"); err != nil {
+		t.Fatal(err)
+	}
+	if g := c.Load(); len(g) != 1 || g["b"].SHA != "2" {
+		t.Fatalf("%v", g)
+	}
+	if err := c.Remove("x"); err != nil {
+		t.Fatal(err)
+	}
+}

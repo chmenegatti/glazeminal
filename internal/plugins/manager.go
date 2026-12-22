@@ -386,7 +386,9 @@ func (m *Manager) failed(p *plugin, err error, notify bool) {
 	}
 }
 
-// Watch observa o plugins.json: permissão dada em outra janela carrega aqui.
+// Watch observa o plugins.json (permissão dada em outra janela carrega
+// aqui) e a pasta dos plugins (instalado ou removido em outra janela ou à
+// mão: recarrega, uma vez por rajada de mudanças).
 func (m *Manager) Watch(ctx context.Context) {
 	dir := filepath.Dir(m.o.StatePath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -401,6 +403,15 @@ func (m *Manager) Watch(ctx context.Context) {
 		log.Printf("glazeminal: plugins: %v", err)
 		return
 	}
+	plugDir := filepath.Clean(m.o.Dir)
+	if m.o.Dir != "" && os.MkdirAll(plugDir, 0o755) == nil {
+		if err := w.Add(plugDir); err != nil {
+			log.Printf("glazeminal: plugins: %v", err)
+		}
+	}
+	reload := time.NewTimer(time.Hour)
+	reload.Stop()
+	defer reload.Stop()
 	base := filepath.Base(m.o.StatePath)
 	for {
 		select {
@@ -410,9 +421,18 @@ func (m *Manager) Watch(ctx context.Context) {
 			if !ok {
 				return
 			}
-			if filepath.Base(ev.Name) == base && ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Rename) != 0 {
+			name := filepath.Base(ev.Name)
+			switch {
+			case filepath.Dir(ev.Name) == plugDir:
+				// .x.tmp e .x.old: instalação em curso; o rename final avisa
+				if !strings.HasPrefix(name, ".") && ev.Op&(fsnotify.Create|fsnotify.Remove|fsnotify.Rename) != 0 {
+					reload.Reset(300 * time.Millisecond)
+				}
+			case name == base && ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Rename) != 0:
 				m.grantedElsewhere()
 			}
+		case <-reload.C:
+			m.load()
 		case <-w.Errors:
 		}
 	}

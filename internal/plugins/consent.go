@@ -34,6 +34,21 @@ func (c ConsentStore) Load() map[string]Grant {
 func (c ConsentStore) Allow(name string, gr Grant) error {
 	g := c.Load()
 	g[name] = gr
+	return c.save(g)
+}
+
+// Remove apaga a permissão de name (plugin desinstalado), mantendo as
+// outras; name sem permissão não muda nada.
+func (c ConsentStore) Remove(name string) error {
+	g := c.Load()
+	if _, ok := g[name]; !ok {
+		return nil
+	}
+	delete(g, name)
+	return c.save(g)
+}
+
+func (c ConsentStore) save(g map[string]Grant) error {
 	b, err := json.MarshalIndent(g, "", "  ")
 	if err != nil {
 		return err
