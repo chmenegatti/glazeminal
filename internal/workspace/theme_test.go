@@ -17,6 +17,7 @@ type configSink struct {
 	bgs      []uint32
 	previews []bool
 	fg, acc  uint32
+	ansi     []uint32
 }
 
 func (c *configSink) out(b []byte) {
@@ -24,15 +25,16 @@ func (c *configSink) out(b []byte) {
 		return
 	}
 	var m struct {
-		T       string `json:"t"`
-		BG      uint32 `json:"background"`
-		FG      uint32 `json:"foreground"`
-		Acc     uint32 `json:"accent"`
-		Preview bool   `json:"preview"`
+		T       string   `json:"t"`
+		BG      uint32   `json:"background"`
+		FG      uint32   `json:"foreground"`
+		Acc     uint32   `json:"accent"`
+		ANSI    []uint32 `json:"ansi"`
+		Preview bool     `json:"preview"`
 	}
 	if json.Unmarshal(b[1:], &m) == nil && m.T == "config" {
 		c.mu.Lock()
-		c.fg, c.acc = m.FG, m.Acc
+		c.fg, c.acc, c.ansi = m.FG, m.Acc, m.ANSI
 		c.bgs = append(c.bgs, m.BG)
 		c.previews = append(c.previews, m.Preview)
 		c.mu.Unlock()
@@ -293,6 +295,9 @@ func TestConfigCarriesThemeColors(t *testing.T) {
 	th := dracula(t).Theme
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if len(k.ansi) != 16 || [16]uint32(k.ansi) != th.ANSI {
+		t.Fatalf("ansi %v, quer %v", k.ansi, th.ANSI)
+	}
 	if k.fg != th.FG || k.acc != th.ANSI[4] || k.fg == 0 {
 		t.Fatalf("fg %06x acc %06x, quer %06x %06x", k.fg, k.acc, th.FG, th.ANSI[4])
 	}
