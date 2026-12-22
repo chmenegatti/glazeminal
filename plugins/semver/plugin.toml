@@ -1,0 +1,13 @@
+api = 1
+name = "semver"
+version = "0.1.0"
+description = "Compara versões e testa faixas (^1.2, ~1.2.3)"
+category = "Analisar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "semver"
+entry = "panel/index.html"
+width = 460
+height = 300
