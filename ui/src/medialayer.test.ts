@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import type { GfxDef } from './frame';
-import { MediaLayer, type MediaVis } from './medialayer';
+import { MediaLayer, type MediaVis, ytPlayChange } from './medialayer';
 
 const def = (kind: number, key = 'K', id = 1, rows = 4): GfxDef =>
   ({ id, key, cols: 10, rows, offx: 0, offy: 0, z: 0, stretch: false, kind });
@@ -168,5 +168,14 @@ describe('nomes estranhos', () => {
     const { host, layer } = setup();
     expect(() => layer.sync(vis([def(2, 'url:http://h/100%.mp3', 1, 1), 0, 0]), 8, 16)).not.toThrow();
     expect(host.querySelector('.ia-name')!.textContent).toBe('100%');
+  });
+});
+
+describe('estado do YouTube', () => {
+  it('buffering não solta o "tocando agora"', () => {
+    expect(ytPlayChange('playing')).toBe('start');
+    expect(ytPlayChange('buffering')).toBeNull();
+    expect(ytPlayChange('paused')).toBe('stop');
+    expect(ytPlayChange('ended')).toBe('stop');
   });
 });

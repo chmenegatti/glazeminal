@@ -370,7 +370,11 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		if w.o.Plugins != nil {
 			go w.pluginMsg(m) // o plugin pode levar até 2 s; recarregar compila
 		}
-	case "inline-play", "inline-tv", "inline-mpv":
+	case "inline-play": // na ordem das mensagens: um ▶ do mini-player logo depois vale
+		if w.o.Player != nil {
+			w.o.Player.PauseForInline()
+		}
+	case "inline-tv", "inline-mpv":
 		go w.inlineMsg(m) // o mpv sobe fora do Handle
 	case "update-check":
 		w.checkUpdate()
@@ -822,21 +826,20 @@ func (w *Workspace) inlineTarget(key string) (string, bool) {
 // TV e Abrir no mpv.
 func (w *Workspace) inlineMsg(m bridge.ClientMsg) {
 	p := w.o.Player
-	switch m.T {
-	case "inline-play":
-		if p != nil {
-			p.PauseForInline()
-		}
+	target, ok := w.inlineTarget(m.Text)
+	if !ok { // a janela guarda as últimas 256: item velho do histórico
+		w.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Este item não está mais disponível (a janela guarda os 256 últimos)"}))
 		return
 	}
-	target, ok := w.inlineTarget(m.Text)
-	if !ok {
-		return
+	if k, _, _ := strings.Cut(m.Text, "#"); m.T == "inline-tv" && w.o.Inline != nil {
+		if kind, known := w.o.Inline.Kind(k); known && kind != "video" {
+			return // só vídeo vai para a TV
+		}
 	}
 	var err error
 	switch {
 	case m.T == "inline-tv" && p != nil:
-		err = p.PlayVideoAt(target, m.At)
+		err = p.PlayVideoAt(target, min(max(m.At, 0), 7*24*3600))
 	case m.T == "inline-mpv" && w.o.OpenMpv != nil:
 		err = w.o.OpenMpv(target)
 	}

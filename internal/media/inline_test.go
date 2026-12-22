@@ -94,8 +94,12 @@ func TestInlineHTMLTooBig(t *testing.T) {
 	f.Truncate(16<<20 + 1)
 	f.Close()
 	var in Inline
-	if _, err := in.Add("html", p); err == nil || !strings.Contains(err.Error(), "16 MiB") {
-		t.Fatalf("%v", err)
+	k, err := in.Add("html", p) // Add não olha o disco (roda com a tela travada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := iget(&in, in.URL(k)); w.Code != http.StatusNotFound {
+		t.Fatalf("página grande servida: %d", w.Code)
 	}
 }
 
@@ -107,8 +111,12 @@ func TestInlineUnknownKey(t *testing.T) {
 	if _, ok := in.Path("inventada"); ok {
 		t.Fatal("Path")
 	}
-	if _, err := in.Add("video", "/nao/existe.mp4"); err == nil {
-		t.Fatal("arquivo inexistente aceito")
+	k, err := in.Add("video", "/nao/existe.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := iget(&in, in.URL(k)); w.Code != http.StatusNotFound {
+		t.Fatal("inexistente servido")
 	}
 	if _, err := in.Add("exe", "/bin/sh"); err == nil {
 		t.Fatal("tipo inválido aceito")
@@ -172,5 +180,22 @@ func TestInlineCSPEverywhere(t *testing.T) {
 		if w := iget(&in, "/inline/"+k+"/"+p); w.Code != 200 || w.Header().Get("Content-Security-Policy") != InlineCSP {
 			t.Fatalf("%s: %d %q", p, w.Code, w.Header().Get("Content-Security-Policy"))
 		}
+	}
+}
+
+func TestInlineAddKind(t *testing.T) {
+	var in Inline
+	k, _ := in.Add("audio", "/a.mp3")
+	if kind, ok := in.Kind(k); !ok || kind != "audio" {
+		t.Fatal(kind, ok)
+	}
+	if _, ok := in.Kind("x"); ok {
+		t.Fatal("chave inventada")
+	}
+}
+
+func TestInsideRoot(t *testing.T) {
+	if p, err := inside("/", "tmp"); err != nil || p != "/tmp" {
+		t.Fatalf("%q %v", p, err)
 	}
 }
