@@ -10,7 +10,8 @@ type Kit = {
   onOpenSelection(cb: (text: string, data: unknown) => void): void;
   bindOutput(get: () => string): void;
   showError(msg: string): void;
-  converter(run: (text: string) => { out?: string; error?: string; note?: string } | void): { update(): void };
+  converter(run: (text: string) => { out?: string; error?: string; note?: string } | void,
+    opts?: { onOpen?: (text: string) => void }): { update(): void };
 };
 const src = readFileSync(resolve(__dirname, '../../plugins/_kit/kit.js'), 'utf8');
 function load(glz: unknown): Kit {
@@ -105,5 +106,15 @@ describe('kit.js', () => {
     expect(document.getElementById('note')?.textContent).toBe('');
     (document.getElementById('copy') as HTMLButtonElement).click();
     expect(glz.copy).not.toHaveBeenCalled();
+  });
+
+  it('converter: onOpen recebe a seleção antes de converter', async () => {
+    document.body.innerHTML = '<textarea id="input"></textarea><pre id="out"></pre><div id="err"></div>';
+    let open: (d: unknown) => void = () => {};
+    const glz = { on: (ev: string, fn: (d: unknown) => void) => { if (ev === 'open') open = fn; }, selection: () => Promise.resolve('sel') };
+    let mode = 'a';
+    load(glz).converter(() => ({ out: mode }), { onOpen: (t) => { mode = t; } });
+    open(null);
+    await vi.waitFor(() => expect(document.getElementById('out')?.textContent).toBe('sel'));
   });
 });

@@ -45,10 +45,12 @@ var GlzKit = (function () {
   }
 
   // painel conversor: #input → run(texto) → #out (com #err e #note).
+  // opts.onOpen(seleção) roda ao abrir, antes de converter (ex.: escolher
+  // o modo pelo jeito da seleção).
   // run devolve {out, note} ou {error}; roda ao abrir (com a seleção), ao
   // digitar (200 ms depois) e na hora ao trocar select/checkbox/radio.
   // Erro limpa a saída: Copiar e Colar nunca mandam resultado velho.
-  function converter(run) {
+  function converter(run, opts) {
     var input = document.getElementById('input'), out = document.getElementById('out'),
       note = document.getElementById('note'), last = '';
     function update() {
@@ -64,7 +66,11 @@ var GlzKit = (function () {
       if (choice(e)) e.addEventListener('change', update);
       else e.addEventListener('input', later);
     });
-    onOpenSelection(function (s) { if (s) input.value = s; update(); });
+    onOpenSelection(function (s) {
+      if (s) input.value = s;
+      if (opts && opts.onOpen) opts.onOpen(s);
+      update();
+    });
     bindOutput(function () { return last; });
     return { update: update };
   }

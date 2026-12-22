@@ -1,0 +1,13 @@
+api = 1
+name = "base64"
+version = "0.1.0"
+description = "Base64 e base64url: codifica e decodifica"
+category = "Codificação"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Base64"
+entry = "panel/index.html"
+width = 500
+height = 420
