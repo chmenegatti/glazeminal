@@ -214,6 +214,8 @@ type ClientMsg struct {
 	Action string  `json:"action,omitempty"`
 	Dir    uint8   `json:"dir,omitempty"`
 	Ratio  float64 `json:"ratio,omitempty"`
+	// t:"inline-tv": segundo em que o vídeo da saída estava
+	At     float64 `json:"at,omitempty"`
 	Target uint32  `json:"target,omitempty"`
 	Side   uint8   `json:"side,omitempty"`
 	Tab    int     `json:"tab,omitempty"`

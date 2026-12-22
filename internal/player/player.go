@@ -542,7 +542,10 @@ func (p *Player) PlayFolder(abs string) error {
 // PlayVideo toca no player um vídeo: target é um caminho absoluto (arquivo
 // ou pasta, de glz video ou do Ctrl+clique) ou um link (YouTube ou link
 // direto de vídeo).
-func (p *Player) PlayVideo(target string) error {
+func (p *Player) PlayVideo(target string) error { return p.playVideo(target, -1) }
+
+// playVideo: at < 0 = o início do link (t= do YouTube) ou 0.
+func (p *Player) playVideo(target string, at float64) error {
 	var l video.Link
 	var v media.View
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
@@ -575,6 +578,9 @@ func (p *Player) PlayVideo(target string) error {
 	}
 	p.clearFolder()
 	p.station, p.queue = nil, nil
+	if at >= 0 {
+		l.Start = int(at)
+	}
 	p.source, p.vlink = "video", l
 	if l.Kind == "file" {
 		p.videoID = p.o.Videos.Set(v)
@@ -585,6 +591,25 @@ func (p *Player) PlayVideo(target string) error {
 	p.startLocked()
 	p.sendLocked()
 	return nil
+}
+
+// PlayVideoAt é PlayVideo começando em at segundos (⇱ de um vídeo da saída).
+func (p *Player) PlayVideoAt(target string, at float64) error { return p.playVideo(target, at) }
+
+// PauseForInline: um vídeo ou áudio da saída começou a tocar. Música e
+// vídeo da TV pausam; rádio para (ao vivo não tem pausa). Não retoma sozinho.
+func (p *Player) PauseForInline() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.status != "playing" && p.status != "loading" {
+		return
+	}
+	if p.source == "radio" {
+		p.stopLocked()
+		p.sendLocked()
+		return
+	}
+	p.cmdLocked("pause", nil)
 }
 
 // OpenSearch mostra o player com a gaveta aberta na busca de q.

@@ -60,6 +60,12 @@ type Options struct {
 	Gfx *media.Store
 	// Player é o mini-player da janela (nil = sem player)
 	Player *player.Player
+	// Inline: vídeo, áudio e HTML da saída (glz video -i…); nil = desligado.
+	// HasMpv: o mpv está no PATH (o front mostra "Abrir no mpv"); OpenMpv
+	// abre um caminho ou link nele.
+	Inline  *media.Inline
+	HasMpv  bool
+	OpenMpv func(target string) error
 	// Plugins são os plugins da janela (nil = sem plugins)
 	Plugins Plugins
 }
@@ -178,6 +184,10 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 	if w.o.Gfx != nil { // nil *Store numa interface não seria nil
 		so.Gfx = w.o.Gfx
 	}
+	if w.o.Inline != nil {
+		so.Inline = w.o.Inline
+	}
+	so.OpenMpv = w.o.OpenMpv
 	if w.o.Media != nil {
 		so.ShowImage = func(p string) error { return w.showImage(id, p) }
 	}
@@ -360,6 +370,8 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 		if w.o.Plugins != nil {
 			go w.pluginMsg(m) // o plugin pode levar até 2 s; recarregar compila
 		}
+	case "inline-play", "inline-tv", "inline-mpv":
+		go w.inlineMsg(m) // o mpv sobe fora do Handle
 	case "update-check":
 		w.checkUpdate()
 	case "theme-import", "theme-export":
@@ -547,6 +559,7 @@ type configMsg struct {
 	Accent    uint32                 `json:"accent"`
 	ANSI      [16]uint32             `json:"ansi"`              // painéis de plugin (--glz-ansi-N)
 	Preview   bool                   `json:"preview,omitempty"` // de uma prévia: o front não relê as preferências
+	Mpv       bool                   `json:"mpv,omitempty"`     // mpv no PATH: "Abrir no mpv" nos vídeos da saída
 }
 
 func (w *Workspace) sendConfig() { w.sendConfigTo(w.send) }
@@ -607,7 +620,7 @@ func (w *Workspace) previewWith(name string, c *bridge.ThemeColors) {
 		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
 	}
 	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
-		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG, FG: l.Theme.FG, Accent: l.Theme.ANSI[4], ANSI: l.Theme.ANSI, Preview: true}))
+		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG, FG: l.Theme.FG, Accent: l.Theme.ANSI[4], ANSI: l.Theme.ANSI, Preview: true, Mpv: w.o.HasMpv}))
 }
 
 func (w *Workspace) sendConfigTo(send func([]byte)) {
@@ -618,7 +631,7 @@ func (w *Workspace) sendConfigTo(send func([]byte)) {
 		return
 	}
 	send(bridge.EncodeControl(configMsg{T: "config", Font: c.Config.Font, Cursor: c.Config.Cursor,
-		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG, FG: c.Theme.FG, Accent: c.Theme.ANSI[4], ANSI: c.Theme.ANSI}))
+		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG, FG: c.Theme.FG, Accent: c.Theme.ANSI[4], ANSI: c.Theme.ANSI, Mpv: w.o.HasMpv}))
 }
 
 // Apply troca a config: tema e cursor em todos os painéis (cores que um
@@ -643,7 +656,7 @@ func (w *Workspace) Apply(l config.Loaded) {
 		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
 	}
 	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
-		Keys: l.Config.Keys, Selection: th.SelBG, BG: th.BG, FG: th.FG, Accent: th.ANSI[4], ANSI: th.ANSI}))
+		Keys: l.Config.Keys, Selection: th.SelBG, BG: th.BG, FG: th.FG, Accent: th.ANSI[4], ANSI: th.ANSI, Mpv: w.o.HasMpv}))
 }
 
 // Notice mostra (ou, com "", esconde) o aviso de config na janela.
@@ -785,5 +798,48 @@ func (w *Workspace) Close() {
 	w.mu.Unlock()
 	for _, s := range ss {
 		s.Close()
+	}
+}
+
+// inlineTarget devolve o caminho ou link de uma posição de mídia da saída a
+// partir da chave do front (media.Inline, yt:<id>:<s> ou url:<link>).
+func (w *Workspace) inlineTarget(key string) (string, bool) {
+	switch {
+	case strings.HasPrefix(key, "yt:"):
+		id, _, _ := strings.Cut(strings.TrimPrefix(key, "yt:"), ":")
+		return "https://youtu.be/" + id, id != ""
+	case strings.HasPrefix(key, "url:"):
+		u := strings.TrimPrefix(key, "url:")
+		return u, strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
+	case w.o.Inline != nil:
+		return w.o.Inline.Path(key)
+	}
+	return "", false
+}
+
+// inlineMsg: play num vídeo/áudio da saída (pausa o mini-player), ⇱ para a
+// TV e Abrir no mpv.
+func (w *Workspace) inlineMsg(m bridge.ClientMsg) {
+	p := w.o.Player
+	switch m.T {
+	case "inline-play":
+		if p != nil {
+			p.PauseForInline()
+		}
+		return
+	}
+	target, ok := w.inlineTarget(m.Text)
+	if !ok {
+		return
+	}
+	var err error
+	switch {
+	case m.T == "inline-tv" && p != nil:
+		err = p.PlayVideoAt(target, m.At)
+	case m.T == "inline-mpv" && w.o.OpenMpv != nil:
+		err = w.o.OpenMpv(target)
+	}
+	if err != nil {
+		w.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Não foi possível abrir: " + err.Error()}))
 	}
 }

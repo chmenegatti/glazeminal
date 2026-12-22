@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/media"
 )
 
 type shows struct {
@@ -157,4 +158,24 @@ func TestGlzVideoSequence(t *testing.T) {
 	}
 	defer s.Close()
 	waitFor(t, "glz video", func() bool { return len(vids.all()) == 1 && vids.all()[0] == "https://youtu.be/aqz-KE-bpKQ" })
+}
+
+type failInline struct{}
+
+func (failInline) Add(kind, path string) (string, error) {
+	return "", errors.New("arquivo grande demais")
+}
+
+func TestGlzMpvAndInlineError(t *testing.T) {
+	k, mpvs := newSink(), &shows{}
+	enc := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+	seq := `\033]7777;glz=k;mpv;` + enc("/v/x.mkv") + `\007\033]7777;glz=k;html;` + enc(`{"target":"/p.html"}`) + `\007`
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "printf '" + seq + "'; sleep 30"}, Cols: 40, Rows: 5,
+		Out: k.out, GlzToken: "k", Gfx: &media.Store{}, Inline: failInline{}, OpenMpv: mpvs.show})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	waitFor(t, "mpv", func() bool { return len(mpvs.all()) == 1 && mpvs.all()[0] == "/v/x.mkv" })
+	waitFor(t, "toast", func() bool { return k.hasControl(`"t":"toast"`, "Não foi possível mostrar: arquivo grande demais") })
 }
