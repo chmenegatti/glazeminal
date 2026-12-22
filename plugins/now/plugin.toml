@@ -1,0 +1,13 @@
+api = 1
+name = "now"
+version = "0.1.0"
+description = "Agora (ou a data da seleção) em epoch, ISO e RFC 2822"
+category = "Gerar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Data e hora"
+entry = "panel/index.html"
+width = 560
+height = 380
