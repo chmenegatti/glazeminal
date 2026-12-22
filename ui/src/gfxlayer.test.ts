@@ -12,7 +12,7 @@ function frame(lines: FrameLine[], gfxDefs: GfxDef[] = []): DecodedFrame {
   return { pane: 1, seq: 1, cols: 20, rows: 6, cx: 0, cy: 0, cursor: { visible: true, blink: false, style: 0 }, reverse: false,
     marks: false, viewport: 0, sblen: 0, lines, gfxDefs };
 }
-const def = (z = 0, offx = 0, offy = 0, stretch = false): GfxDef => ({ id: 1, key: 'K', cols: 4, rows: 3, offx, offy, z, stretch });
+const def = (z = 0, offx = 0, offy = 0, stretch = false): GfxDef => ({ id: 1, key: 'K', cols: 4, rows: 3, offx, offy, z, stretch, kind: 0 });
 const ref = (row: number): GfxRef => ({ id: 1, row, x: 2, c0: 0, n: 4 });
 
 function setup() {

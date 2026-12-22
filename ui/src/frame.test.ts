@@ -66,14 +66,14 @@ describe('decodeFrame: seção gráfica (v5)', () => {
     for (let y = 0; y < 2; y++) { dv.setUint16(o, y, true); o += 10 + 20 * cols; }
     dv.setUint16(o, 1, true); o += 2;
     dv.setUint32(o, 7, true); dv.setUint16(o + 4, 3, true); new Uint8Array(b, o + 6, 3).set(enc); o += 9;
-    dv.setUint16(o, 4, true); dv.setUint16(o + 2, 2, true); dv.setUint8(o + 4, 3); dv.setUint8(o + 5, 5); dv.setInt32(o + 6, -1, true); dv.setUint8(o + 10, 1); o += 11;
+    dv.setUint16(o, 4, true); dv.setUint16(o + 2, 2, true); dv.setUint8(o + 4, 3); dv.setUint8(o + 5, 5); dv.setInt32(o + 6, -1, true); dv.setUint8(o + 10, 0x21); o += 11;
     dv.setUint16(o, 2, true); o += 2;
     for (let k = 0; k < 2; k++) {
       dv.setUint16(o, k, true); dv.setUint32(o + 2, 7, true); dv.setUint16(o + 6, k, true);
       dv.setUint16(o + 8, 1, true); dv.setUint16(o + 10, 2, true); dv.setUint16(o + 12, 1, true); o += 14;
     }
     const f = decodeFrame(b);
-    expect(f.gfxDefs).toEqual([{ id: 7, key: 'abc', cols: 4, rows: 2, offx: 3, offy: 5, z: -1, stretch: true }]);
+    expect(f.gfxDefs).toEqual([{ id: 7, key: 'abc', cols: 4, rows: 2, offx: 3, offy: 5, z: -1, stretch: true, kind: 2 }]);
     expect(f.lines[0].gfx).toEqual([{ id: 7, row: 0, x: 1, c0: 2, n: 1 }]);
     expect(f.lines[1].gfx).toEqual([{ id: 7, row: 1, x: 1, c0: 2, n: 1 }]);
   });

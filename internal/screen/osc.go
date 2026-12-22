@@ -467,6 +467,13 @@ func (s *Screen) glzOSC(arg string) {
 		}
 	case "radio":
 		s.emit(EvRadio{Query: string(arg2)})
+	case "inline-video", "inline-audio", "html":
+		s.inlineGlz(parts[1], arg2)
+	case "mpv":
+		t := string(arg2)
+		if strings.HasPrefix(t, "/") || strings.HasPrefix(t, "http://") || strings.HasPrefix(t, "https://") {
+			s.emit(EvMpv{Target: t})
+		}
 	case "video":
 		t := string(arg2)
 		if strings.HasPrefix(t, "/") || strings.HasPrefix(t, "http://") || strings.HasPrefix(t, "https://") {

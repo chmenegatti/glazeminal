@@ -3,7 +3,7 @@
 /** fatia de imagem numa linha: linha `row` da posição `id`, a partir da coluna `x`, colunas c0..c0+n-1 da imagem */
 export interface GfxRef { id: number; row: number; x: number; c0: number; n: number }
 /** posição de imagem: chave na rota gfx, tamanho em células, deslocamento em px e camada */
-export interface GfxDef { id: number; key: string; cols: number; rows: number; offx: number; offy: number; z: number; stretch: boolean }
+export interface GfxDef { id: number; key: string; cols: number; rows: number; offx: number; offy: number; z: number; stretch: boolean; kind: number }
 
 export interface FrameLine {
   y: number;
@@ -136,7 +136,7 @@ function decodeGfx(dv: DataView, buf: ArrayBuffer, o: number, f: DecodedFrame): 
     const id = dv.getUint32(o, true), n = dv.getUint16(o + 4, true);
     const key = utf8.decode(new Uint8Array(buf, o + 6, n));
     o += 6 + n;
-    f.gfxDefs.push({ id, key, cols: dv.getUint16(o, true), rows: dv.getUint16(o + 2, true), offx: dv.getUint8(o + 4), offy: dv.getUint8(o + 5), z: dv.getInt32(o + 6, true), stretch: (dv.getUint8(o + 10) & 1) !== 0 });
+    f.gfxDefs.push({ id, key, cols: dv.getUint16(o, true), rows: dv.getUint16(o + 2, true), offx: dv.getUint8(o + 4), offy: dv.getUint8(o + 5), z: dv.getInt32(o + 6, true), stretch: (dv.getUint8(o + 10) & 1) !== 0, kind: dv.getUint8(o + 10) >> 4 });
     o += 11;
   }
   const nrefs = dv.getUint16(o, true);
