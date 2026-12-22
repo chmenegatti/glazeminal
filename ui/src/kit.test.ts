@@ -10,6 +10,7 @@ type Kit = {
   onOpenSelection(cb: (text: string, data: unknown) => void): void;
   bindOutput(get: () => string): void;
   showError(msg: string): void;
+  converter(run: (text: string) => { out?: string; error?: string; note?: string } | void): { update(): void };
 };
 const src = readFileSync(resolve(__dirname, '../../plugins/_kit/kit.js'), 'utf8');
 function load(glz: unknown): Kit {
@@ -70,5 +71,39 @@ describe('kit.js', () => {
     expect(document.getElementById('err')?.textContent).toBe('e');
     kit.showError('');
     expect(document.getElementById('err')?.textContent).toBe('');
+  });
+
+  it('converter: abre com a seleção, converte ao digitar (200 ms) e ao trocar opção; erro limpa a saída', async () => {
+    document.body.innerHTML = '<select id="mode"><option>a</option><option>b</option></select><textarea id="input"></textarea>' +
+      '<pre id="out"></pre><div id="err"></div><span id="note"></span><button id="copy"></button><button id="paste"></button>';
+    let open: (d: unknown) => void = () => {};
+    const glz = { on: (ev: string, fn: (d: unknown) => void) => { if (ev === 'open') open = fn; },
+      selection: () => Promise.resolve('oi'), copy: vi.fn(), paste: vi.fn() };
+    const mode = () => (document.getElementById('mode') as HTMLSelectElement).value;
+    const run = vi.fn((t: string) => (t === 'ruim' ? { error: 'deu ruim' } : { out: `${mode()}:${t}\n`, note: 'nota' }));
+    load(glz).converter(run);
+    open(null);
+    const out = () => document.getElementById('out')?.textContent;
+    await vi.waitFor(() => expect(out()).toBe('a:oi\n'));
+    expect((document.getElementById('input') as HTMLTextAreaElement).value).toBe('oi');
+    expect(document.getElementById('note')?.textContent).toBe('nota');
+    const sel = document.getElementById('mode') as HTMLSelectElement;
+    sel.value = 'b';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(out()).toBe('b:oi\n');
+    (document.getElementById('paste') as HTMLButtonElement).click();
+    expect(glz.paste).toHaveBeenLastCalledWith('b:oi');
+    vi.useFakeTimers();
+    const inp = document.getElementById('input') as HTMLTextAreaElement;
+    inp.value = 'ruim';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.advanceTimersByTime(199);
+    expect(out()).toBe('b:oi\n');
+    vi.advanceTimersByTime(1);
+    expect(out()).toBe('');
+    expect(document.getElementById('err')?.textContent).toBe('deu ruim');
+    expect(document.getElementById('note')?.textContent).toBe('');
+    (document.getElementById('copy') as HTMLButtonElement).click();
+    expect(glz.copy).not.toHaveBeenCalled();
   });
 });

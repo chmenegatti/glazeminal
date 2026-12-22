@@ -44,5 +44,29 @@ var GlzKit = (function () {
     if (e) e.textContent = msg || '';
   }
 
-  return { el: el, debounce: debounce, onOpenSelection: onOpenSelection, bindOutput: bindOutput, showError: showError };
+  // painel conversor: #input → run(texto) → #out (com #err e #note).
+  // run devolve {out, note} ou {error}; roda ao abrir (com a seleção), ao
+  // digitar (200 ms depois) e na hora ao trocar select/checkbox/radio.
+  // Erro limpa a saída: Copiar e Colar nunca mandam resultado velho.
+  function converter(run) {
+    var input = document.getElementById('input'), out = document.getElementById('out'),
+      note = document.getElementById('note'), last = '';
+    function update() {
+      var r = run(input.value) || {};
+      showError(r.error || '');
+      last = r.error ? '' : (r.out || '');
+      out.textContent = last;
+      if (note) note.textContent = r.error ? '' : (r.note || '');
+    }
+    var later = debounce(update, 200);
+    function choice(t) { return t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'radio'; }
+    document.addEventListener('input', function (e) { if (choice(e.target)) update(); else later(); });
+    document.addEventListener('change', function (e) { if (choice(e.target)) update(); });
+    onOpenSelection(function (s) { if (s) input.value = s; update(); });
+    bindOutput(function () { return last; });
+    return { update: update };
+  }
+
+  return { el: el, debounce: debounce, onOpenSelection: onOpenSelection, bindOutput: bindOutput, showError: showError,
+    converter: converter };
 })();
