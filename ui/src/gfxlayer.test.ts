@@ -103,3 +103,15 @@ describe('GfxLayer', () => {
     expect(host.querySelectorAll('.gfx-strip').length).toBe(0);
   });
 });
+
+describe('GfxLayer com mídia', () => {
+  it('ref de vídeo não vira faixa e vai para a camada de mídia', () => {
+    const host = document.createElement('div');
+    const layer = new GfxLayer(host, (k) => `gfx/${k}`, { send: () => {}, mpv: () => false });
+    layer.layout(8, 16);
+    const d: GfxDef = { id: 1, key: 'V', cols: 4, rows: 2, offx: 0, offy: 0, z: 0, stretch: false, kind: 1 };
+    layer.apply(frame([line(1, [{ id: 1, row: 0, x: 0, c0: 0, n: 4 }]), line(2, [{ id: 1, row: 1, x: 0, c0: 0, n: 4 }])], [d]));
+    expect(host.querySelectorAll('.gfx-strip').length).toBe(0);
+    expect(host.querySelectorAll('.inline-media video').length).toBe(1);
+  });
+});

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,11 +79,9 @@ func (in *Inline) Path(key string) (string, bool) {
 	return it.path, ok
 }
 
-// URL é o endereço (a partir da raiz) que serve a chave.
-func (in *Inline) URL(key string) string {
-	p, _ := in.Path(key)
-	return "/inline/" + key + "/" + url.PathEscape(filepath.Base(p))
-}
+// URL é o endereço (a partir da raiz) que serve a chave: /inline/<chave>/
+// é o próprio arquivo, e no HTML a pasta dele é a base dos relativos.
+func (in *Inline) URL(key string) string { return "/inline/" + key + "/" }
 
 // ServeHTTP entrega /inline/<chave>/<resto>.
 func (in *Inline) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +95,7 @@ func (in *Inline) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	file := it.path
-	if it.kind == "html" {
+	if it.kind == "html" && sub != "" { // "" = a página (a pasta é a base dos relativos)
 		var err error
 		if file, err = inside(it.dir, sub); err != nil {
 			http.NotFound(w, r)

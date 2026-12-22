@@ -131,3 +131,19 @@ func TestInlineCap(t *testing.T) {
 		t.Fatal("a mais nova não serve")
 	}
 }
+
+func TestInlineHTMLRootIsPage(t *testing.T) {
+	d := t.TempDir()
+	write(t, filepath.Join(d, "pagina.html"), "<p>raiz</p>")
+	var in Inline
+	k, _ := in.Add("html", filepath.Join(d, "pagina.html"))
+	if w := iget(&in, "/inline/"+k+"/"); w.Code != 200 || w.Body.String() != "<p>raiz</p>" {
+		t.Fatalf("%d %q", w.Code, w.Body.String())
+	}
+	v := filepath.Join(d, "v.mp4")
+	write(t, v, "vid")
+	kv, _ := in.Add("video", v)
+	if w := iget(&in, "/inline/"+kv+"/"); w.Code != 200 || w.Body.String() != "vid" {
+		t.Fatalf("vídeo: %d", w.Code)
+	}
+}

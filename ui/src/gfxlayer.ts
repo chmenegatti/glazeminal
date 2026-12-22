@@ -3,6 +3,7 @@
 // inteiro dentro, deslocado para mostrar a linha certa. Fatias moram nas
 // linhas do Go, então a camada só espelha as linhas de cada frame.
 import type { DecodedFrame, GfxDef, GfxRef } from './frame';
+import { MediaLayer, type MediaCtx, type MediaVis } from './medialayer';
 
 export class GfxLayer {
   private front: HTMLElement;
@@ -13,12 +14,15 @@ export class GfxLayer {
   private ch = 0;
   private behind = 0; // faixas na camada de trás
 
-  constructor(host: HTMLElement, private url: (key: string) => string) {
+  private media?: MediaLayer; // vídeo, áudio e HTML (um elemento por posição)
+
+  constructor(host: HTMLElement, private url: (key: string) => string, media?: MediaCtx) {
     this.back = document.createElement('div');
     this.back.className = 'gfx-layer gfx-back';
     this.front = document.createElement('div');
     this.front.className = 'gfx-layer gfx-front';
     host.append(this.back, this.front);
+    if (media) this.media = new MediaLayer(this.front, media);
   }
 
   /** camadas para posicionar junto do canvas */
@@ -34,6 +38,18 @@ export class GfxLayer {
       for (const r of this.rows.values()) for (const g of r.refs) used.add(g.id);
       for (const id of this.defs.keys()) if (!used.has(id)) this.defs.delete(id);
     }
+    this.syncMedia();
+  }
+
+  /** posições de mídia visíveis → camada de mídia (a 1ª fatia de cada uma) */
+  private syncMedia(): void {
+    if (!this.media) return;
+    const vis = new Map<number, MediaVis>();
+    for (const [y, r] of this.rows) for (const g of r.refs) {
+      const d = this.defs.get(g.id);
+      if (d && d.kind !== 0 && !vis.has(g.id)) vis.set(g.id, { def: d, y, row: g.row });
+    }
+    this.media.sync(vis, this.cw, this.ch);
   }
 
   layout(cw: number, ch: number): void {
@@ -41,6 +57,7 @@ export class GfxLayer {
     this.cw = cw;
     this.ch = ch;
     for (const [y, r] of [...this.rows]) this.setRow(y, r.refs);
+    this.syncMedia();
   }
 
   hasBehind(): boolean { return this.behind > 0; }
@@ -48,6 +65,7 @@ export class GfxLayer {
   clear(): void {
     for (const y of [...this.rows.keys()]) this.setRow(y, []);
     this.defs.clear();
+    this.media?.clear();
   }
 
   private setRow(y: number, refs: GfxRef[]): void {
@@ -63,7 +81,7 @@ export class GfxLayer {
     const els: HTMLElement[] = [];
     for (const r of refs) {
       const d = this.defs.get(r.id);
-      if (!d) continue;
+      if (!d || d.kind !== 0) continue; // mídia: camada de mídia
       els.push(this.strip(y, r, d));
     }
     this.rows.set(y, { refs, els });
