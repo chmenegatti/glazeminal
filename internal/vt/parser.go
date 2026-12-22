@@ -8,6 +8,10 @@ import "unicode/utf8"
 // MaxStringLen limita OSC, DCS e APC. Uma string maior é descartada inteira.
 const MaxStringLen = 1 << 20
 
+// MaxBigStringLen limita as sequências de imagem: DCS sixel (final q sem
+// intermediário nem privado), APC do kitty (começa com G) e OSC 1337.
+const MaxBigStringLen = 32 << 20
+
 const maxInter = 2
 
 // Handler recebe o que o parser reconhece. Slices só valem durante a chamada.
@@ -54,6 +58,7 @@ type Parser struct {
 
 	str      []byte
 	strOver  bool
+	strBig   bool // a string atual é de imagem: limite MaxBigStringLen
 	afterStr bool // o próximo '\\' após ESC fecha a string (ST)
 
 	dcsFinal byte
@@ -86,15 +91,25 @@ func (p *Parser) collect(b byte) {
 func (p *Parser) interSlice() []byte { return p.inter[:p.ninter] }
 
 func (p *Parser) strStart() {
+	if cap(p.str) > MaxStringLen { // não segura memória de uma imagem
+		p.str = make([]byte, 0, 256)
+	}
 	p.str = p.str[:0]
 	p.strOver = false
+	p.strBig = false
 }
 
 func (p *Parser) strPut(b byte) {
 	if p.strOver {
 		return
 	}
-	if len(p.str) >= MaxStringLen {
+	limit := MaxStringLen
+	if p.strBig {
+		limit = MaxBigStringLen
+	} else if len(p.str) >= MaxStringLen {
+		limit = p.bigLimit()
+	}
+	if len(p.str) >= limit {
 		p.strOver = true
 		return
 	}
@@ -320,6 +335,18 @@ func (p *Parser) dcsHook(c byte) {
 	p.dcsFinal = c
 	p.st = sDCSPass
 	p.strStart()
+	p.strBig = c == 'q' && p.ninter == 0 && p.priv == 0
+}
+
+// bigLimit decide, quando a string chega a MaxStringLen, se ela é de imagem.
+func (p *Parser) bigLimit() int {
+	switch {
+	case p.st == sAPC && len(p.str) > 0 && p.str[0] == 'G',
+		p.st == sOSC && len(p.str) >= 5 && string(p.str[:5]) == "1337;":
+		p.strBig = true
+		return MaxBigStringLen
+	}
+	return MaxStringLen
 }
 
 // stringByte trata bytes dentro de OSC, DCS, APC e SOS/PM.
