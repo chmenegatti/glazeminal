@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+<script src="glz.js"></script>
+<script src="kit.js"></script>
+<script src="xmlfmt.js"></script>
+</head>
+<body>
+<div class="toolbar">
+  <label class="opt">Recuo <select id="indent"><option>2</option><option>4</option></select></label>
+  <label class="opt"><input id="minify" type="checkbox">Compactar</label>
+</div>
+<div id="err" class="err"></div>
+<main class="io">
+  <textarea id="input" spellcheck="false" placeholder="Cole o XML aqui (ou selecione no terminal antes de abrir)"></textarea>
+  <pre id="out" class="out"></pre>
+</main>
+<div class="toolbar foot">
+  <span id="note" class="muted grow"></span>
+  <button id="copy">Copiar</button>
+  <button id="paste" class="primary" title="Cola no prompt, sem Enter">Colar no prompt</button>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>

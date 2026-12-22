@@ -1,0 +1,13 @@
+api = 1
+name = "xml-fmt"
+version = "0.1.0"
+description = "Formata, compacta e confere XML"
+category = "JSON e dados"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "XML"
+entry = "panel/index.html"
+width = 540
+height = 460
