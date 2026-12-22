@@ -107,7 +107,7 @@ func (m *Manager) load() {
 	var errs []string
 	ents, _ := os.ReadDir(m.o.Dir)
 	for _, e := range ents {
-		if !e.IsDir() {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") { // .x.tmp, .x.old: instalação em curso
 			continue
 		}
 		dir := filepath.Join(m.o.Dir, e.Name())
@@ -128,10 +128,12 @@ func (m *Manager) load() {
 			}
 			continue
 		}
-		p, err := m.rt.start(man, code, cfg[man.Name])
-		if err != nil {
-			errs = append(errs, man.Name+": "+err.Error())
-			continue
+		p := &plugin{man: man, noWasm: true}
+		if code != nil {
+			if p, err = m.rt.start(man, code, cfg[man.Name]); err != nil {
+				errs = append(errs, man.Name+": "+err.Error())
+				continue
+			}
 		}
 		p.panel, p.token = panel, newToken()
 		ready = append(ready, p)

@@ -47,6 +47,7 @@ type Manifest struct {
 	Name          string
 	Version       string
 	Description   string
+	Category      string // grupo no catálogo ("JSON e dados")
 	Author        string
 	MinGlazeminal string
 	Permissions   []string
@@ -71,6 +72,7 @@ func ReadManifest(dir, appVersion string) (Manifest, error) {
 		Name          string    `toml:"name"`
 		Version       string    `toml:"version"`
 		Description   string    `toml:"description"`
+		Category      string    `toml:"category"`
 		Author        string    `toml:"author"`
 		MinGlazeminal string    `toml:"min_glazeminal"`
 		Permissions   []string  `toml:"permissions"`
@@ -81,7 +83,7 @@ func ReadManifest(dir, appVersion string) (Manifest, error) {
 	if _, err := toml.DecodeFile(filepath.Join(dir, "plugin.toml"), &f); err != nil {
 		return Manifest{}, fmt.Errorf("plugin.toml: %v", err)
 	}
-	m := Manifest{API: f.API, Name: f.Name, Version: f.Version, Description: f.Description, Author: f.Author,
+	m := Manifest{API: f.API, Name: f.Name, Version: f.Version, Description: f.Description, Category: f.Category, Author: f.Author,
 		MinGlazeminal: f.MinGlazeminal, Permissions: f.Permissions, Links: f.Links != nil, Commands: f.Commands, Panel: f.Panel}
 	if m.API != APIVersion {
 		return m, fmt.Errorf("api %d não suportada (este Glazeminal fala a %d)", m.API, APIVersion)
@@ -116,8 +118,12 @@ func ReadManifest(dir, appVersion string) (Manifest, error) {
 			return m, fmt.Errorf("precisa do Glazeminal %s ou mais novo", m.MinGlazeminal)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "plugin.wasm")); err != nil {
-		return m, errors.New("falta o plugin.wasm")
+	// com painel e sem links nem comandos, o plugin pode ser só de painel
+	// (sem .wasm)
+	if m.Panel == nil || m.Links || len(m.Commands) > 0 {
+		if _, err := os.Stat(filepath.Join(dir, "plugin.wasm")); err != nil {
+			return m, errors.New("falta o plugin.wasm")
+		}
 	}
 	return m, nil
 }
