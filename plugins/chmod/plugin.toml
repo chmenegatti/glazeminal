@@ -1,0 +1,13 @@
+api = 1
+name = "chmod"
+version = "0.1.0"
+description = "Permissões: octal ↔ rwx, com caixas de marcar"
+category = "Analisar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "chmod"
+entry = "panel/index.html"
+width = 460
+height = 380
