@@ -24,7 +24,7 @@ import { HintOverlay, type Hint } from './hints';
 import { showNotice } from './notice';
 import { newErrors, PluginConsent, type PendingPlugin } from './plugins';
 import { PluginPanels, type PanelRef } from './pluginpanel';
-import type { PluginCommand } from './commands';
+import type { CatalogAction, PluginCommand } from './commands';
 import { foldChips, foldStateAt, gutterBars } from './gutter';
 
 const BAR_COLOR = { ok: 2, err: 1, run: 8 } as const;
@@ -478,6 +478,7 @@ export class Panes {
           this.pluginPanels.update(panels);
           this.palette.setPanels(panels, (name) => this.pluginPanels.open(name));
         }
+        this.palette.setCatalog((c.catalog as CatalogAction[] | undefined) ?? []);
         this.consent.update((c.pending as PendingPlugin[] | undefined) ?? []);
         const errs = (c.errors as string[] | undefined) ?? [];
         const fresh = newErrors(this.pluginErrors, errs);

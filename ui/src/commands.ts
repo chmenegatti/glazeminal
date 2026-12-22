@@ -3,7 +3,7 @@
 import { formatChord, HELP_SECTIONS } from './help';
 import { normalize, SECTIONS } from './prefs';
 
-export type CommandKind = 'action' | 'theme' | 'profile' | 'section' | 'plugin' | 'panel';
+export type CommandKind = 'action' | 'theme' | 'profile' | 'section' | 'plugin' | 'panel' | 'catalog';
 export interface CommandItem { kind: CommandKind; id: string; label: string; chord: string; active: boolean }
 export interface CommandSources {
   keys: Record<string, string[]>; themes: string[]; activeTheme: string;
@@ -12,6 +12,23 @@ export interface CommandSources {
   plugins?: PluginCommand[];
   /** painéis dos plugins carregados */
   panels?: { plugin: string; title: string }[];
+  /** instalar, atualizar e desinstalar plugins do catálogo */
+  catalog?: CatalogAction[];
+}
+
+/** ação do catálogo de plugins (mensagem plugins do Go) */
+export interface CatalogAction { kind: 'install' | 'update' | 'remove'; name: string; description?: string; from?: string; to?: string }
+
+/** mensagem ao Go do item do catálogo (id "kind/nome") */
+export function catalogMsg(id: string): object {
+  const i = id.indexOf('/');
+  return { t: 'plugin-catalog', name: id.slice(i + 1), text: id.slice(0, i) };
+}
+
+function catalogLabel(a: CatalogAction): string {
+  if (a.kind === 'install') return `Instalar plugin: ${a.name} — ${a.description ?? ''}`;
+  if (a.kind === 'update') return `Atualizar plugin: ${a.name} (${a.from} → ${a.to})`;
+  return `Desinstalar plugin: ${a.name}`;
 }
 
 /** comando oferecido por um plugin */
@@ -70,6 +87,7 @@ export function commandItems(src: CommandSources, q: string): CommandItem[] {
   for (const [id, label] of SECTIONS) all.push({ kind: 'section', id, label: `Preferências: ${label}`, chord: '', active: false });
   for (const c of src.plugins ?? []) all.push({ kind: 'plugin', id: `${c.plugin}/${c.id}`, label: `${c.title} — ${c.plugin}`, chord: '', active: false });
   for (const p of src.panels ?? []) all.push({ kind: 'panel', id: p.plugin, label: `${p.title} — ${p.plugin}`, chord: '', active: false });
+  for (const a of src.catalog ?? []) all.push({ kind: 'catalog', id: `${a.kind}/${a.name}`, label: catalogLabel(a), chord: '', active: false });
   all.push({ kind: 'plugin', id: '', label: 'Plugins: recarregar', chord: '', active: false });
 
   if (!q.trim()) {
