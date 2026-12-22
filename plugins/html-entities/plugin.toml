@@ -1,0 +1,13 @@
+api = 1
+name = "html-entities"
+version = "0.1.0"
+description = "Codifica e decodifica entidades HTML"
+category = "Codificação"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Entidades HTML"
+entry = "panel/index.html"
+width = 500
+height = 420
