@@ -23,8 +23,9 @@ func (f *fakeStore) Put(b []byte, m string) string {
 	f.data[k], f.mime[k] = append([]byte(nil), b...), m
 	return k
 }
-func (f *fakeStore) Has(k string) bool { _, ok := f.data[k]; return ok }
-func (f *fakeStore) Drop(k string)     { delete(f.data, k); delete(f.mime, k) }
+func (f *fakeStore) Has(k string) bool   { _, ok := f.data[k]; return ok }
+func (f *fakeStore) Get(k string) []byte { return f.data[k] }
+func (f *fakeStore) Drop(k string)       { delete(f.data, k); delete(f.mime, k) }
 
 func gfxScreen(cols, rows int) (*Screen, *fakeStore) {
 	st := newFakeStore()

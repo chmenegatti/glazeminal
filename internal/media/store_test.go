@@ -63,3 +63,11 @@ func TestStoreTooBigAlone(t *testing.T) {
 		t.Fatal("guardou maior que o limite")
 	}
 }
+
+func TestStoreGet(t *testing.T) {
+	var s Store
+	k := s.Put([]byte("abc"), "image/png")
+	if string(s.Get(k)) != "abc" || s.Get("nada") != nil {
+		t.Fatal("get")
+	}
+}

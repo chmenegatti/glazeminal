@@ -64,6 +64,13 @@ func (s *Store) Has(key string) bool {
 	return ok
 }
 
+// Get devolve os bytes da chave (nil se não houver). Não copie para alterar.
+func (s *Store) Get(key string) []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.items[key].data
+}
+
 // Drop esquece a chave.
 func (s *Store) Drop(key string) {
 	s.mu.Lock()

@@ -142,6 +142,7 @@ type Screen struct {
 	gfxDefs      map[uint32]GfxDef // posições conhecidas
 	gfxSent      map[uint32]bool   // definições que o front já recebeu
 	iterm        itermState        // OSC 1337 MultipartFile em andamento
+	kgfx         kittyState        // imagens do protocolo do kitty (kittygfx.go)
 }
 
 // sentState é o que o último frame mostrou do cursor.
@@ -619,4 +620,4 @@ func (h *handler) OSCDispatch(d []byte) { h.s().osc(d) }
 func (h *handler) DCSDispatch(p *vt.Params, priv byte, i []byte, f byte, d []byte) {
 	h.s().dcs(p, priv, i, f, d)
 }
-func (h *handler) APCDispatch(d []byte) {}
+func (h *handler) APCDispatch(d []byte) { h.s().kittyGfx(d) }

@@ -9,6 +9,7 @@ import (
 type GfxStore interface {
 	Put(data []byte, mime string) string
 	Has(key string) bool
+	Get(key string) []byte // nil se não houver
 	Drop(key string)
 }
 
