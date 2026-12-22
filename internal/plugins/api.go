@@ -88,8 +88,7 @@ func (m *Manager) API(name, op string, args json.RawMessage, env APIEnv) (any, e
 		}
 		b, err := p.call(a.Fn, []byte(a.Input), CommandTimeout)
 		if err != nil {
-			m.failed(p, err, false)
-			return nil, fmt.Errorf("%s: %v", name, err)
+			return nil, fmt.Errorf("%s: %v", name, m.recover(p, err))
 		}
 		return string(b), nil
 	}

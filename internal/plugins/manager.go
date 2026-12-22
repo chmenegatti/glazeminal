@@ -79,8 +79,9 @@ type Manager struct {
 	pending []Pending
 	errs    []string
 	denied  map[string]bool
-	noPanel string // painéis desligados (motivo): a janela não tem a guarda de navegação
-	loaded  bool   // já houve um Load: config nova recarrega
+	selfOp  time.Time // última instalação pela paleta: a vigia ignora o eco
+	noPanel string    // painéis desligados (motivo): a janela não tem a guarda de navegação
+	loaded  bool      // já houve um Load: config nova recarrega
 }
 
 // New cria o Manager; nada carrega até Load.
@@ -270,6 +271,9 @@ func (m *Manager) CatalogOp(kind, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	m.mu.Lock()
+	m.selfOp = time.Now()
+	m.mu.Unlock()
 	m.load()
 	return "Plugin " + name + " " + done, nil
 }
@@ -395,8 +399,7 @@ func (m *Manager) Run(name, id string, sel func() string) (RunResult, error) {
 	in, _ := json.Marshal(map[string]string{"id": id, "selection": selection})
 	b, err := p.call("command", in, CommandTimeout)
 	if err != nil {
-		m.failed(p, err, false)
-		return RunResult{}, fmt.Errorf("%s: %v", name, err)
+		return RunResult{}, fmt.Errorf("%s: %v", name, m.recover(p, err))
 	}
 	var res struct {
 		Copy  string          `json:"copy"`
@@ -412,6 +415,20 @@ func (m *Manager) Run(name, id string, sel func() string) (RunResult, error) {
 		r.Panel = res.Panel
 	}
 	return r, nil
+}
+
+// recover: erro fatal numa chamada do usuário (comando, painel) reinicia o
+// plugin em vez de desligá-lo; devolve o erro a mostrar.
+func (m *Manager) recover(p *plugin, err error) error {
+	var fe *fatalError
+	if !errors.As(err, &fe) || p.noWasm {
+		return err
+	}
+	if rerr := p.restart(); rerr != nil {
+		m.failed(p, err, false)
+		return err
+	}
+	return fmt.Errorf("%v (o plugin foi reiniciado)", err)
 }
 
 // failed: erro fatal (tempo, memória, módulo fechado) desliga o plugin até
@@ -472,7 +489,13 @@ func (m *Manager) Watch(ctx context.Context) {
 				m.grantedElsewhere()
 			}
 		case <-reload.C:
-			m.load()
+			// eco da própria instalação (CatalogOp já recarregou)
+			m.mu.Lock()
+			echo := time.Since(m.selfOp) < time.Second
+			m.mu.Unlock()
+			if !echo {
+				m.load()
+			}
 		case <-w.Errors:
 		}
 	}

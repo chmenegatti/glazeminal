@@ -73,7 +73,7 @@ Permissões existentes:
 | `storage` | guardar dados próprios (até 1 MiB, em `~/.local/share/glazeminal/plugin-data/<nome>.json`) |
 | `pane.write` | escrever no terminal (colar comandos). Aparece em destaque na caixa: é a mais forte |
 
-Cada chamada tem tempo máximo (100 ms para links, 2 s para comandos) e o plugin tem até 64 MiB de memória. Plugin que estoura para de ser chamado até recarregar, com um aviso.
+Cada chamada tem tempo máximo (100 ms para links, 2 s para comandos) e o plugin tem até 64 MiB de memória. Se a busca de links estoura, o plugin para de ser chamado até recarregar, com um aviso. Se um comando ou o painel estoura, o plugin é reiniciado na hora e o aviso diz "(o plugin foi reiniciado)".
 
 ## Os plugins do repositório
 
@@ -108,7 +108,8 @@ Filtros [jq](https://jqlang.org) de verdade (pelo [gojq](https://github.com/itch
 - **Copiar**, **Colar no prompt** (sem Enter) e **Copiar comando** (o `jq -r '…'` equivalente, para usar num script).
 - Números inteiros grandes saem com todos os dígitos.
 - Diferença do jq: as chaves dos objetos saem em ordem alfabética (o gojq não guarda a ordem original).
-- Filtro que não termina (`repeat(1)`) ou saída enorme não trava nada: o filtro para em 1,5 s com o aviso "passou do tempo", e a saída é cortada em 1 MiB.
+- Filtro que não termina (`repeat(1)`) ou saída enorme não trava nada: o filtro para em 1 s com o aviso "passou do tempo", e a saída é cortada em 1 MiB (ou em 10 mil resultados).
+- JSON muito grande (centenas de milhares de itens) pode não caber no tempo: o WebAssembly é bem mais lento que o jq nativo. Aparece o aviso e o plugin é reiniciado; para esses, use o `jq` do sistema (**Copiar comando** ajuda).
 
 Pede `pane.read` (seleção), `ui.panel`, `storage` (histórico) e `pane.write` (colar).
 
