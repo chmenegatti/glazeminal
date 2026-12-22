@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // Protocolo de imagens do kitty (APC G). Implementa transmitir (t, T),
@@ -296,12 +297,26 @@ func kittyReadFile(path string, cmd kCmd) ([]byte, error) {
 	if !filepath.IsAbs(path) {
 		return nil, kerr("EBADF", "caminho inválido")
 	}
-	f, err := os.Open(path)
+	// antes de abrir: FIFO ou dispositivo travariam o open com a tela presa;
+	// /proc, /sys e /dev não são imagens (e /proc/… finge ser arquivo comum)
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, kerr("EBADF", "arquivo não encontrado")
+	}
+	for _, d := range []string{"/proc", "/sys", "/dev"} {
+		if real == d || strings.HasPrefix(real, d+"/") {
+			return nil, kerr("EBADF", "arquivo inválido")
+		}
+	}
+	if fi, err := os.Stat(real); err != nil || !fi.Mode().IsRegular() || fi.Size() > kMaxData {
+		return nil, kerr("EBADF", "arquivo inválido")
+	}
+	f, err := os.OpenFile(real, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, kerr("EBADF", "arquivo não encontrado")
 	}
 	defer f.Close()
-	fi, err := f.Stat()
+	fi, err := f.Stat() // trocado entre o Stat e o open
 	if err != nil || !fi.Mode().IsRegular() || fi.Size() > kMaxData {
 		return nil, kerr("EBADF", "arquivo inválido")
 	}

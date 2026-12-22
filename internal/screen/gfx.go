@@ -47,6 +47,10 @@ const (
 // maxGfxDefs: acima disso, posições que não estão em linha nenhuma saem.
 const maxGfxDefs = 4096
 
+// maxGfxPerLine limita as fatias de uma linha (o Kitty empilha posições na
+// mesma célula); a mais antiga sai. Mantém o frame dentro dos contadores u16.
+const maxGfxPerLine = 64
+
 const defaultCellW, defaultCellH = 8, 16
 
 // SetCellPx informa o tamanho da célula em px (vem do front).
@@ -82,14 +86,19 @@ func (s *Screen) placeGfx(key string, cols, rows int, z int32, offX, offY uint8,
 	if s.gfxDefs == nil {
 		s.gfxDefs = map[uint32]GfxDef{}
 	}
-	if len(s.gfxDefs) >= maxGfxDefs {
+	if len(s.gfxDefs) >= max(maxGfxDefs, s.gfxPruneAt) {
 		s.pruneGfxDefs()
+		// próxima poda quando dobrar o que sobrou: custo amortizado
+		s.gfxPruneAt = 2 * len(s.gfxDefs)
 	}
 	s.gfxDefs[id] = GfxDef{ID: id, Key: key, Cols: uint16(min(cols, 0xffff)), Rows: uint16(min(rows, 0xffff)), OffX: offX, OffY: offY, Z: z}
 	x0, y := s.cur.x, s.cur.y
-	n := min(cols, s.cols-x0)
+	n := cols // largura inteira: o frame corta na tela (reflow pode alargar de novo)
 	for k := 0; k < rows; k++ {
 		l := s.lines[y]
+		if len(l.Gfx) >= maxGfxPerLine {
+			l.Gfx = append(l.Gfx[:0], l.Gfx[1:]...)
+		}
 		l.Gfx = append(l.Gfx, GfxRef{ID: id, Row: uint16(k), X: uint16(x0), N: uint16(n)})
 		s.mark(y)
 		if k == rows-1 {
@@ -170,6 +179,7 @@ func (s *Screen) dropGfx(match func(GfxRef) bool) {
 
 // pruneGfxDefs esquece as posições que não estão em linha nenhuma.
 func (s *Screen) pruneGfxDefs() {
+	s.gfxPrunes++
 	used := map[uint32]bool{}
 	s.eachLine(func(l *Line) {
 		for _, r := range l.Gfx {
@@ -193,8 +203,7 @@ func (s *Screen) gfxForFrame(l *Line, f *Frame) []GfxRef {
 	if len(l.Gfx) == 0 {
 		return nil
 	}
-	out := make([]GfxRef, len(l.Gfx))
-	copy(out, l.Gfx)
+	out := clipGfx(l.Gfx, s.cols)
 	for _, r := range out {
 		s.noteDef(r.ID, f)
 	}

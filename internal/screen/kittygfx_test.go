@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func kseq(ctrl string, payload []byte) string {
@@ -310,5 +312,65 @@ func TestKittyBadData(t *testing.T) {
 		if !strings.Contains(r, "EINVAL") {
 			t.Fatalf("%q", r)
 		}
+	}
+}
+
+func TestKittyFIFORefused(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "fifo")
+	if err := syscall.Mkfifo(p, 0o600); err != nil {
+		t.Skip(err)
+	}
+	s, _, out := kittyScreen(t)
+	done := make(chan struct{})
+	go func() {
+		s.Write([]byte(kseq("a=T,t=f,f=100,i=1", []byte(p))))
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("travou abrindo a FIFO")
+	}
+	if len(*out) != 1 || !strings.Contains((*out)[0], "EBADF") {
+		t.Fatalf("%q", *out)
+	}
+}
+
+func TestKittySpecialFSRefused(t *testing.T) {
+	for _, p := range []string{"/proc/self/environ", "/sys/kernel/mm/transparent_hugepage/enabled", "/dev/null"} {
+		s, _, out := kittyScreen(t)
+		s.Write([]byte(kseq("a=T,t=f,f=32,s=1,v=1,i=1", []byte(p))))
+		if len(*out) != 1 || !strings.Contains((*out)[0], "EBADF") {
+			t.Fatalf("%s: %q", p, *out)
+		}
+	}
+}
+
+func TestGfxRefsPerLineCapped(t *testing.T) {
+	s, _, _ := kittyScreen(t)
+	s.Write([]byte(kseq("a=t,f=100,i=1,q=2", pngBytes(8, 16))))
+	for range 200 {
+		s.Write([]byte(kseq("a=p,i=1,C=1,q=2", nil)))
+	}
+	g := gfxRows(s)
+	if n := len(g[0]); n == 0 || n > maxGfxPerLine {
+		t.Fatalf("%d fatias na linha", n)
+	}
+	if last := g[0][len(g[0])-1].ID; last != s.gfxNext {
+		t.Fatalf("a mais nova saiu: %d != %d", last, s.gfxNext)
+	}
+}
+
+func TestGfxPruneAmortized(t *testing.T) {
+	s, _, _ := kittyScreen(t)
+	s.Write([]byte(kseq("a=t,f=100,i=1,q=2", pngBytes(8, 16))))
+	for range 3 * maxGfxDefs {
+		s.Write([]byte(kseq("a=p,i=1,C=1,q=2", nil)))
+	}
+	if s.gfxPrunes > 3 {
+		t.Fatalf("%d podas para %d posições", s.gfxPrunes, 3*maxGfxDefs)
+	}
+	if len(s.gfxDefs) > 2*maxGfxDefs {
+		t.Fatalf("%d definições vivas", len(s.gfxDefs))
 	}
 }
