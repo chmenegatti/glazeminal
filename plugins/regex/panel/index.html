@@ -10,15 +10,15 @@
 </head>
 <body>
 <div class="toolbar">
-  <input id="re" class="grow" spellcheck="false" placeholder="expressão, ex.: (\d+)-(\w+) ou /abc/i">
+  <input aria-label="expressão, ex.: (\d+)-(\w+) ou /abc/i" id="re" class="grow" spellcheck="false" placeholder="expressão, ex.: (\d+)-(\w+) ou /abc/i">
   <label class="opt" title="Ignorar maiúsculas"><input id="f-i" type="checkbox">i</label>
   <label class="opt" title="^ e $ em cada linha"><input id="f-m" type="checkbox">m</label>
   <label class="opt" title=". casa quebra de linha"><input id="f-s" type="checkbox">s</label>
   <label class="opt" title="Unicode"><input id="f-u" type="checkbox">u</label>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <main class="io">
-  <textarea id="input" spellcheck="false" placeholder="Texto de teste (ou selecione no terminal antes de abrir)"></textarea>
+  <textarea aria-label="Texto de teste (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Texto de teste (ou selecione no terminal antes de abrir)"></textarea>
   <div class="split">
     <pre id="out" class="out"></pre>
     <table id="groups" class="grid"></table>

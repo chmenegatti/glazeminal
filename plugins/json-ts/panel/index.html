@@ -14,9 +14,9 @@
   <label class="opt">Nome <input id="root" type="text" value="Root" size="12" spellcheck="false"></label>
   <label class="opt"><input id="type" type="checkbox">type em vez de interface</label>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <main class="io">
-  <textarea id="input" spellcheck="false" placeholder="Cole um JSON de exemplo aqui (ou selecione no terminal antes de abrir)"></textarea>
+  <textarea aria-label="Cole um JSON de exemplo aqui (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Cole um JSON de exemplo aqui (ou selecione no terminal antes de abrir)"></textarea>
   <pre id="out" class="out"></pre>
 </main>
 <div class="toolbar foot">

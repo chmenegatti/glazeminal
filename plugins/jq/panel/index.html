@@ -10,14 +10,14 @@
 </head>
 <body>
 <div class="toolbar">
-  <input id="filter" class="grow" type="text" value="." placeholder="Filtro jq (ex.: .items[] | select(.ativo))" spellcheck="false" autocomplete="off" autofocus>
+  <input aria-label="Filtro jq (ex.: .items[] | select(.ativo))" id="filter" class="grow" type="text" value="." placeholder="Filtro jq (ex.: .items[] | select(.ativo))" spellcheck="false" autocomplete="off" autofocus>
   <label class="opt" title="Texto cru: strings sem aspas"><input id="raw" type="checkbox">-r</label>
   <label class="opt" title="Uma linha por resultado"><input id="compact" type="checkbox">-c</label>
   <label class="opt" title="Várias entradas viram uma lista"><input id="slurp" type="checkbox">-s</label>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <main>
-  <textarea id="input" spellcheck="false" placeholder="Cole o JSON aqui (ou selecione no terminal antes de abrir)"></textarea>
+  <textarea aria-label="Cole o JSON aqui (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Cole o JSON aqui (ou selecione no terminal antes de abrir)"></textarea>
   <pre id="out" class="out"></pre>
 </main>
 <div class="toolbar foot">

@@ -3,10 +3,13 @@ var GlzRegex = (function () {
   'use strict';
 
   // "/a+/gi" colado vira source "a+" com as flags dele (menos g, que é
-  // sempre ligado aqui); qualquer outra coisa é a própria expressão
+  // sempre ligado aqui) e literal: true; um caminho como /usr/bin/x (barra
+  // solta no miolo) ou flags que não existem ficam como a própria expressão
   function parse(src, flags) {
     var m = /^\/(.*)\/([a-z]*)$/s.exec(src);
-    if (m && m[1]) { src = m[1]; flags = m[2]; }
+    if (m && m[1] && !/(^|[^\\])(\\\\)*\//.test(m[1]) && /^(?!.*(.).*\1)[dgimsuvy]*$/.test(m[2])) {
+      return { source: m[1], flags: m[2].replace(/g/g, ''), literal: true };
+    }
     return { source: src, flags: flags.replace(/g/g, '') };
   }
 

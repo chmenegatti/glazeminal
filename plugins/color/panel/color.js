@@ -49,7 +49,9 @@ var GlzColor = (function () {
       if (c.indexOf(null) >= 0) return null;
       out = c.map(Math.round);
     } else {
-      var h = parseFloat(parts[0].replace(/deg$/, '')), sat = /%$/.test(parts[1]) ? num(parts[1], 1) : null, lig = /%$/.test(parts[2]) ? num(parts[2], 1) : null;
+      // ângulo: grau (padrão), turn, rad ou grad
+      var am = /^(-?\d*\.?\d+)(deg|turn|rad|grad)?$/.exec(parts[0]);
+      var h = am ? +am[1] * { deg: 1, turn: 360, rad: 180 / Math.PI, grad: 0.9 }[am[2] || 'deg'] : NaN, sat = /%$/.test(parts[1]) ? num(parts[1], 1) : null, lig = /%$/.test(parts[2]) ? num(parts[2], 1) : null;
       if (isNaN(h) || sat === null || lig === null) return null;
       out = hsl2rgb(h, sat, lig);
     }

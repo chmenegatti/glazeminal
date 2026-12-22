@@ -9,7 +9,7 @@
 </head>
 <body>
 <div class="toolbar">
-  <select id="op">
+  <select id="op" aria-label="Operação">
     <option value="sort">Ordenar A→Z</option>
     <option value="sort-desc">Ordenar Z→A</option>
     <option value="unique">Tirar repetidas</option>
@@ -20,9 +20,9 @@
   </select>
   <label class="opt" title="Ignorar maiúsculas e acentos ao ordenar e comparar"><input id="ci" type="checkbox">Aa = aá</label>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <main class="io">
-  <textarea id="input" spellcheck="false" placeholder="Uma coisa por linha (ou selecione no terminal antes de abrir)"></textarea>
+  <textarea aria-label="Uma coisa por linha (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Uma coisa por linha (ou selecione no terminal antes de abrir)"></textarea>
   <pre id="out" class="out"></pre>
 </main>
 <div class="toolbar foot">

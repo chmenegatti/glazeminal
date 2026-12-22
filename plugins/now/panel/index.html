@@ -10,9 +10,9 @@
 <script src="now.js"></script>
 </head>
 <body>
-<textarea id="input" spellcheck="false" placeholder="Vazio = agora. Ou um epoch (s, ms, µs, ns), ISO 8601 ou RFC 2822" style="resize:none;height:25%;min-height:44px;margin:6px"></textarea>
+<textarea aria-label="Vazio = agora. Ou um epoch (s, ms, µs, ns), ISO 8601 ou RFC 2822" id="input" spellcheck="false" placeholder="Vazio = agora. Ou um epoch (s, ms, µs, ns), ISO 8601 ou RFC 2822" style="resize:none;height:25%;min-height:44px;margin:6px"></textarea>
 
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <div style="flex:1;min-height:0;overflow:auto"><table id="table" class="grid"></table></div>
 <div class="toolbar foot">
   <span id="note" class="muted grow"></span>

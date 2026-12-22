@@ -4,6 +4,7 @@
   function $(id) { return document.getElementById(id); }
   var MAX = 200000; // texto maior: só os primeiros caracteres
   var forced = null; // expressão arriscada que o usuário mandou rodar
+  var ok = ''; // expressão que rodou sem erro (Copiar/Colar)
 
   function flags() {
     return ['i', 'm', 's', 'u'].filter(function (f) { return $('f-' + f).checked; }).join('');
@@ -15,6 +16,7 @@
     table.innerHTML = '';
     $('note').textContent = '';
     $('force').hidden = true;
+    ok = '';
     if (!src) { GlzKit.showError(''); out.textContent = text; return; }
     if (forced !== src && GlzRegex.risky(GlzRegex.parse(src, '').source)) {
       GlzKit.showError('');
@@ -28,6 +30,7 @@
     var r = GlzRegex.run(src, flags(), text);
     GlzKit.showError(r.error || '');
     if (r.error) return;
+    ok = src;
     var at = 0;
     r.matches.forEach(function (m, n) {
       out.appendChild(document.createTextNode(text.slice(at, m.index)));
@@ -48,7 +51,8 @@
     });
     var k = r.matches.length;
     $('note').textContent = (k === 0 ? 'nenhum casamento' : k === 1 ? '1 casamento' : k + ' casamentos') +
-      (r.truncated ? ' (parei aqui)' : '') + (cut ? ' · só os primeiros 200 mil caracteres' : '');
+      (r.truncated ? ' (parei aqui)' : '') + (cut ? ' · só os primeiros 200 mil caracteres' : '') +
+      (k > 100 ? ' · grupos dos 100 primeiros' : '') + (GlzRegex.parse(src, '').literal ? ' · flags do /…/ no lugar das caixas' : '');
   }
 
   var later = GlzKit.debounce(update, 200);
@@ -57,5 +61,5 @@
   ['i', 'm', 's', 'u'].forEach(function (f) { $('f-' + f).addEventListener('change', update); });
   $('force').addEventListener('click', function () { forced = $('re').value; update(); });
   GlzKit.onOpenSelection(function (s) { if (s) $('input').value = s; update(); $('re').focus(); });
-  GlzKit.bindOutput(function () { return $('re').value; });
+  GlzKit.bindOutput(function () { return ok; });
 })();

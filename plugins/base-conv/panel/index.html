@@ -10,13 +10,13 @@
 </head>
 <body>
 <div class="toolbar">
-  <input id="input" class="grow" spellcheck="false" placeholder="255, 0xff, 0b1010, 0o17 ou -42">
-  <select id="base" title="Base da entrada">
+  <input aria-label="255, 0xff, 0b1010, 0o17 ou -42" id="input" class="grow" spellcheck="false" placeholder="255, 0xff, 0b1010, 0o17 ou -42">
+  <select aria-label="Base da entrada" id="base" title="Base da entrada">
     <option value="auto">auto</option><option value="2">base 2</option><option value="8">base 8</option>
     <option value="10">base 10</option><option value="16">base 16</option>
   </select>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <div style="flex:1;min-height:0;overflow:auto"><table id="table" class="grid"></table></div>
 <div class="toolbar foot">
   <span id="note" class="muted grow"></span>

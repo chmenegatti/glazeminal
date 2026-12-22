@@ -9,9 +9,9 @@
 </head>
 <body>
 <div class="toolbar">
-  <input id="input" class="grow" spellcheck="false" placeholder="755, 0644, rwxr-xr-x ou -rw-r--r--">
+  <input aria-label="755, 0644, rwxr-xr-x ou -rw-r--r--" id="input" class="grow" spellcheck="false" placeholder="755, 0644, rwxr-xr-x ou -rw-r--r--">
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <div style="flex:1;min-height:0;overflow:auto;padding:6px">
   <table class="grid">
     <tr><th>Dono</th><td><label class="opt"><input id="b-u-r" type="checkbox">ler</label></td><td><label class="opt"><input id="b-u-w" type="checkbox">escrever</label></td><td><label class="opt"><input id="b-u-x" type="checkbox">executar</label></td></tr>

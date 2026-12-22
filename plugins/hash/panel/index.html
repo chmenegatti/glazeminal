@@ -11,9 +11,9 @@
 <script src="hashview.js"></script>
 </head>
 <body>
-<textarea id="input" spellcheck="false" placeholder="Texto para calcular os hashes (ou selecione no terminal antes de abrir)" style="resize:none;height:25%;min-height:44px;margin:6px"></textarea>
-<div class="toolbar" style="border-bottom:0"><input id="key" class="grow" type="text" placeholder="Chave para HMAC (opcional)" autocomplete="off" spellcheck="false"></div>
-<div id="err" class="err"></div>
+<textarea aria-label="Texto para calcular os hashes (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Texto para calcular os hashes (ou selecione no terminal antes de abrir)" style="resize:none;height:25%;min-height:44px;margin:6px"></textarea>
+<div class="toolbar" style="border-bottom:0"><input aria-label="Chave para HMAC (opcional)" id="key" class="grow" type="text" placeholder="Chave para HMAC (opcional)" autocomplete="off" spellcheck="false"></div>
+<div id="err" class="err" role="alert"></div>
 <div style="flex:1;min-height:0;overflow:auto"><table id="table" class="grid"></table></div>
 <div class="toolbar foot">
   <span id="note" class="muted grow"></span>
