@@ -192,7 +192,7 @@ Descartável. Responde: o WebView aguenta?
 
 ### Fase 4 — Mídia (3–4 semanas)
 - [x] Kitty graphics, Sixel e iTerm2, com imagem presa às linhas (testados com yazi, chafa, timg e image.nvim) ([design](docs/superpowers/specs/2026-12-22-fase4-midia-design.md), [plano](docs/superpowers/plans/2026-12-22-fase4-imagens.md)).
-- [ ] OSC próprio + CLI `glz`.
+- [x] OSC próprio + CLI `glz`: HTML, vídeo e áudio na saída e mpv ([plano](docs/superpowers/plans/2026-12-22-fase4-html-video.md)).
 - [ ] Vídeo, áudio, player de música e MPRIS.
 
 ### Fase 5 — Chat de IA (3 semanas)
