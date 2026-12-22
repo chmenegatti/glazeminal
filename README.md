@@ -81,7 +81,7 @@ make install-desktop    # instala em ~/.local, com ícone e atalho no menu
 - Visualização rápida de imagens: `glz show foto.png`, ou Ctrl+clique num caminho de imagem; setas passam pela pasta (ver [docs/glz.md](docs/glz.md)).
 - Mini-player de rádio e música: `glz radio jazz` busca rádios no Radio Browser e `glz play ~/Música` toca uma pasta, num player flutuante com visor, espectro, favoritas e controle pelas teclas de mídia e pelo GNOME (Ctrl+Shift+M mostra ou esconde).
 - Vídeo no player: `glz video filme.mp4`, uma pasta, um link do YouTube ou um link direto (`.mp4`, `.m3u8`…) tocam numa tela flutuante encaixada no player, com 1×, 2× e ⛶ (ocupa o terminal); Ctrl+clique num caminho de vídeo também abre.
-- Plugins em WebAssembly (Extism), isolados e só com permissão: links na saída (tickets do Jira, PRs, commits), comandos na paleta (formatar JSON, decodificar JWT…) e painel próprio em iframe isolado — árvore de JSON/JWT e snippets que colam no prompt. Ver [docs/plugins.md](docs/plugins.md).
+- Plugins em WebAssembly (Extism), isolados e só com permissão: links na saída (tickets do Jira, PRs, commits), comandos na paleta (formatar JSON, decodificar JWT…) e painel próprio em iframe isolado — árvore de JSON/JWT e snippets que colam no prompt. Os plugins vêm num catálogo dentro do terminal: instalar, atualizar e desinstalar pela paleta, com um **jq** embutido (filtro ao vivo, saída colorida). Ver [docs/plugins.md](docs/plugins.md).
 - Sobre no menu ☰, com aviso de versão nova (consulta o GitHub no máximo uma vez por dia; desliga nas Preferências).
 
 ## Atalhos padrão
@@ -130,7 +130,7 @@ Mudanças de cada versão em [CHANGELOG.md](CHANGELOG.md).
 
 **Problema** — Terminais rápidos (Ghostty, Alacritty, Kitty) se configuram por arquivo e não têm mídia nem IA de verdade; os que têm UI amigável (Tilix) param no texto. Nenhum junta desempenho, configuração por clique, mídia, IA e extensão num só lugar.
 
-**Status** — `em-andamento`. Fases 0–3c concluídas e versões de teste 0.1.0-rc.1 e rc.2; editor de atalhos (#34), paleta de comandos (#36), blocos por comando (#37), Sobre com aviso de versão nova e mídia (imagens, rádio/música e vídeo no player) e plugins (links, comandos na paleta e painel isolado) prontos; próximas: IA, MCP e instalação de plugins pelo GitHub. Plano em [PLANO.md](PLANO.md); spike inicial em [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md).
+**Status** — `em-andamento`. Fases 0–3c concluídas e versões de teste 0.1.0-rc.1 e rc.2; editor de atalhos (#34), paleta de comandos (#36), blocos por comando (#37), Sobre com aviso de versão nova e mídia (imagens, rádio/música e vídeo no player) e plugins (links, comandos na paleta, painel isolado e catálogo com jq) prontos; próximas: IA, MCP e instalação de plugins pelo GitHub. Plano em [PLANO.md](PLANO.md); spike inicial em [spike-fase0/RESULTADO.md](spike-fase0/RESULTADO.md).
 
 **Notas**
 - Glaze: pure-Go port do webview/webview via purego; WKWebView (macOS), WebKitGTK (Linux), WebView2 (Windows). Projeto de fev/2026, 1 mantenedor.

@@ -2,29 +2,17 @@
 
 Plugins são programas WebAssembly que o Glazeminal roda isolados, sem rede, sem acesso a arquivos e sem variáveis de ambiente. Eles só veem o que o terminal entrega a eles, e só depois que você permite. Por baixo é o [Extism](https://extism.org) sobre o wazero (Go puro). Dá para escrever plugin em qualquer linguagem com kit do Extism: Go, Rust, Zig, C, AssemblyScript, JavaScript.
 
-Já existem: instalação copiando a pasta, links na saída, comandos na paleta e painel próprio (uma janelinha HTML isolada por cima do terminal). Instalação pelo GitHub, tela de gerenciamento e assinatura vêm depois.
+Já existem: um catálogo de plugins que vem dentro do Glazeminal (instala e desinstala pela paleta), links na saída, comandos na paleta e painel próprio (uma janelinha HTML isolada por cima do terminal). Instalação pelo GitHub e assinatura vêm depois.
 
 ## Começo rápido
 
-1. **Instale** os plugins do repositório (compila e copia para `~/.local/share/glazeminal/plugins/`):
+1. **Instale pelo catálogo.** Abra a paleta (Ctrl+Shift+P), digite `instalar` e escolha, por exemplo, **Instalar plugin: jq — Filtros jq sobre JSON, com saída colorida**. Aparece "Plugin jq instalado".
 
-   ```sh
-   make install-plugins
-   ```
+2. **Permita.** No canto aparece a caixa "Plugin **jq** 0.1.0 quer rodar", com o que ele pede. Clique **Permitir**. Vale para todas as janelas e não pergunta de novo enquanto os arquivos do plugin não mudarem.
 
-2. **Abra o Glazeminal de novo.** Feche todas as janelas antes: janela aberta com binário antigo não conhece plugins.
+3. **Use.** Rode `echo '{"items":[{"nome":"Ana","ativo":true}]}'`, selecione o JSON com o mouse e escolha **jq — jq** na paleta. O painel abre com a seleção; digite `.items[] | select(.ativo) | .nome` no filtro e o resultado aparece enquanto você digita.
 
-3. **Permita.** No canto aparece uma caixa por plugin, "Plugin **fmt** 0.1.0 quer rodar". Clique **Permitir** em cada uma. Vale para todas as janelas e não pergunta de novo enquanto o `.wasm` não mudar.
-
-4. **Teste o `fmt`** (não precisa de configuração):
-
-   ```sh
-   echo '{"a":1,"b":[1,2]}'
-   ```
-
-   Selecione o JSON com o mouse, abra a paleta (Ctrl+Shift+P), digite `formatar` e escolha **Formatar JSON — fmt**. Aparece "JSON formatado copiado"; cole com Ctrl+Shift+V.
-
-5. **Configure o `links`.** Sem regras ele não faz nada. No `~/.config/glazeminal/config.toml`:
+4. **Configure o `links`** (se instalou). Sem regras ele não faz nada. No `~/.config/glazeminal/config.toml`:
 
    ```toml
    [plugin.links]
@@ -36,9 +24,26 @@ Já existem: instalação copiando a pasta, links na saída, comandos na paleta 
 
    Ao salvar, o terminal recarrega sozinho. Teste com `echo "fecha PROJ-12 e #99"`: os trechos sublinham ao passar o mouse, Ctrl+clique abre, e aparecem nos hints (Ctrl+Shift+H) e no menu do botão direito.
 
-**Atualizou um plugin?** `make install-plugins` de novo e **Plugins: recarregar** na paleta. Como o `.wasm` mudou, a caixa de permissão volta.
+**Nada aconteceu?** Plugin com problema mostra um aviso "Plugins com problema:" com o motivo (manifesto inválido, versão mínima, estourou tempo ou memória). Sem caixa e sem aviso: confira se a pasta tem `plugin.toml` (e `plugin.wasm`, se o plugin tiver links ou comandos) e se o nome da pasta é igual ao `name` do manifesto.
 
-**Nada aconteceu?** Plugin com problema mostra um aviso "Plugins com problema:" com o motivo (manifesto inválido, versão mínima, estourou tempo ou memória). Sem caixa e sem aviso: confira se a pasta tem `plugin.toml` e `plugin.wasm` e se o nome da pasta é igual ao `name` do manifesto.
+## Catálogo
+
+Os plugins de [`plugins/`](../plugins) vão dentro do executável. Na paleta:
+
+- **Instalar plugin: <nome> — <descrição>**: para cada plugin do catálogo que ainda não está na sua pasta de plugins.
+- **Atualizar plugin: <nome> (<versão instalada> → <versão nova>)**: quando o Glazeminal traz uma versão **mais nova** de um plugin que você instalou. Como os arquivos mudam, a caixa de permissão volta: é a hora de ver se ele pede algo novo. Nada atualiza sozinho.
+- **Desinstalar plugin: <nome>**: apaga a pasta do plugin e a permissão dele. **Os dados ficam** (`plugin-data/<nome>.json`): reinstalar o `snippets` traz seus snippets de volta.
+
+Plugin instalado pelo catálogo leva o arquivo `.catalog` na pasta. Pasta sem ele é sua: o catálogo não instala por cima, não atualiza e não desinstala, mesmo com o mesmo nome. Instalou plugins com `make install-plugins` antes desta versão? Rode de novo: agora ele grava a marca.
+
+Outras janelas abertas percebem a instalação sozinhas (o terminal vigia a pasta de plugins).
+
+| Plugin | Categoria | O que faz |
+|---|---|---|
+| `jq` | JSON e dados | filtros jq sobre JSON, com saída colorida |
+| `fmt` | JSON e dados | JSON, JWT, timestamp e base64 da seleção |
+| `links` | Links | tickets, PRs e commits da saída viram links |
+| `snippets` | Texto | comandos salvos: busque e cole no prompt sem Enter |
 
 ## Onde ficam
 
@@ -73,8 +78,11 @@ Cada chamada tem tempo máximo (100 ms para links, 2 s para comandos) e o plugin
 ## Os plugins do repositório
 
 ```sh
-make install-plugins   # compila plugins/links, fmt e snippets e copia para a pasta acima (cada um é trocado inteiro)
+make plugins           # monta o catálogo em internal/catalog/dist (o make build já faz)
+make install-plugins   # para desenvolver: instala todos na pasta acima, com a marca do catálogo (cada um é trocado inteiro)
 ```
+
+Depois de `make install-plugins`, use **Plugins: recarregar** na paleta (ou espere: a pasta é vigiada).
 
 ### links
 
@@ -90,6 +98,19 @@ rules = [
 ```
 
 `pattern` é uma regex do Go; no `url`, `$0` é o trecho todo e `$1`, `$2`… os grupos. Só valem links `http`, `https` e `mailto`. URLs, links OSC 8, nomes de imagem/vídeo e caminhos que existem ganham dos trechos de plugin.
+
+### jq
+
+Filtros [jq](https://jqlang.org) de verdade (pelo [gojq](https://github.com/itchyny/gojq)), sem precisar do jq instalado. **jq — jq** na paleta abre o painel com o texto selecionado no terminal (ou cole o JSON na caixa de entrada). O resultado sai colorido nas cores do tema e muda enquanto você digita o filtro.
+
+- `-r` (texto cru), `-c` (compacto) e `-s` (várias entradas viram uma lista). Vários JSON seguidos, como um log com um JSON por linha, funcionam como no jq.
+- Enter no filtro guarda no histórico (últimos 20); ↑ e ↓ navegam.
+- **Copiar**, **Colar no prompt** (sem Enter) e **Copiar comando** (o `jq -r '…'` equivalente, para usar num script).
+- Números inteiros grandes saem com todos os dígitos.
+- Diferença do jq: as chaves dos objetos saem em ordem alfabética (o gojq não guarda a ordem original).
+- Filtro que não termina (`repeat(1)`) ou saída enorme não trava nada: o filtro para em 1,5 s com o aviso "passou do tempo", e a saída é cortada em 1 MiB.
+
+Pede `pane.read` (seleção), `ui.panel`, `storage` (histórico) e `pane.write` (colar).
 
 ### fmt
 
@@ -114,7 +135,8 @@ Comandos que você guarda para colar no prompt. **Salvar seleção como snippet*
 api = 1                       # versão da API de plugins
 name = "meu-plugin"           # igual ao nome da pasta; [a-z0-9-]
 version = "0.1.0"
-description = "O que ele faz"
+description = "O que ele faz"   # curta (até ~60 caracteres): aparece em "Instalar plugin"
+category = "JSON e dados"     # opcional: grupo no catálogo
 author = "Você"
 min_glazeminal = "0.1.0"      # opcional
 permissions = ["pane.read"]
@@ -137,11 +159,17 @@ height = 420
 O plugin exporta funções Extism que recebem e devolvem JSON:
 
 - **`links`** (se tiver `[links]`): entrada `{"rows": ["linha 0", "linha 1", …]}` com as linhas visíveis (uma runa por coluna; a metade direita de um caractere largo vem como espaço). Saída `{"links": [{"row": 0, "col": 4, "len": 7, "url": "https://…"}]}`, colunas em runas.
+Plugin com `[panel]` e sem `[links]` nem `[[commands]]` pode ser **só de painel**: sem `plugin.wasm`, só HTML, CSS e JS. Nesse caso `glz.call` responde "plugin sem wasm".
+
 - **`command`** (se tiver `[[commands]]`): entrada `{"id": "json", "selection": "…"}`; a seleção só vem com `pane.read`. Saída `{"copy": "…", "toast": "…", "panel": …}`, todos opcionais; com `panel` (e `[panel]` + `ui.panel`) o painel abre e recebe esse valor no evento `open`. Erro com `pdk.SetError` vira aviso "meu-plugin: mensagem".
 
 A tabela `[plugin.<nome>]` do `config.toml` chega como config do Extism (`pdk.GetConfig`): strings como estão, o resto em JSON.
 
 Qualquer outro export pode ser chamado do painel com `glz.call` (texto entra, texto sai), menos `links`, `command` e nomes começados por `_`.
+
+Ao carregar, o terminal chama `command` uma vez com `{"id": ""}` para iniciar o runtime do plugin (o Go no guest demora na primeira chamada). Plugin com `.wasm` e sem `[[commands]]` (como o `jq`) pode exportar um `command` que não faz nada, só para isso.
+
+O plugin vê o relógio de verdade. Em Go padrão, o timer do `context.WithTimeout` não dispara enquanto o seu código ocupa a única thread do `wasip1`: para cortar um laço por tempo, confira `time.Now()` no próprio laço (o `jq` faz assim).
 
 ### Em Go padrão
 
@@ -209,7 +237,9 @@ Todas as funções devolvem Promise; erro vira rejeição com a mensagem. `paste
 Eventos, com `glz.on(evento, fn)`:
 
 - **`open`**: o painel abriu (ou foi reaberto); recebe o `panel` do comando, se houver. Quem se inscreve depois recebe o último.
-- **`theme`**: cores e fonte do terminal. O `glz.js` já aplica nas variáveis CSS `--glz-bg`, `--glz-fg`, `--glz-accent`, `--glz-font` e `--glz-font-size`.
+- **`theme`**: cores e fonte do terminal (`bg`, `fg`, `accent`, `font`, `fontSize` e `ansi`, as 16 cores do tema). O `glz.js` já aplica nas variáveis CSS `--glz-bg`, `--glz-fg`, `--glz-accent`, `--glz-font`, `--glz-font-size` e `--glz-ansi-0` … `--glz-ansi-15`.
+
+Os plugins do catálogo usam um kit comum (`plugins/_kit/kit.css` e `kit.js`, copiados para cada painel no build): base visual com as variáveis acima e `GlzKit.el`, `GlzKit.debounce` e `GlzKit.onOpenSelection` (entrega a seleção a cada abertura do painel).
 - **`storage`**: os dados do plugin mudaram (em outra janela, por exemplo); recebe as chaves.
 
 Mensagens têm até 1 MiB e cada arquivo do painel até 8 MiB. Plugins do repositório com painel: `fmt` (árvore de JSON) e `snippets`.
