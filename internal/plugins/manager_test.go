@@ -364,3 +364,38 @@ func TestStartWarmsUp(t *testing.T) {
 		t.Fatalf("primeira chamada: %v", err)
 	}
 }
+
+// plugin copiado para a pasta (outra janela instalou) aparece sem recarregar
+// à mão; sobra de instalação (.x.tmp) não recarrega
+func TestWatchPluginsDir(t *testing.T) {
+	e := newEnv(t)
+	m := e.manager(nil)
+	m.Load()
+	go m.Watch(t.Context())
+	time.Sleep(100 * time.Millisecond)
+	pubs := func() int {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		n := 0
+		for _, s := range e.sent {
+			if s["t"] == "plugins" {
+				n++
+			}
+		}
+		return n
+	}
+	before := pubs()
+	os.MkdirAll(filepath.Join(e.dir, ".x.tmp"), 0o755)
+	time.Sleep(600 * time.Millisecond)
+	if pubs() != before {
+		t.Fatal(".x.tmp recarregou")
+	}
+	e.installOnly("po")
+	deadline := time.Now().Add(2 * time.Second)
+	for !slices.Contains(pendingNames(e.last()), "po") {
+		if time.Now().After(deadline) {
+			t.Fatal("não recarregou")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
