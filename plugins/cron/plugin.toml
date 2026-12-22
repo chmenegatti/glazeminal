@@ -1,0 +1,13 @@
+api = 1
+name = "cron"
+version = "0.1.0"
+description = "Explica expressão cron e mostra as próximas"
+category = "Analisar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "cron"
+entry = "panel/index.html"
+width = 480
+height = 360
