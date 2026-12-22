@@ -207,7 +207,8 @@ Descartável. Responde: o WebView aguenta?
 - [x] 7a: runtime Extism (wazero), manifesto, consentimento, links na saída e comandos na paleta; plugins `links` e `fmt` ([plano](docs/superpowers/plans/2026-12-17-plugins-7a.md)).
 - [x] 7b: painel em iframe sandbox com API `glz` (storage, colar, copiar, aviso, chamar o wasm), guarda de navegação da janela; `fmt` com árvore de JSON/JWT e plugin `snippets` ([plano](docs/superpowers/plans/2026-12-17-plugins-7b.md)).
 - [x] 7c parte 1: catálogo embutido (instalar/atualizar/desinstalar pela paleta), plugin só de painel, cores ANSI no painel e plugin `jq` ([design](docs/superpowers/specs/2026-12-18-plugins-catalog-design.md), [plano](docs/superpowers/plans/2026-12-21-plugins-catalog-1.md)).
-- [ ] 7c partes 2 e 3: os outros 29 plugins de ferramentas de dev.
+- [x] 7c parte 2: 17 plugins de JSON e dados, codificação e geração, base comum `_lib` ([plano](docs/superpowers/plans/2026-12-22-plugins-catalog-2.md)).
+- [ ] 7c parte 3: analisar, texto e outros (regex, cron, cidr, chmod, http-status, semver, diff, case, count, lines, color, base-conv).
 - [ ] Instalação/atualização pelo GitHub e tela de gerenciamento.
 - [ ] SDK Go/TinyGo + template de repositório + 3 plugins de exemplo.
 
