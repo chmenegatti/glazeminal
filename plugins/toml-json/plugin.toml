@@ -1,0 +1,13 @@
+api = 1
+name = "toml-json"
+version = "0.1.0"
+description = "TOML ↔ JSON, nos dois sentidos"
+category = "JSON e dados"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "TOML ↔ JSON"
+entry = "panel/index.html"
+width = 520
+height = 440
