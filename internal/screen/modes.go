@@ -46,6 +46,7 @@ type Modes struct {
 	CursorStyle                                                  CursorStyle
 	AltScreen, BracketedPaste, FocusEvents, SyncOutput           bool
 	AltScroll                                                    bool
+	SixelDisplay                                                 bool // ?80 DECSDM: sixel no canto, sem rolar
 	Allow132, Col132                                             bool // ?40 e ?3 (DECCOLM)
 	Mouse                                                        MouseTracking
 	MouseEnc                                                     MouseEncoding
@@ -220,6 +221,8 @@ func (s *Screen) setDECMode(mode int, on bool) {
 		}
 	case 1007:
 		s.modes.AltScroll = on
+	case 80:
+		s.modes.SixelDisplay = on
 	case 2004:
 		s.modes.BracketedPaste = on
 	case 2026:
@@ -268,6 +271,8 @@ func (s *Screen) decModeState(mode int) int {
 		return b(m.MouseEnc == MouseEncoding(mode))
 	case 1007:
 		return b(m.AltScroll)
+	case 80:
+		return b(m.SixelDisplay)
 	case 2004:
 		return b(m.BracketedPaste)
 	case 2026:
@@ -291,6 +296,15 @@ func (s *Screen) csiPrivate(p *vt.Params, priv byte, final byte) {
 			y -= s.top
 		}
 		s.reply(fmt.Appendf(nil, "\x1b[?%d;%dR", y+1, s.cur.x+1))
+	case priv == '?' && final == 'S': // XTSMGRAPHICS (só leitura)
+		switch pi := p.Get(0, 0); {
+		case pi == 1 && p.Get(1, 0) == 1:
+			s.reply([]byte("\x1b[?1;0;256S"))
+		case pi == 2 && p.Get(1, 0) == 1:
+			s.reply(fmt.Appendf(nil, "\x1b[?2;0;%d;%dS", maxSixelSide, maxSixelSide))
+		default:
+			s.reply(fmt.Appendf(nil, "\x1b[?%d;3;0S", pi))
+		}
 	case priv == '?' && final == 'u':
 		s.reply(fmt.Appendf(nil, "\x1b[?%du", s.kittyFlags()))
 	case priv == '>' && final == 'c':
