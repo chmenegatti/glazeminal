@@ -19,6 +19,7 @@ type Plugins interface {
 	API(name, op string, args json.RawMessage, env plugins.APIEnv) (any, error)
 	Allow(name, sha string) error
 	Deny(name string)
+	CatalogOp(kind, name string) (string, error)
 	SavePanelUI(name string, ui plugins.PanelUI) error
 	Load()
 	Publish()
@@ -94,6 +95,13 @@ func (w *Workspace) pluginMsg(m bridge.ClientMsg) {
 		}
 	case "plugin-deny":
 		pl.Deny(m.Name)
+	case "plugin-catalog": // Name = plugin, Text = install | update | remove
+		msg, err := pl.CatalogOp(m.Text, m.Name)
+		if err != nil {
+			toast(err.Error())
+		} else {
+			toast(msg)
+		}
 	case "plugins-reload":
 		pl.Load()
 	case "plugin-panel-ui": // Value = {x,y,w,h}
