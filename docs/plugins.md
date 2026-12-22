@@ -59,6 +59,18 @@ Outras janelas abertas percebem a instalação sozinhas (o terminal vigia a past
 | `hash` | Gerar | MD5, SHA-1, SHA-256, SHA-384, SHA-512 e HMAC |
 | `lorem` | Gerar | lorem ipsum |
 | `now` | Gerar | agora (ou a data selecionada) em epoch, ISO 8601 e RFC 2822 |
+| `regex` | Analisar | testa expressão regular: casamentos destacados e grupos |
+| `cron` | Analisar | explica expressão cron em português e mostra as próximas 5 |
+| `cidr` | Analisar | rede, máscara, broadcast, hosts; IPv4 e IPv6 |
+| `chmod` | Analisar | permissões octal ↔ `rwx`, com caixas de marcar |
+| `http-status` | Analisar | código HTTP: nome e significado |
+| `semver` | Analisar | compara versões e testa faixas do npm (`^1.2`, `~1.2.3`) |
+| `diff` | Texto | compara dois textos por linha; copia no formato `diff -u` |
+| `case` | Texto | camelCase, PascalCase, snake_case, kebab-case, CONSTANTE, Título |
+| `count` | Texto | caracteres, palavras, linhas e bytes UTF-8 |
+| `lines` | Texto | ordena, tira repetidas ou vazias, inverte, embaralha linhas |
+| `color` | Outros | cor em hex, rgb e hsl, com amostra |
+| `base-conv` | Outros | inteiros em binário, octal, decimal e hex (sem limite) |
 | `links` | Links | tickets, PRs e commits da saída viram links |
 | `snippets` | Texto | comandos salvos: busque e cole no prompt sem Enter |
 
