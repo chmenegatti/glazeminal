@@ -67,7 +67,8 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	ua := "Glazeminal/" + ver
 	music := &media.Registry{}
 	videos := &media.Registry{}
-	gfx := &media.Store{} // imagens da saída (iTerm2, Sixel, Kitty)
+	gfx := &media.Store{}     // imagens da saída (iTerm2, Sixel, Kitty)
+	inline := &media.Inline{} // vídeo, áudio e HTML na saída (rota aberta, chave por posição)
 	relay := &radio.Relay{UA: ua}
 	cat := &radio.Catalog{UA: ua}
 	var ws *workspace.Workspace
@@ -152,7 +153,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 			}
 			ws.Handle(m)
 		}
-	}, map[string]http.Handler{"p": plg.PanelHandler()})
+	}, map[string]http.Handler{"p": plg.PanelHandler(), "inline": inline})
 	if err != nil {
 		ws.Close()
 		return nil, nil, err
