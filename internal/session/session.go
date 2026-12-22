@@ -55,6 +55,8 @@ type Options struct {
 	GlzToken string
 	// Gfx guarda as imagens da saída (iTerm2, Sixel, Kitty); nil = ignoradas
 	Gfx screen.GfxStore
+	// CellW, CellH: tamanho da célula em px (0 = ainda não informado)
+	CellW, CellH int
 	// ShowImage abre a visualização rápida de uma imagem (caminho absoluto
 	// já existente); nil = imagem abre como qualquer arquivo (xdg-open).
 	ShowImage func(path string) error
@@ -175,7 +177,8 @@ func Start(o Options) (*Session, error) {
 	s.cmd = exec.Command(o.Cmd[0], o.Cmd[1:]...)
 	s.cmd.Dir = o.Dir
 	s.cmd.Env = childEnv(o.Env, o.GlzToken)
-	ptmx, err := pty.StartWithSize(s.cmd, &pty.Winsize{Cols: uint16(o.Cols), Rows: uint16(o.Rows)})
+	s.scr.SetCellPx(o.CellW, o.CellH)
+	ptmx, err := pty.StartWithSize(s.cmd, s.winsize(o.Cols, o.Rows))
 	if err != nil {
 		return nil, fmt.Errorf("iniciando %s: %w", o.Cmd[0], err)
 	}
@@ -418,8 +421,9 @@ func (s *Session) Handle(m bridge.ClientMsg) {
 	case "resize":
 		if m.Cols > 0 && m.Rows > 0 {
 			cols, rows := screen.ClampSize(m.Cols, m.Rows)
+			s.scr.SetCellPx(int(m.CW+0.5), int(m.CH+0.5))
 			s.scr.Resize(cols, rows)
-			pty.Setsize(s.ptmx, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
+			pty.Setsize(s.ptmx, s.winsize(cols, rows))
 		}
 	case "scroll":
 		s.scroll(m.Delta)
@@ -748,3 +752,10 @@ func (s *Session) SetBase(p screen.Palette, style screen.CursorStyle, blink bool
 
 // Palette é a paleta atual da tela.
 func (s *Session) Palette() screen.Palette { return s.scr.Palette() }
+
+// winsize é o tamanho do PTY, com os px da área de texto (programas de
+// imagem como chafa e yazi leem daqui o espaço disponível).
+func (s *Session) winsize(cols, rows int) *pty.Winsize {
+	cw, ch := s.scr.CellPx()
+	return &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows), X: uint16(min(cols*cw, 0xffff)), Y: uint16(min(rows*ch, 0xffff))}
+}

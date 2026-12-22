@@ -1,4 +1,9 @@
-// Decodificador do frame binário v3 (ver internal/bridge/protocol.go).
+// Decodificador do frame binário v5 (ver internal/bridge/protocol.go).
+
+/** fatia de imagem numa linha: linha `row` da posição `id`, a partir da coluna `x`, colunas c0..c0+n-1 da imagem */
+export interface GfxRef { id: number; row: number; x: number; c0: number; n: number }
+/** posição de imagem: chave na rota gfx, tamanho em células, deslocamento em px e camada */
+export interface GfxDef { id: number; key: string; cols: number; rows: number; offx: number; offy: number; z: number }
 
 export interface FrameLine {
   y: number;
@@ -16,6 +21,8 @@ export interface FrameLine {
   exit: number;
   /** linhas recolhidas logo abaixo desta (bit 3 de mark) */
   folded: number;
+  /** fatias de imagem (ausente = nenhuma) */
+  gfx?: GfxRef[];
 }
 
 export interface DecodedFrame {
@@ -34,9 +41,11 @@ export interface DecodedFrame {
   palette?: Uint32Array;
   title?: string;
   lines: FrameLine[];
+  /** posições de imagem novas */
+  gfxDefs?: GfxDef[];
 }
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 const HEADER = 30;
 const CELL = 20;
 const PALETTE = 259;
@@ -115,5 +124,28 @@ export function decodeFrame(buf: ArrayBuffer): DecodedFrame {
     }
     f.lines.push(line);
   }
+  if (flags & 16) o = decodeGfx(dv, buf, o, f);
   return f;
+}
+
+function decodeGfx(dv: DataView, buf: ArrayBuffer, o: number, f: DecodedFrame): number {
+  const ndefs = dv.getUint16(o, true);
+  o += 2;
+  f.gfxDefs = [];
+  for (let i = 0; i < ndefs; i++) {
+    const id = dv.getUint32(o, true), n = dv.getUint16(o + 4, true);
+    const key = utf8.decode(new Uint8Array(buf, o + 6, n));
+    o += 6 + n;
+    f.gfxDefs.push({ id, key, cols: dv.getUint16(o, true), rows: dv.getUint16(o + 2, true), offx: dv.getUint8(o + 4), offy: dv.getUint8(o + 5), z: dv.getInt32(o + 6, true) });
+    o += 10;
+  }
+  const nrefs = dv.getUint16(o, true);
+  o += 2;
+  const byY = new Map(f.lines.map((l) => [l.y, l]));
+  for (let i = 0; i < nrefs; i++, o += 14) {
+    const l = byY.get(dv.getUint16(o, true));
+    if (!l) continue;
+    (l.gfx ??= []).push({ id: dv.getUint32(o + 2, true), row: dv.getUint16(o + 6, true), x: dv.getUint16(o + 8, true), c0: dv.getUint16(o + 10, true), n: dv.getUint16(o + 12, true) });
+  }
+  return o;
 }

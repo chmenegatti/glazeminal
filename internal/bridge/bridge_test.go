@@ -18,7 +18,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-var update = flag.Bool("update", false, "regrava testdata/frame_v4.bin")
+var update = flag.Bool("update", false, "regrava testdata/frame_v5.bin")
 
 func sampleFrame() *screen.Frame {
 	pal := screen.DefaultPalette()
@@ -47,8 +47,8 @@ func TestEncodeFrameLayout(t *testing.T) {
 	if b[0] != 'F' || b[1] != ProtocolVersion {
 		t.Fatalf("cabeçalho: %q %d", b[0], b[1])
 	}
-	if b[1] != 4 || le.Uint32(b[2:]) != 9 {
-		t.Fatal("versão 4 com pane 9 logo depois")
+	if b[1] != 5 || le.Uint32(b[2:]) != 9 {
+		t.Fatal("versão 5 com pane 9 logo depois")
 	}
 	if le.Uint32(b[6:]) != 7 || le.Uint16(b[10:]) != 3 || le.Uint16(b[12:]) != 2 ||
 		le.Uint16(b[14:]) != 1 || le.Uint16(b[16:]) != 0 {
@@ -100,9 +100,9 @@ func TestEncodeFrameLayout(t *testing.T) {
 func TestEncodeFrameGolden(t *testing.T) {
 	b := EncodeFrame(9, 7, sampleFrame())
 	if *update {
-		os.WriteFile("testdata/frame_v4.bin", b, 0o644)
+		os.WriteFile("testdata/frame_v5.bin", b, 0o644)
 	}
-	want, err := os.ReadFile("testdata/frame_v4.bin")
+	want, err := os.ReadFile("testdata/frame_v5.bin")
 	if err != nil {
 		t.Fatal(err)
 	}

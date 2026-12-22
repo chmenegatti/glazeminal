@@ -29,7 +29,7 @@ describe('Renderer', () => {
   it('linhas recolhidas por linha e aviso quando mudam', () => {
     vi.stubGlobal('requestAnimationFrame', () => 0); // sem desenho: só o estado
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeCtx() as never);
-    const bin = readFileSync(resolve(process.cwd(), '../internal/bridge/testdata/frame_v4.bin')) // happy-dom: import.meta.url não é file:;
+    const bin = readFileSync(resolve(process.cwd(), '../internal/bridge/testdata/frame_v5.bin')) // happy-dom: import.meta.url não é file:;
     const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
     const r = new Renderer(document.createElement('canvas'), { family: 'mono', sizePx: 14, lineHeight: 1.2 });
     r.apply(decodeFrame(buf));
@@ -84,6 +84,31 @@ describe('Renderer', () => {
     expect(r.pluginSpanAt(0, 5)).not.toBeNull();
     r.apply(frame([line()]));
     expect(r.pluginSpanAt(0, 5)).toBeNull();
+    r.destroy();
+  });
+});
+
+describe('Renderer: fundo padrão transparente', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('com transparentDefault, célula de fundo padrão é apagada (clearRect)', () => {
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => { cb(); return 0; });
+    const calls: string[] = [];
+    const ctx = new Proxy({}, {
+      get: (_t, k) => (k === 'measureText' ? () => ({ width: 8, fontBoundingBoxAscent: 10, fontBoundingBoxDescent: 3, actualBoundingBoxDescent: 2 })
+        : (...a: unknown[]) => { if (k === 'clearRect') calls.push(`clear ${a.join(',')}`); }),
+      set: () => true,
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never);
+    const cols = 2;
+    const l: FrameLine = { y: 0, ch: new Uint32Array(cols), fg: new Uint32Array(cols), bg: Uint32Array.from([0, 0x02ff0000]),
+      ul: new Uint32Array(cols), attr: new Uint16Array(cols), link: new Uint16Array(cols), selected: new Uint8Array(cols),
+      clusters: new Map(), mark: 0, exit: 0, folded: 0 };
+    const r = new Renderer(document.createElement('canvas'), { family: 'mono', sizePx: 14, lineHeight: 1.2 });
+    r.transparentDefault = true;
+    r.apply({ pane: 1, seq: 1, cols, rows: 1, cx: 0, cy: 0, cursor: { visible: false, blink: false, style: 0 }, reverse: false,
+      marks: false, viewport: 0, sblen: 0, lines: [l] });
+    expect(calls.some((c) => c.startsWith('clear 0,0,'))).toBe(true);
     r.destroy();
   });
 });

@@ -92,6 +92,8 @@ export class Renderer {
   private palette = defaultPalette();
   private matchCol = matchColors(this.palette);
   private reverse = false;
+  /** imagens atrás do texto (Kitty z<0): fundo padrão fica transparente */
+  transparentDefault = false;
   private cur = { x: 0, y: 0, visible: true, blink: true, style: 0 as 0 | 1 | 2 };
   private blinkOn = true;
   private blinkTimer = 0;
@@ -323,6 +325,13 @@ export class Renderer {
     return c & 0xffffff;
   }
 
+  /** cor de fundo para pintar; -1 = fundo padrão transparente (imagem atrás do texto) */
+  private bgKey(i: number): number {
+    if (this.transparentDefault && this.gbg[i] === 0 && !this.reverse && !this.gsel[i] &&
+      !(this.gattr[i] & (A.inverse | A.match | A.matchCurrent))) return -1;
+    return this.colors(i).bg;
+  }
+
   /** cores efetivas de uma célula, já com inverso e seleção */
   private colors(i: number): { fg: number; bg: number } {
     let fg = this.color(this.gfg[i], true);
@@ -412,11 +421,15 @@ export class Renderer {
     // fundos em corridas
     let x = 0;
     while (x < this.cols) {
-      const bg = this.colors(base + x).bg;
+      const bg = this.bgKey(base + x);
       let e = x + 1;
-      while (e < this.cols && this.colors(base + e).bg === bg) e++;
-      ctx.fillStyle = css(bg);
-      ctx.fillRect(x * cw, py, (e - x) * cw + (e === this.cols ? cw : 0), ch);
+      while (e < this.cols && this.bgKey(base + e) === bg) e++;
+      const rw = (e - x) * cw + (e === this.cols ? cw : 0);
+      if (bg < 0) ctx.clearRect(x * cw, py, rw, ch);
+      else {
+        ctx.fillStyle = css(bg);
+        ctx.fillRect(x * cw, py, rw, ch);
+      }
       x = e;
     }
     const lig = this.font.ligatures ? this.ligRuns(y) : undefined;
