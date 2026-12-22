@@ -1,0 +1,13 @@
+api = 1
+name = "password"
+version = "0.1.0"
+description = "Senha forte ou frase-senha, com a entropia"
+category = "Gerar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Senha"
+entry = "panel/index.html"
+width = 620
+height = 260
