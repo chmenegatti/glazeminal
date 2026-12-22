@@ -191,7 +191,7 @@ Descartável. Responde: o WebView aguenta?
 - [x] Blocos por comando, parte 2: recolher a saída ([plano](docs/superpowers/plans/2026-12-15-recolher-saida.md)).
 
 ### Fase 4 — Mídia (3–4 semanas)
-- [ ] Kitty graphics, Sixel e iTerm2 (testados com yazi, chafa, timg).
+- [x] Kitty graphics, Sixel e iTerm2, com imagem presa às linhas (testados com yazi, chafa, timg e image.nvim) ([design](docs/superpowers/specs/2026-12-22-fase4-midia-design.md), [plano](docs/superpowers/plans/2026-12-22-fase4-imagens.md)).
 - [ ] OSC próprio + CLI `glz`.
 - [ ] Vídeo, áudio, player de música e MPRIS.
 

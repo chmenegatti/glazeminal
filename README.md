@@ -76,6 +76,7 @@ make install-desktop    # instala em ~/.local, com ícone e atalho no menu
 - Painel novo abre no diretório do painel em foco.
 - Fechar e abrir de novo restaura abas, splits e diretórios.
 - Links e URLs sublinham ao passar o mouse; Ctrl+clique abre.
+- Imagens na saída pelos protocolos do iTerm2, Sixel e Kitty (yazi, chafa, timg, image.nvim), presas às linhas (ver [docs/midia.md](docs/midia.md)).
 - Nomes de imagem e vídeo no `ls` ficam pontilhados; um clique abre a imagem ou toca o vídeo.
 - Ligaduras opcionais, zoom de fonte, sincronizar a digitação entre painéis.
 - Visualização rápida de imagens: `glz show foto.png`, ou Ctrl+clique num caminho de imagem; setas passam pela pasta (ver [docs/glz.md](docs/glz.md)).
