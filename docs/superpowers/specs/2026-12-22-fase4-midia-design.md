@@ -9,10 +9,10 @@ A rc.2 entregou mídia **flutuante** (visualização rápida, mini-player, tela 
 ## Objetivos
 
 1. Camada de mídia presa às células: rola com o histórico, some com o clear, acompanha resize e restauração de sessão.
-2. Protocolos de imagem: iTerm2 (OSC 1337), Sixel (DCS) e Kitty graphics (APC).
+2. Protocolos de imagem: iTerm2 (OSC 1337), Sixel (DCS) e Kitty graphics (APC); testados com yazi, chafa, timg e image.nvim.
 3. `glz chart`: gráfico de números, CSV/TSV e logs vindos por pipe.
 4. `glz video -i`: vídeo na saída; ⇱ manda para a TV; fallback mpv.
-5. `glz html`: página HTML na saída, isolada.
+5. `glz html`: página HTML na saída, isolada. `glz audio -i`: barra de player de 1 linha na saída.
 6. Player: fila ("A seguir") e capa.
 7. Prévia de imagem ao passar o mouse.
 
@@ -44,6 +44,7 @@ A rc.2 entregou mídia **flutuante** (visualização rápida, mini-player, tela 
 - Inserir mídia reserva H linhas: o cursor desce como se H linhas tivessem sido impressas (comportamento do iTerm2/Sixel), exceto onde o protocolo manda o contrário (Kitty `C=1`).
 - Texto impresso por cima das células de uma imagem de `Z>=0` não apaga a imagem (igual ao kitty); `ED 2/3`, `RIS` e sair da tela alternativa apagam as posições da tela correspondente. Linha que cai do histórico leva a posição junto.
 - Blocos recolhidos (`folds`): posição cuja linha está dentro de um bloco recolhido some junto com o texto e volta ao abrir. **Decisão minha.**
+- **Rolagem por margens** (DECSTBM com IL, DL, SU, SD, IND/RI dentro da região — como o neovim rola): posições dentro da região andam com o texto e são recortadas nas margens; o que sai da região some (não vai para o histórico). Critério de aceite inclui o **image.nvim** (decisão do usuário).
 - Reflow no resize: a posição segue a linha lógica de origem; tamanho em células fica fixo.
 - A tela alternativa tem lista própria (yazi usa a alternativa).
 - `Frame` ganha `Media []PlacementView` (só quando a lista visível muda): id, linha visível (pode ser negativa — parte acima do topo), col, w, h, kind, url, z, crop.
@@ -72,10 +73,11 @@ A rc.2 entregou mídia **flutuante** (visualização rápida, mini-player, tela 
 
 ### 4. Vídeo na saída (#44) e HTML (#41)
 
-- `glz video -i <arquivo|pasta|link>`: posição `video`, largura do texto, 12 linhas (`--rows N`). `<video>` local pela rota de mídia; YouTube pelo player oficial (mesma regra da TV). Controles no hover: ▶⏸, barra, som, ⇱. Só um toca por vez na janela; pausa ao sair da tela pela rolagem. ⇱ manda para a TV no mesmo ponto e a posição vira um quadro "tocando na TV".
+- `glz video -i <arquivo|pasta|link>`: posição `video`, largura do texto, 12 linhas (`--rows N`). `<video>` local pela rota de mídia; YouTube pelo player oficial (mesma regra da TV). Controles no hover: ▶⏸, barra, som, ⇱. Só um vídeo/áudio da saída toca por vez na janela; pausa ao sair da tela pela rolagem. Dar play num vídeo ou áudio da saída **pausa o mini-player** (música; rádio para) — não retoma sozinho (decisão do usuário). ⇱ manda para a TV no mesmo ponto e a posição vira um quadro "tocando na TV".
 - **mpv**: erro de decodificação (`MediaError` de formato/decodificação) mostra "não toca aqui" com **Abrir no mpv** se `mpv` estiver no PATH (checado no Go). `glz video --mpv x` abre direto. Nunca automático.
+- `glz audio -i <arquivo|link>`: posição `audio`, 1 linha na largura do texto: ▶⏸, nome, barra, tempo, som. Mesmos formatos do `glz play`; mesma regra de "um por vez" e de pausar o mini-player. Verbo `inline-audio`.
 - `glz html <arquivo>`: posição `html`, `<iframe sandbox="allow-scripts">` com o mesmo CSP dos painéis (sem rede; `img-src` só da própria rota), servido da rota de mídia. Arquivos relativos da mesma pasta (css/js/imagens) são servidos só se estiverem dentro da pasta do HTML. Altura `--rows N` (padrão 20). Tamanho máx. 16 MiB.
-- Todos os verbos novos mandam **caminho**, nunca conteúdo, então o OSC 7777 segue com 1 MiB. O verbo novo do OSC 7777 segue o formato existente (`glz=<senha>;<verbo>;<base64>`), verbos `inline-video`, `html`, `chart`, `chart-update`.
+- Todos os verbos novos mandam **caminho**, nunca conteúdo, então o OSC 7777 segue com 1 MiB. O verbo novo do OSC 7777 segue o formato existente (`glz=<senha>;<verbo>;<base64>`), verbos `inline-video`, `inline-audio`, `html`, `chart`, `chart-update`.
 
 ### 5. Player: fila e capa (#43)
 
@@ -89,7 +91,7 @@ A rc.2 entregou mídia **flutuante** (visualização rápida, mini-player, tela 
 ## Divisão em entregas
 
 1. Camada + iTerm2 + Sixel + Kitty (#38, #39, #40).
-2. HTML + vídeo na saída + mpv (#41, #44).
+2. HTML + vídeo e áudio na saída + mpv (#41, #44).
 3. `glz chart` (#42).
 4. Fila e capa + prévia no hover (#43, #45).
 
