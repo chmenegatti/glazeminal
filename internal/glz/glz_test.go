@@ -90,7 +90,7 @@ func TestShowErrors(t *testing.T) {
 func TestUsage(t *testing.T) {
 	for _, args := range [][]string{nil, {"tocar"}, {"show"}, {"play"}, {"play", "a", "b"}} {
 		var tty, out, errb bytes.Buffer
-		if code := Run(args, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 2 || errb.String() != "uso: glz show <arquivo|pasta> | glz play <pasta|arquivo> | glz radio [termo] | glz video <arquivo|pasta|link>\n" {
+		if code := Run(args, env("k"), ttyTo(&tty), &out, &errb, "v"); code != 2 || errb.String() != usage {
 			t.Fatalf("%v: %d %q", args, code, errb.String())
 		}
 	}
@@ -155,7 +155,7 @@ func TestRadio(t *testing.T) {
 func TestUsageNew(t *testing.T) {
 	var errb bytes.Buffer
 	if code := Run([]string{"tocar"}, env("k"), ttyTo(&bytes.Buffer{}), &bytes.Buffer{}, &errb, "v"); code != 2 ||
-		errb.String() != "uso: glz show <arquivo|pasta> | glz play <pasta|arquivo> | glz radio [termo] | glz video <arquivo|pasta|link>\n" {
+		errb.String() != usage {
 		t.Fatal(code, errb.String())
 	}
 }
@@ -188,5 +188,100 @@ func TestVideo(t *testing.T) {
 	var errb bytes.Buffer
 	if code := Run([]string{"show", "sem"}, env("k"), ttyTo(&bytes.Buffer{}), &bytes.Buffer{}, &errb, "v"); code != 1 || errb.String() != "glz: nenhuma imagem em sem\n" {
 		t.Fatal(code, errb.String())
+	}
+}
+
+func vseq(tok, verb, payload string) string {
+	return "\x1b]7777;glz=" + tok + ";" + verb + ";" + base64.StdEncoding.EncodeToString([]byte(payload)) + "\x1b\\"
+}
+
+func run(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	var tty, out, errb bytes.Buffer
+	code := Run(args, env("k"), ttyTo(&tty), &out, &errb, "v")
+	return code, tty.String(), errb.String()
+}
+
+func TestVideoInline(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "b.mp4"), nil, 0o644)
+	os.WriteFile(filepath.Join(d, "a.webm"), nil, 0o644)
+	t.Chdir(d)
+	if c, tty, e := run(t, "video", "-i", "--rows", "8", "b.mp4"); c != 0 || tty != vseq("k", "inline-video", `{"target":"`+filepath.Join(d, "b.mp4")+`","rows":8}`) {
+		t.Fatalf("%d %q %q", c, tty, e)
+	}
+	if c, tty, _ := run(t, "video", "-i", "."); c != 0 || tty != vseq("k", "inline-video", `{"target":"`+filepath.Join(d, "a.webm")+`","rows":0}`) {
+		t.Fatalf("pasta: %d %q", c, tty)
+	}
+}
+
+func TestVideoInlineLink(t *testing.T) {
+	if c, tty, _ := run(t, "video", "-i", "https://youtu.be/dQw4w9WgXcQ"); c != 0 || tty != vseq("k", "inline-video", `{"target":"https://youtu.be/dQw4w9WgXcQ","rows":0}`) {
+		t.Fatalf("%d %q", c, tty)
+	}
+	if c, _, e := run(t, "video", "-i", "https://ex.com/pagina"); c != 1 || !strings.HasPrefix(e, "glz: link não suportado: ") {
+		t.Fatalf("%d %q", c, e)
+	}
+}
+
+func TestVideoMpv(t *testing.T) {
+	d := t.TempDir()
+	p := filepath.Join(d, "v.mkv")
+	os.WriteFile(p, nil, 0o644)
+	if c, tty, e := run(t, "video", "--mpv", p); c != 0 || tty != vseq("k", "mpv", p) {
+		t.Fatalf("%d %q %q", c, tty, e)
+	}
+	if c, tty, _ := run(t, "video", "--mpv", "https://youtu.be/dQw4w9WgXcQ"); c != 0 || tty != vseq("k", "mpv", "https://youtu.be/dQw4w9WgXcQ") {
+		t.Fatalf("link: %d %q", c, tty)
+	}
+}
+
+func TestAudioInline(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "a.mp3"), nil, 0o644)
+	os.WriteFile(filepath.Join(d, "x.txt"), nil, 0o644)
+	t.Chdir(d)
+	if c, tty, _ := run(t, "audio", "-i", "a.mp3"); c != 0 || tty != vseq("k", "inline-audio", `{"target":"`+filepath.Join(d, "a.mp3")+`","rows":0}`) {
+		t.Fatalf("%d %q", c, tty)
+	}
+	if c, tty, _ := run(t, "audio", "-i", "https://ex.com/r.mp3"); c != 0 || tty != vseq("k", "inline-audio", `{"target":"https://ex.com/r.mp3","rows":0}`) {
+		t.Fatalf("link: %d %q", c, tty)
+	}
+	if c, _, e := run(t, "audio", "-i", "x.txt"); c != 1 || e != "glz: não é uma música: x.txt\n" {
+		t.Fatalf("%d %q", c, e)
+	}
+	if c, _, e := run(t, "audio", "a.mp3"); c != 2 || !strings.HasPrefix(e, "uso: ") {
+		t.Fatalf("sem -i: %d %q", c, e)
+	}
+}
+
+func TestHTML(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "p.html"), nil, 0o644)
+	os.WriteFile(filepath.Join(d, "x.txt"), nil, 0o644)
+	big := filepath.Join(d, "g.htm")
+	f, _ := os.Create(big)
+	f.Truncate(16<<20 + 1)
+	f.Close()
+	t.Chdir(d)
+	if c, tty, _ := run(t, "html", "p.html"); c != 0 || tty != vseq("k", "html", `{"target":"`+filepath.Join(d, "p.html")+`","rows":0}`) {
+		t.Fatalf("%d %q", c, tty)
+	}
+	if c, tty, _ := run(t, "html", "--rows", "30", "p.html"); c != 0 || !strings.Contains(tty, base64.StdEncoding.EncodeToString([]byte(`{"target":"`+filepath.Join(d, "p.html")+`","rows":30}`))) {
+		t.Fatalf("rows: %d %q", c, tty)
+	}
+	if c, _, e := run(t, "html", "x.txt"); c != 1 || e != "glz: não é uma página HTML: x.txt\n" {
+		t.Fatalf("%d %q", c, e)
+	}
+	if c, _, e := run(t, "html", "g.htm"); c != 1 || e != "glz: arquivo grande demais (máx. 16 MiB): g.htm\n" {
+		t.Fatalf("%d %q", c, e)
+	}
+}
+
+func TestRowsInvalid(t *testing.T) {
+	for _, r := range []string{"0", "201", "x"} {
+		if c, _, e := run(t, "html", "--rows", r, "p.html"); c != 2 || e != "glz: --rows vai de 1 a 200\n" {
+			t.Fatalf("%s: %d %q", r, c, e)
+		}
 	}
 }
