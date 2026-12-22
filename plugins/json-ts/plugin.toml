@@ -1,0 +1,13 @@
+api = 1
+name = "json-ts"
+version = "0.1.0"
+description = "JSON vira tipo TypeScript"
+category = "JSON e dados"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "JSON → TypeScript"
+entry = "panel/index.html"
+width = 560
+height = 480
