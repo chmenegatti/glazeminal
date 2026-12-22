@@ -6,7 +6,7 @@ var GlzJsonTs = (function () {
 
   function generate(json, root, useType) {
     var v;
-    try { v = JSON.parse(json); } catch (e) { return { error: GlzShape.parseError(e) }; }
+    try { v = JSON.parse(json); } catch (e) { return { error: GlzJsonErr.message(json, e) }; }
     root = GlzShape.pascal(root) || 'Root';
     var name = GlzShape.namer(), queue = [], blocks = [];
     name(root);

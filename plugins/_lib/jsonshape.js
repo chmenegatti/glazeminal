@@ -70,12 +70,6 @@ var GlzShape = (function () {
   // item de lista: Items → Item (simples, sem dicionário)
   function singular(name) { return name.length > 1 && /s$/.test(name) && !/ss$/.test(name) ? name.slice(0, -1) : name; }
 
-  // erro do JSON.parse com a posição, quando o motor diz
-  function parseError(e) {
-    var m = /position (\d+)/.exec(e.message), why = e.message.replace(/ in JSON at position.*$/, '').replace(/^JSON Parse error: /, '');
-    return m ? 'JSON, posição ' + m[1] + ': ' + why : 'JSON: ' + why;
-  }
-
   // nomes de tipo sem repetir: X, X2, X3…
   function namer() {
     var used = {};
@@ -87,5 +81,5 @@ var GlzShape = (function () {
     };
   }
 
-  return { infer: infer, merge: merge, words: words, pascal: pascal, singular: singular, parseError: parseError, namer: namer };
+  return { infer: infer, merge: merge, words: words, pascal: pascal, singular: singular, namer: namer };
 })();

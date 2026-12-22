@@ -6,7 +6,7 @@ var GlzJsonGo = (function () {
 
   function generate(json, root, inline) {
     var v;
-    try { v = JSON.parse(json); } catch (e) { return { error: GlzShape.parseError(e) }; }
+    try { v = JSON.parse(json); } catch (e) { return { error: GlzJsonErr.message(json, e) }; }
     root = GlzShape.pascal(root) || 'Root';
     var name = GlzShape.namer(), queue = [], blocks = [];
     name(root);
@@ -33,7 +33,7 @@ var GlzJsonGo = (function () {
         used[fname] = 1;
         var t = typeOf(f.shape, fname, depth + 1);
         if (f.nullable && /^(bool|int64|float64|string)$/.test(t)) t = '*' + t;
-        rows.push({ name: fname, type: t, tag: '`json:"' + f.key.replace(/(["\\])/g, '\\$1') + (f.optional ? ',omitempty' : '') + '"`' });
+        rows.push({ name: fname, type: t, tag: tag(f.key, f.optional) });
       });
       var out = [], i0 = 0;
       // blocos de linhas simples alinham entre si; campo de várias linhas quebra o bloco
@@ -58,6 +58,21 @@ var GlzJsonGo = (function () {
       blocks.push('type ' + q.name + ' ' + structBody(q.shape.fields, 0));
     }
     return { out: blocks.join('\n\n') + '\n' };
+  }
+
+  // nome que o encoding/json aceita numa tag (isValidTag do Go); o resto
+  // não tem como mapear: vira comentário
+  function validTag(k) {
+    if (!k) return false;
+    for (var it = k[Symbol.iterator](), c = it.next(); !c.done; c = it.next()) {
+      if (!/[\p{L}\p{N}]/u.test(c.value) && '!#$%&()*+-./:;<=>?@[]^_{|}~ '.indexOf(c.value) < 0) return false;
+    }
+    return true;
+  }
+  function tag(k, optional) {
+    if (k === '-') return '`json:"-,' + (optional ? 'omitempty' : '') + '"`';
+    if (!validTag(k)) return '// chave ' + JSON.stringify(k) + ' não cabe numa tag json';
+    return '`json:"' + k + (optional ? ',omitempty' : '') + '"`';
   }
 
   function pad(s, w) { while (s.length < w) s += ' '; return s; }

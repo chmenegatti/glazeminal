@@ -38,7 +38,7 @@ var GlzTomlJson = (function () {
       catch (e) { return { error: tomlError(e) }; }
     }
     var v;
-    try { v = JSON.parse(text); } catch (e) { return { error: 'JSON: ' + e.message }; }
+    try { v = JSON.parse(text); } catch (e) { return { error: GlzJsonErr.message(text, e) }; }
     if (v === null || typeof v !== 'object' || Array.isArray(v)) return { error: 'TOML precisa de um objeto na raiz' };
     var n = findNull(v, '');
     if (n) return { error: 'TOML não tem null (em ' + n + ')' };

@@ -54,7 +54,8 @@ var GlzKit = (function () {
     var input = document.getElementById('input'), out = document.getElementById('out'),
       note = document.getElementById('note'), last = '';
     function update() {
-      var r = run(input.value) || {};
+      var r;
+      try { r = run(input.value) || {}; } catch (e) { r = { error: String((e && e.message) || e) }; }
       showError(r.error || '');
       last = r.error ? '' : (r.out || '');
       out.textContent = last;

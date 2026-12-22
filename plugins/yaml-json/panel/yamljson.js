@@ -17,7 +17,7 @@ var GlzYamlJson = (function () {
       }
     }
     var v2;
-    try { v2 = JSON.parse(text); } catch (e) { return { error: 'JSON: ' + e.message }; }
+    try { v2 = JSON.parse(text); } catch (e) { return { error: GlzJsonErr.message(text, e) }; }
     return { out: jsyaml.dump(v2, { indent: indent, lineWidth: -1, noRefs: true }), dir: d };
   }
 
