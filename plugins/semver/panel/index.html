@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+<script src="glz.js"></script>
+<script src="kit.js"></script>
+<script src="semver.js"></script>
+</head>
+<body>
+<div class="toolbar">
+  <input id="input" class="grow" spellcheck="false" placeholder="versão: 1.4.2">
+</div>
+<div class="toolbar">
+  <input id="b" class="grow" spellcheck="false" placeholder="outra versão (1.10.0) ou faixa (^1.2, ~1.2.3, >=1 <2, 1.x || 2.x)">
+</div>
+<div id="err" class="err"></div>
+<pre id="out" class="out" style="flex:1;font-size:1.2em"></pre>
+<div class="toolbar foot">
+  <span id="note" class="muted grow"></span>
+  <button id="copy">Copiar</button>
+  <button id="paste" class="primary" title="Cola o resultado no prompt, sem Enter">Colar no prompt</button>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>
