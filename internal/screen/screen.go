@@ -32,6 +32,9 @@ type Options struct {
 	GlzToken string
 	// Gfx guarda as imagens da saída (iTerm2, Sixel, Kitty); nil = ignoradas
 	Gfx GfxStore
+	// Inline registra os arquivos de vídeo, áudio e HTML que o glz põe na
+	// saída (nil = verbos inline com arquivo ignorados).
+	Inline InlineStore
 }
 
 const maxClusters = 100_000

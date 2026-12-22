@@ -71,3 +71,13 @@ func TestEncodeFrameGfxCountsFit(t *testing.T) {
 		t.Fatalf("nrefs %d, len %d", n, len(b))
 	}
 }
+
+func TestEncodeFrameGfxKind(t *testing.T) {
+	f := &screen.Frame{Cols: 1, Rows: 1, Lines: []screen.FrameRow{{Cells: make([]screen.Cell, 1)}},
+		GfxDefs: []screen.GfxDef{{ID: 1, Key: "k", Kind: screen.GfxHTML, Stretch: true}}}
+	b := EncodeFrame(1, 1, f)
+	o := HeaderBytes + 10 + CellBytes + 2 + 4 + 2 + 1 + 10
+	if b[o] != 0x31 {
+		t.Fatalf("flags %#x", b[o])
+	}
+}

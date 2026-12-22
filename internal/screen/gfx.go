@@ -32,7 +32,8 @@ type GfxDef struct {
 	Key        string
 	Cols, Rows uint16
 	OffX, OffY uint8
-	Stretch    bool // estica para a caixa; senão cabe nela sem distorcer
+	Stretch    bool  // estica para a caixa; senão cabe nela sem distorcer
+	Kind       uint8 // GfxImage, GfxVideo, GfxAudio, GfxHTML
 	Z          int32
 }
 
@@ -249,7 +250,7 @@ func (s *Screen) cutGfx(l *Line, a, b int) {
 	changed := false
 	for _, r := range l.Gfx {
 		x0, x1 := int(r.X), int(r.X)+int(r.N)
-		if _, kitty := s.kgfx.defImg[r.ID]; kitty || b <= x0 || a >= x1 {
+		if _, kitty := s.kgfx.defImg[r.ID]; kitty || s.gfxDefs[r.ID].Kind != GfxImage || b <= x0 || a >= x1 {
 			out = append(out, r)
 			continue
 		}
