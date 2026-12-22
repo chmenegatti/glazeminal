@@ -1,0 +1,13 @@
+api = 1
+name = "color"
+version = "0.1.0"
+description = "Cores: hex ↔ rgb ↔ hsl, com amostra"
+category = "Outros"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Cor"
+entry = "panel/index.html"
+width = 420
+height = 340

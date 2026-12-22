@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+<script src="glz.js"></script>
+<script src="kit.js"></script>
+<script src="rows.js"></script>
+<script src="color.js"></script>
+</head>
+<body>
+<div class="toolbar">
+  <input id="input" class="grow" spellcheck="false" placeholder="#ff8800, rgb(255 136 0), hsl(32 100% 50%) ou tomato">
+</div>
+<div id="err" class="err"></div>
+<div style="display:flex;gap:8px;padding:6px;flex:1;min-height:0">
+  <div style="width:96px;height:96px;border-radius:6px;flex:none;background:repeating-conic-gradient(#999 0 25%, #ddd 0 50%) 0 0/16px 16px;overflow:hidden">
+    <div id="swatch" style="width:100%;height:100%"></div>
+  </div>
+  <div style="flex:1;min-width:0;overflow:auto"><table id="table" class="grid"></table></div>
+</div>
+<div class="toolbar foot">
+  <span id="note" class="muted grow"></span>
+  <button id="paste" class="primary" title="Cola o hex no prompt, sem Enter">Colar no prompt</button>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>
