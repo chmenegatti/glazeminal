@@ -6,7 +6,7 @@ import { $, boot, lib, type } from './load';
 
 type D = { header: Record<string, unknown>; payload: Record<string, unknown>; times: { name: string; date: string; rel: string }[]; expired: boolean };
 const J = lib<{ decode(t: string, now?: number): D | { error: string }; verify(d: D, secret: string, b64: boolean): string }>(
-  'jwt', 'jwt.js', 'GlzJwt', ['bytes.js', 'hash.js']);
+  'jwt', 'jwt.js', 'GlzJwt', ['bytes.js', 'hash.js', 'time.js']);
 
 const IO = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
 const b64u = (s: string | Buffer) => Buffer.from(s).toString('base64url');
