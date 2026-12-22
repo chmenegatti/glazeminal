@@ -39,9 +39,9 @@ export function fakeGlz(sel: string) {
       get: vi.fn((k: string) => Promise.resolve(store[k] ?? null)),
       set: vi.fn((k: string, v: unknown) => { store[k] = v; return Promise.resolve(null); }),
     },
-    copy: vi.fn(() => Promise.resolve(null)),
-    paste: vi.fn(() => Promise.resolve(null)),
-    toast: vi.fn(() => Promise.resolve(null)),
+    copy: vi.fn((_text: string) => Promise.resolve(null)),
+    paste: vi.fn((_text: string) => Promise.resolve(null)),
+    toast: vi.fn((_text: string) => Promise.resolve(null)),
     close: vi.fn(() => Promise.resolve(null)),
   };
   return { on, store, glz };
