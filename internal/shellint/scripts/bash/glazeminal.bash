@@ -67,6 +67,8 @@ if [[ $- == *i* && -z "$__glz_loaded" ]]; then
 		PROMPT_COMMAND=$'__glz_start\n'"$PROMPT_COMMAND"$'\n__glz_end'
 	fi
 	# PS0 sai depois de ler a linha e antes de executar (sem \[ \]: o
-	# readline não processa PS0)
-	PS0="${PS0}\e]133;C;glz=${__glz_token}\a"
+	# readline não processa PS0). ESC e BEL de verdade, não \e e \a: um PS0
+	# do usuário que termina em barra (o vte.sh termina em ESC \) comeria o
+	# \e e a marca sairia crua na tela.
+	PS0="${PS0}"$'\e]133;C;glz='"${__glz_token}"$'\a'
 fi

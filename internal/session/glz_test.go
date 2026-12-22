@@ -49,6 +49,16 @@ func TestGlzEnv(t *testing.T) {
 	}
 }
 
+// Aberto de dentro de um terminal VTE (GNOME Terminal, Console), o
+// VTE_VERSION herdado ligava o vte.sh do Ubuntu: título user@host e marcas
+// próprias num terminal que não é o VTE.
+func TestChildEnvDropsVTE(t *testing.T) {
+	env := childEnv([]string{"VTE_VERSION=7600", "HOME=/h"}, "")
+	if slices.ContainsFunc(env, func(e string) bool { return strings.HasPrefix(e, "VTE_VERSION=") }) {
+		t.Fatalf("%v", env)
+	}
+}
+
 func TestOpenImageGoesToShowImage(t *testing.T) {
 	k, o, sh := newSink(), &opens{}, &shows{}
 	dir := t.TempDir()
