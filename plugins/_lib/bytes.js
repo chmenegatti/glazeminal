@@ -42,5 +42,21 @@ var GlzBytes = (function () {
     return b;
   }
 
-  return { utf8: utf8, text: text, toHex: toHex, fromHex: fromHex, toB64: toB64, fromB64: fromB64 };
+  // 00000000: 4865 6c6c …  Hello… (16 bytes por linha)
+  function dump(b) {
+    var lines = [];
+    for (var off = 0; off < b.length; off += 16) {
+      var row = b.subarray(off, off + 16), hex = '', asc = '';
+      for (var i = 0; i < row.length; i++) {
+        hex += (row[i] < 16 ? '0' : '') + row[i].toString(16) + (i % 2 && i < 15 ? ' ' : '');
+        asc += row[i] >= 0x20 && row[i] < 0x7f ? String.fromCharCode(row[i]) : '.';
+      }
+      var o = off.toString(16);
+      lines.push('00000000'.slice(o.length) + o + ': ' + pad(hex.replace(/ $/, ''), 39) + '  ' + asc);
+    }
+    return lines.join('\n');
+  }
+  function pad(s, w) { while (s.length < w) s += ' '; return s; }
+
+  return { utf8: utf8, text: text, toHex: toHex, fromHex: fromHex, toB64: toB64, fromB64: fromB64, dump: dump };
 })();
