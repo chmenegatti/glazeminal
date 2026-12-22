@@ -1,0 +1,13 @@
+api = 1
+name = "http-status"
+version = "0.1.0"
+description = "Código HTTP: nome e significado"
+category = "Analisar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "HTTP status"
+entry = "panel/index.html"
+width = 560
+height = 460
