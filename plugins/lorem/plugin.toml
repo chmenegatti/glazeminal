@@ -1,0 +1,13 @@
+api = 1
+name = "lorem"
+version = "0.1.0"
+description = "Lorem ipsum em parágrafos, frases ou palavras"
+category = "Gerar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Lorem ipsum"
+entry = "panel/index.html"
+width = 520
+height = 380
