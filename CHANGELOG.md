@@ -4,7 +4,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ## [Não lançado]
 
+## [0.1.0] — 2026-12-22
+
+Primeira versão estável. Abaixo, o que veio depois da rc.2; o resto está nas seções das versões de teste.
+
 ### Adicionado
+- **Site** em https://www.cesarmenegatti.com/glazeminal/ (pasta `site/`, publicado pelo GitHub Pages).
 - **Plugins (primeira parte)**: plugins WebAssembly pelo Extism, sem rede nem arquivos, com tempo e memória limitados e permissão pedida numa caixa antes de rodar. Pontos de extensão: links na saída (sublinham, Ctrl+clique, hints e menu) e comandos na paleta. Dois plugins no repositório: `links` (regras `padrão → URL` no `[plugin.links]`) e `fmt` (JSON, JWT, timestamp e base64 da seleção). `make install-plugins` instala; ver `docs/plugins.md`.
 - **Painel de plugin**: com `[panel]` e a permissão `ui.panel`, o plugin ganha uma janela HTML própria por cima do terminal (arrasta, redimensiona, lembra posição), num iframe isolado (sandbox, CSP sem rede) que só fala com o terminal pela API `glz`. Permissões novas `storage` (dados próprios, até 1 MiB) e `pane.write` (colar no terminal, em destaque na caixa). O `fmt` ganhou **Ver JSON** e **Ver JWT** (árvore com busca, caminho no estilo do `jq`, datas do JWT em hora local) e chegou o plugin **snippets** (comandos guardados com busca e tags; colam no prompt sem Enter). A janela só navega para o próprio terminal e para o player do YouTube.
 - **Catálogo de plugins**: os plugins vêm dentro do Glazeminal; **Instalar plugin**, **Atualizar plugin** e **Desinstalar plugin** na paleta (dados do plugin ficam ao desinstalar; plugin seu, sem a marca `.catalog`, nunca é tocado). Plugin pode ser só de painel, sem `.wasm`. Os painéis recebem as 16 cores ANSI do tema. Plugin novo **jq**: filtros jq (gojq) sobre a seleção, com resultado colorido enquanto você digita, `-r`/`-c`/`-s`, histórico e cópia do comando `jq` equivalente.
@@ -12,6 +17,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - **Mais 12 plugins no catálogo**: `regex` (casamentos e grupos), `cron` (explica e mostra as próximas), `cidr` (IPv4 e IPv6), `chmod`, `http-status`, `semver` (faixas do npm), `diff`, `case`, `count`, `lines`, `color` e `base-conv`. O catálogo fica com 33 plugins.
 - **Imagens na saída**: os protocolos do iTerm2 (OSC 1337), Sixel e Kitty (inclusive placeholders Unicode) mostram imagens presas às linhas, que rolam com o texto, com o histórico e com a rolagem de uma região (neovim), somem com `clear` e acompanham o redimensionamento. Funciona com yazi, chafa, timg e image.nvim. O terminal informa o tamanho da célula em pixels (`CSI 14/16 t` e o tamanho do PTY). Ver `docs/midia.md`.
 - **Vídeo, áudio e HTML na saída**: `glz video -i` (arquivo, pasta, YouTube ou link direto), `glz audio -i` (barra de 1 linha) e `glz html` (página isolada, sem rede, só com os arquivos da pasta) põem a mídia no meio da saída, presa às linhas. Um toca por vez e o play pausa o mini-player; ⇱ manda o vídeo para a TV no mesmo ponto; vídeo que não toca oferece **Abrir no mpv**, e `glz video --mpv` abre direto.
+
+### Corrigido
+- Bash aberto de dentro de um terminal VTE (GNOME Terminal, Console): a marca do shell integration saía crua na tela (`e]133;C;glz=…`), porque o `vte.sh` do Ubuntu deixa o `PS0` terminando em barra. O `VTE_VERSION` herdado também não vai mais ao shell.
+- A caixa de permissão de plugin ficava embaixo do mini-player, e o botão **Permitir** não recebia o clique.
 
 ## [0.1.0-rc.2] — 2026-12-17
 
