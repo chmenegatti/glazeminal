@@ -13,6 +13,8 @@ export interface UIConfig {
   accent?: number;
   /** as 16 cores ANSI do tema (painéis de plugin) */
   ansi?: number[];
+  /** mpv no PATH: vídeos da saída que não tocam oferecem Abrir no mpv */
+  mpv?: boolean;
 }
 
 export function fontSpec(c: UIConfig): FontSpec {

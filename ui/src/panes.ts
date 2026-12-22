@@ -559,6 +559,7 @@ export class Panes {
     for (const [id, e] of this.entries) {
       if (alive.has(id)) continue;
       e.detach();
+      e.gfx.clear(); // vídeo da saída para junto com o painel
       e.view.renderer.destroy();
       e.div.remove();
       this.entries.delete(id);
@@ -612,7 +613,7 @@ export class Panes {
     chips.className = 'chips';
     chips.style.left = `${GUTTER}px`;
     div.append(gutter, canvas, chips);
-    const gfx = new GfxLayer(div, (k) => `gfx/${encodeURIComponent(k)}`);
+    const gfx = new GfxLayer(div, (k) => `gfx/${encodeURIComponent(k)}`, { send: (m) => this.ctx.send(m), mpv: () => this.config?.mpv === true });
     const [back, front] = gfx.elements();
     for (const l of [back, front]) Object.assign(l.style, { left: `${GUTTER}px`, width: `calc(100% - ${GUTTER}px)` });
     div.insertBefore(back, canvas); // atrás do texto (z<0); a da frente fica depois do canvas
