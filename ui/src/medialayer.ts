@@ -42,7 +42,8 @@ export function inlineKey(key: string): string {
 
 /** nome para mostrar: o do arquivo (sem extensão) ou o fim do link */
 function inlineName(key: string): string {
-  let n = key.startsWith('url:') ? decodeURIComponent(key.slice(4).split(/[?#]/)[0].split('/').pop() ?? '')
+  const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+  let n = key.startsWith('url:') ? safeDecode(key.slice(4).split(/[?#]/)[0].split('/').pop() ?? '')
     : key.includes('#') ? key.slice(key.indexOf('#') + 1) : '';
   const dot = n.lastIndexOf('.');
   if (dot > 0) n = n.slice(0, dot);
@@ -83,6 +84,8 @@ export class MediaItem implements Playable {
     if (def.kind === KIND_HTML) {
       const f = document.createElement('iframe');
       f.setAttribute('sandbox', 'allow-scripts');
+      // sem referrer: a URL da janela leva o token mestre (document.referrer)
+      f.setAttribute('referrerpolicy', 'no-referrer');
       f.setAttribute('src', inlineSrc(k));
       f.title = 'página';
       this.el.append(f);
