@@ -360,6 +360,9 @@ func (s *Screen) printCell(ch rune, cluster uint32, w int) {
 		c.Attr |= WideHead
 	}
 	l.Cells[s.cur.x] = c
+	if len(l.Gfx) > 0 {
+		s.cutGfx(l, s.cur.x, s.cur.x+w)
+	}
 	if w == 2 {
 		t := c
 		t.Ch, t.Cluster = 0, 0
@@ -412,6 +415,9 @@ func (s *Screen) printASCII(b []byte) {
 		for i, ch := range b[:n] {
 			c.Ch = rune(ch)
 			cells[i] = c
+		}
+		if len(l.Gfx) > 0 {
+			s.cutGfx(l, x, x+n)
 		}
 		s.mark(s.cur.y)
 		s.lastX, s.lastY, s.lastOK = x+n-1, s.cur.y, true
@@ -509,6 +515,7 @@ func (s *Screen) insertBlank(n int) {
 	for i := x; i < x+n; i++ {
 		l.Cells[i] = s.blank()
 	}
+	s.cutGfx(l, x, s.cols) // o texto andou: a imagem não acompanha
 	if t := &l.Cells[s.cols-1]; t.Attr&WideHead != 0 {
 		*t = s.blankKeep(*t)
 	}
@@ -597,6 +604,7 @@ func (s *Screen) eraseRect(x0, y0, x1, y1 int) {
 		s.fixWide(l, a)
 		s.fixWide(l, b-1)
 		l.clear(a, b, s.cur.pen.BG)
+		s.cutGfx(l, a, b)
 		if b == s.cols {
 			l.Wrapped = false
 			l.WidePad = false
