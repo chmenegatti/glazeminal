@@ -109,6 +109,9 @@ func (s *Screen) placeholderRefs(cells []Cell, f *Frame) []GfxRef {
 			run.N++
 			continue
 		}
+		if len(out) >= maxGfxPerLine {
+			break
+		}
 		out = append(out, GfxRef{ID: def, Row: uint16(p.row), X: uint16(x), C0: uint16(p.col), N: 1})
 		run, runImg = &out[len(out)-1], img
 		s.noteDef(def, f)

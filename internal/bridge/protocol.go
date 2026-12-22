@@ -82,6 +82,7 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 	for _, l := range f.Lines {
 		nrefs += len(l.Gfx)
 	}
+	nrefs = min(nrefs, 0xffff) // contadores u16 (o screen já limita bem abaixo)
 	gfx := nrefs > 0 || len(f.GfxDefs) > 0
 	if gfx {
 		flags |= 16
@@ -137,8 +138,9 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 
 func appendGfx(b []byte, f *screen.Frame, nrefs int) []byte {
 	le := binary.LittleEndian
-	b = le.AppendUint16(b, uint16(len(f.GfxDefs)))
-	for _, d := range f.GfxDefs {
+	defs := f.GfxDefs[:min(len(f.GfxDefs), 0xffff)]
+	b = le.AppendUint16(b, uint16(len(defs)))
+	for _, d := range defs {
 		k := clamp16(d.Key)
 		b = le.AppendUint32(b, d.ID)
 		b = le.AppendUint16(b, uint16(len(k)))
@@ -151,6 +153,10 @@ func appendGfx(b []byte, f *screen.Frame, nrefs int) []byte {
 	b = le.AppendUint16(b, uint16(nrefs))
 	for _, l := range f.Lines {
 		for _, r := range l.Gfx {
+			if nrefs == 0 {
+				return b
+			}
+			nrefs--
 			b = le.AppendUint16(b, uint16(l.Y))
 			b = le.AppendUint32(b, r.ID)
 			b = le.AppendUint16(b, r.Row)

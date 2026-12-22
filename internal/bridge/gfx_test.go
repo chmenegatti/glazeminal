@@ -56,3 +56,18 @@ func TestEncodeFrameGfx(t *testing.T) {
 		t.Fatal("bit sem gfx")
 	}
 }
+
+func TestEncodeFrameGfxCountsFit(t *testing.T) {
+	refs := make([]screen.GfxRef, 70000)
+	for i := range refs {
+		refs[i] = screen.GfxRef{ID: 1, N: 1}
+	}
+	f := &screen.Frame{Cols: 1, Rows: 1, Lines: []screen.FrameRow{{Cells: make([]screen.Cell, 1), Gfx: refs}},
+		GfxDefs: []screen.GfxDef{{ID: 1, Key: "k"}}}
+	b := EncodeFrame(1, 1, f)
+	o := HeaderBytes + 10 + CellBytes + 2 + 4 + 2 + 1 + 10
+	n := int(binary.LittleEndian.Uint16(b[o:]))
+	if n != 0xffff || len(b) != o+2+n*14 {
+		t.Fatalf("nrefs %d, len %d", n, len(b))
+	}
+}

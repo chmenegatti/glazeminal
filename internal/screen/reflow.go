@@ -57,7 +57,7 @@ func cropLines(lines []*Line, oldCols, cols, rows int) []*Line {
 			if t := &cells[cols-1]; t.Attr&WideHead != 0 {
 				*t = Cell{Ch: ' ', BG: t.BG}
 			}
-			out[y] = &Line{Cells: cells, Gfx: clipGfx(l.Gfx, cols)}
+			out[y] = &Line{Cells: cells, Gfx: l.Gfx}
 		} else {
 			out[y] = newLine(cols, 0)
 		}
@@ -180,7 +180,7 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	for li, lg := range logs {
 		l := newLine(cols, 0)
 		l.Prompt, l.Cmd, l.Exit, l.Output = lg.prompt, lg.cmd, lg.exit, lg.output
-		l.Gfx = clipGfx(lg.gfx, cols)
+		l.Gfx = lg.gfx
 		x := 0
 		for ci := 0; ci < len(lg.cells); ci++ {
 			c := lg.cells[ci]
@@ -252,7 +252,8 @@ func lineBlank(l *Line) bool {
 	return true
 }
 
-// clipGfx corta as fatias na largura cols (as que começam fora somem).
+// clipGfx devolve uma cópia das fatias cortadas na largura cols (as que
+// começam fora somem). Só para o frame: as linhas guardam a largura inteira.
 func clipGfx(refs []GfxRef, cols int) []GfxRef {
 	var out []GfxRef
 	for _, r := range refs {

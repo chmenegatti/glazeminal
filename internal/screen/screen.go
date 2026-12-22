@@ -141,6 +141,8 @@ type Screen struct {
 	gfxNext      uint32            // último id de posição
 	gfxDefs      map[uint32]GfxDef // posições conhecidas
 	gfxSent      map[uint32]bool   // definições que o front já recebeu
+	gfxPruneAt   int               // tamanho de gfxDefs que dispara a próxima poda
+	gfxPrunes    int               // podas feitas (testes)
 	iterm        itermState        // OSC 1337 MultipartFile em andamento
 	kgfx         kittyState        // imagens do protocolo do kitty (kittygfx.go)
 }

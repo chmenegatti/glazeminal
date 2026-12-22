@@ -267,3 +267,31 @@ func TestDA1HasSixel(t *testing.T) {
 		t.Fatalf("%q", out)
 	}
 }
+
+func TestGfxReflowNarrowThenWide(t *testing.T) {
+	s, _ := gfxScreen(20, 6)
+	place(s, 15, 2, gfxCursorBelow)
+	s.Resize(10, 6)
+	if g := gfxRows(s); g[0][0].N != 10 {
+		t.Fatalf("estreito: %v", g)
+	}
+	s.Resize(20, 6)
+	for _, r := range gfxRows(s) {
+		if r[0].N != 15 {
+			t.Fatalf("largura não voltou: %v", r)
+		}
+	}
+	s.Write([]byte("\x1b[?1049h"))
+	place(s, 15, 1, gfxCursorBelow)
+	s.Resize(10, 6)
+	s.Resize(20, 6)
+	g := gfxRows(s)
+	if len(g) != 1 {
+		t.Fatalf("alternativa: %v", g)
+	}
+	for _, r := range g {
+		if r[0].N != 15 {
+			t.Fatalf("alternativa: %v", g)
+		}
+	}
+}
