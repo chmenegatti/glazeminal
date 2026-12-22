@@ -1,0 +1,13 @@
+api = 1
+name = "count"
+version = "0.1.0"
+description = "Conta caracteres, palavras, linhas e bytes"
+category = "Texto"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Contar"
+entry = "panel/index.html"
+width = 440
+height = 380
