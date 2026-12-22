@@ -394,7 +394,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 .player.resizing .pl-screen iframe, .player.resizing .pl-video { pointer-events: none; }
 
 /* plugin pedindo para rodar (permissões) */
-.plugin-consent { position: fixed; right: 12px; bottom: 12px; width: 340px; padding: 12px 14px; z-index: 11;
+.plugin-consent { position: fixed; right: 12px; bottom: 12px; width: 340px; padding: 12px 14px; z-index: 70; /* acima do player e da visualização */
   background: #22262e; color: #dfe3ea; border: 1px solid #4a5263; border-radius: 8px;
   font: 13px/1.45 system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
 .plugin-consent .pc-perms { margin: 6px 0 10px; color: #aab2c0; }
