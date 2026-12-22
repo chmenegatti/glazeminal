@@ -97,7 +97,7 @@ describe('cidr', () => {
     expect(rows('fe80::1:0:0:1/127').Rede).toBe('fe80::1:0:0:0/127');
     expect(rows('::/0').Rede).toBe('::/0');
     expect(rows('2001:0:0:1:0:0:0:1').Rede).toBe('2001:0:0:1::1/128');
-    expect(rows('::ffff:10.0.0.1').Rede).toBe('::ffff:a00:1/128');
+    expect(rows('::ffff:10.0.0.1').Rede).toBe('::ffff:10.0.0.1/128');
     expect(Ci.info('1::2::3')).toEqual({ error: 'IPv6 inválido' });
     expect(Ci.info('::/129')).toEqual({ error: 'prefixo fora de 0–128' });
   });

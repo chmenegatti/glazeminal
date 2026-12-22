@@ -9,12 +9,12 @@
 </head>
 <body>
 <div class="toolbar">
-  <select id="mode"><option value="enc">Codificar</option><option value="dec">Decodificar</option></select>
+  <select id="mode" aria-label="Sentido"><option value="enc">Codificar</option><option value="dec">Decodificar</option></select>
   <label class="opt" title="Mantém : / ? &amp; = (encodeURI)"><input id="whole" type="checkbox">URL inteira</label>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <main class="io">
-  <textarea id="input" spellcheck="false" placeholder="Cole o texto aqui (ou selecione no terminal antes de abrir)"></textarea>
+  <textarea aria-label="Cole o texto aqui (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Cole o texto aqui (ou selecione no terminal antes de abrir)"></textarea>
   <pre id="out" class="out"></pre>
 </main>
 <div class="parts"><table id="parts" class="grid"></table></div>

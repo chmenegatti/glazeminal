@@ -61,6 +61,16 @@ describe('plugins só de painel do catálogo', () => {
         }
       });
 
+      it('acessível: todo campo tem nome e o erro é anunciado', () => {
+        boot(n, '');
+        for (const e of Array.from(document.querySelectorAll('input, textarea, select'))) {
+          const named = e.getAttribute('aria-label') || e.closest('label') || (e.id && document.querySelector(`label[for="${e.id}"]`));
+          expect(named, `${n}: #${e.id || e.tagName} sem nome`).toBeTruthy();
+        }
+        const err = document.getElementById('err');
+        if (err) expect(err.getAttribute('role'), `${n}: #err`).toBe('alert');
+      });
+
       it('abre com a seleção (ou já gerando)', async () => {
         const { on } = boot(n, 'abc');
         on.open(null);

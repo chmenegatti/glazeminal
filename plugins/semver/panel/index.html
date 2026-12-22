@@ -9,12 +9,12 @@
 </head>
 <body>
 <div class="toolbar">
-  <input id="input" class="grow" spellcheck="false" placeholder="versão: 1.4.2">
+  <input aria-label="versão: 1.4.2" id="input" class="grow" spellcheck="false" placeholder="versão: 1.4.2">
 </div>
 <div class="toolbar">
-  <input id="b" class="grow" spellcheck="false" placeholder="outra versão (1.10.0) ou faixa (^1.2, ~1.2.3, >=1 <2, 1.x || 2.x)">
+  <input id="b" aria-label="Outra versão ou faixa" class="grow" spellcheck="false" placeholder="outra versão (1.10.0) ou faixa (^1.2, ~1.2.3, >=1 <2, 1.x || 2.x)">
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <pre id="out" class="out" style="flex:1;font-size:1.2em"></pre>
 <div class="toolbar foot">
   <span id="note" class="muted grow"></span>

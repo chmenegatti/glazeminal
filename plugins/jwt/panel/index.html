@@ -12,14 +12,14 @@
 <script src="jwt.js"></script>
 </head>
 <body>
-<textarea id="input" spellcheck="false" placeholder="Cole o JWT aqui (ou selecione no terminal antes de abrir)"></textarea>
-<div id="err" class="err"></div>
+<textarea aria-label="Cole o JWT aqui (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Cole o JWT aqui (ou selecione no terminal antes de abrir)"></textarea>
+<div id="err" class="err" role="alert"></div>
 <main>
   <section><h2>Cabeçalho</h2><pre id="header" class="out"></pre></section>
   <section><h2>Payload</h2><pre id="payload" class="out"></pre><ul id="times"></ul></section>
 </main>
 <div class="toolbar">
-  <input id="secret" class="grow" type="password" placeholder="Segredo HS256/384/512 para conferir (não é guardado)" autocomplete="off" spellcheck="false">
+  <input aria-label="Segredo HS256/384/512 para conferir (não é guardado)" id="secret" class="grow" type="password" placeholder="Segredo HS256/384/512 para conferir (não é guardado)" autocomplete="off" spellcheck="false">
   <label class="opt"><input id="b64" type="checkbox">em base64</label>
   <span id="verdict"></span>
 </div>

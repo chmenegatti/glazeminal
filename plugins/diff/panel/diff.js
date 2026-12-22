@@ -60,7 +60,7 @@ var GlzDiff = (function () {
     var h = 0;
     while (h < changes.length) {
       var start = Math.max(0, changes[h] - ctx), end = changes[h];
-      while (h + 1 < changes.length && changes[h + 1] - end <= 2 * ctx) end = changes[++h];
+      while (h + 1 < changes.length && changes[h + 1] - end <= 2 * ctx + 1) end = changes[++h];
       end = Math.min(ops.length - 1, end + ctx);
       h++;
       var la = 0, lb = 0, body = '';

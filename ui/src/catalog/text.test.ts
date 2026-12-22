@@ -83,9 +83,9 @@ describe('count', () => {
   const m = (s: string) => Object.fromEntries(Co.count(s).map((r) => [r.label, r.value]));
   it('caracteres por grafema, palavras, linhas e bytes', () => {
     expect(m('olá mundo\nsegunda-feira 👍🏽\n')).toEqual({
-      Caracteres: '26', 'Code points': '27', Palavras: '3', Linhas: '2', 'Bytes (UTF-8)': '34', 'Sem espaços': '22',
+      Caracteres: '26', 'Pontos de código': '27', Palavras: '3', Linhas: '2', 'Bytes (UTF-8)': '34', 'Sem espaços': '22',
     });
-    expect(m('')).toEqual({ Caracteres: '0', 'Code points': '0', Palavras: '0', Linhas: '0', 'Bytes (UTF-8)': '0', 'Sem espaços': '0' });
+    expect(m('')).toEqual({ Caracteres: '0', 'Pontos de código': '0', Palavras: '0', Linhas: '0', 'Bytes (UTF-8)': '0', 'Sem espaços': '0' });
     expect(m('e\u0301').Caracteres).toBe('1');
     expect(m('a\nb').Linhas).toBe('2');
   });

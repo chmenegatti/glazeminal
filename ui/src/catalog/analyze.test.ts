@@ -21,7 +21,7 @@ describe('regex', () => {
   });
 
   it('aceita /expressão/flags colado', () => {
-    expect(Re.parse('/a+b/gi', '')).toEqual({ source: 'a+b', flags: 'i' });
+    expect(Re.parse('/a+b/gi', '')).toEqual({ source: 'a+b', flags: 'i', literal: true });
     expect(Re.parse('a/b', 'm')).toEqual({ source: 'a/b', flags: 'm' });
     expect((Re.run('/A/i', '', 'aa') as { matches: Match[] }).matches).toHaveLength(2);
   });

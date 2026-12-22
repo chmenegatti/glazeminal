@@ -18,7 +18,7 @@ var GlzCount = (function () {
     var fmt = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
     return [
       { label: 'Caracteres', value: fmt(g.length) },
-      { label: 'Code points', value: fmt(Array.from(s).length) },
+      { label: 'Pontos de código', value: fmt(Array.from(s).length) },
       { label: 'Palavras', value: fmt(words.length) },
       { label: 'Linhas', value: fmt(lines) },
       { label: 'Bytes (UTF-8)', value: fmt(new TextEncoder().encode(s).length) },

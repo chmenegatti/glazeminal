@@ -11,16 +11,16 @@
 </head>
 <body>
 <div class="toolbar">
-  <select id="dir" title="Sentido">
+  <select aria-label="Sentido" id="dir" title="Sentido">
     <option value="auto">Automático</option>
     <option value="t2j">TOML → JSON</option>
     <option value="j2t">JSON → TOML</option>
   </select>
   <label class="opt">Recuo <select id="indent"><option>2</option><option>4</option></select></label>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <main class="io">
-  <textarea id="input" spellcheck="false" placeholder="Cole TOML ou JSON aqui (ou selecione no terminal antes de abrir)"></textarea>
+  <textarea aria-label="Cole TOML ou JSON aqui (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Cole TOML ou JSON aqui (ou selecione no terminal antes de abrir)"></textarea>
   <pre id="out" class="out"></pre>
 </main>
 <div class="toolbar foot">

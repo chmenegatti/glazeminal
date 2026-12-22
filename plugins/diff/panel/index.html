@@ -10,10 +10,10 @@
 </head>
 <body>
 <div class="two">
-  <textarea id="input" spellcheck="false" placeholder="Texto A (a seleção do terminal entra aqui)"></textarea>
-  <textarea id="input2" spellcheck="false" placeholder="Texto B (cole aqui)"></textarea>
+  <textarea aria-label="Texto A (a seleção do terminal entra aqui)" id="input" spellcheck="false" placeholder="Texto A (a seleção do terminal entra aqui)"></textarea>
+  <textarea aria-label="Texto B (cole aqui)" id="input2" spellcheck="false" placeholder="Texto B (cole aqui)"></textarea>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <pre id="out" class="out"></pre>
 <div class="toolbar foot">
   <span id="note" class="muted grow"></span>

@@ -19,9 +19,9 @@
   </select></label>
   <label class="opt"><input id="header" type="checkbox" checked>Primeira linha é cabeçalho</label>
 </div>
-<div id="err" class="err"></div>
+<div id="err" class="err" role="alert"></div>
 <main class="io">
-  <textarea id="input" spellcheck="false" placeholder="Cole CSV ou TSV aqui (ou selecione no terminal antes de abrir)"></textarea>
+  <textarea aria-label="Cole CSV ou TSV aqui (ou selecione no terminal antes de abrir)" id="input" spellcheck="false" placeholder="Cole CSV ou TSV aqui (ou selecione no terminal antes de abrir)"></textarea>
   <div class="wrap"><table id="table" class="grid"></table></div>
 </main>
 <div class="toolbar foot">

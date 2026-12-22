@@ -3,7 +3,8 @@ var GlzSemver = (function () {
   'use strict';
   var ID = '(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)';
   var FULL = new RegExp('^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-(' + ID + '(?:\\.' + ID + ')*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$');
-  var PART = new RegExp('^(\\d+|[xX*])(?:\\.(\\d+|[xX*]))?(?:\\.(\\d+|[xX*]))?(?:-(' + ID + '(?:\\.' + ID + ')*))?(?:\\+[0-9a-zA-Z.-]+)?$');
+  var NUM = '(0|[1-9]\\d*|[xX*])';
+  var PART = new RegExp('^' + NUM + '(?:\\.' + NUM + ')?(?:\\.' + NUM + ')?(?:-(' + ID + '(?:\\.' + ID + ')*))?(?:\\+[0-9a-zA-Z.-]+)?$');
 
   // {M, m, p, pre: [...], build} ou null; aceita v ou = na frente
   function parse(v) {
@@ -42,12 +43,22 @@ var GlzSemver = (function () {
   // limite que o próprio código cria (X.Y.Z-0): não libera pré-lançamento
   function syn(M, m, p) { var v = ver(M, m, p, ['0']); v.synth = true; return v; }
   function c(op, v) { return { op: op, v: v }; }
+  // versão parcial do PART; null se vier número depois de coringa (x.1.2)
+  function partial(s) {
+    var x = PART.exec(s), wild = false;
+    if (!x) return null;
+    for (var i = 1; i <= 3 && x[i] !== undefined; i++) {
+      if (/^[xX*]$/.test(x[i])) wild = true;
+      else if (wild) return null;
+    }
+    return x;
+  }
   function num(s) { return s === undefined || /^[xX*]$/.test(s) ? null : +s; }
 
   // um pedaço de faixa (operador + versão parcial) vira comparadores;
   // [] é "qualquer"; null é inválido
   function piece(op, s) {
-    var x = PART.exec(s);
+    var x = partial(s);
     if (!x) return null;
     var M = num(x[1]), m = M === null ? null : num(x[2]), p = m === null ? null : num(x[3]), pre = x[4] ? x[4].split('.') : [];
     var low = ver(M || 0, m || 0, p || 0, pre);
@@ -74,7 +85,7 @@ var GlzSemver = (function () {
       part = part.trim();
       var set = [], h = /^(\S+)\s+-\s+(\S+)$/.exec(part);
       if (h) {
-        var lo = piece('>=', h[1]), x = PART.exec(h[2]);
+        var lo = piece('>=', h[1]), x = partial(h[2]);
         if (!lo || !x) return false;
         var M = num(x[1]), m = M === null ? null : num(x[2]), p = m === null ? null : num(x[3]);
         set = lo.concat(M === null ? [] : p !== null ? [c('<=', ver(M, m, p, x[4] ? x[4].split('.') : []))]
