@@ -335,3 +335,15 @@ func TestMarksCarryTokenNotExported(t *testing.T) {
 		}
 	}
 }
+
+// PS0 do usuário terminando em barra (o vte.sh do Ubuntu termina em ESC \):
+// a marca colada depois saía crua na tela ("e]133;C;glz=…").
+func TestBashPS0AfterBackslash(t *testing.T) {
+	home := t.TempDir()
+	os.WriteFile(filepath.Join(home, ".bashrc"), []byte("PS0=$'\\e]666;x\\e\\\\'\n"), 0o644)
+	scr, ev := runShell(t, []string{"bash"}, home, "true\nfalse\nexit\n")
+	checkMarks(t, scr, ev)
+	if strings.Contains(scr.Dump(), "133;C") {
+		t.Fatalf("marca crua na tela\n%s", scr.Dump())
+	}
+}

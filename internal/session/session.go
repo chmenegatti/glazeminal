@@ -136,7 +136,8 @@ func childEnv(base []string, glz string) []string {
 	for _, e := range base {
 		k, _, _ := strings.Cut(e, "=")
 		switch k {
-		case "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "GLAZEMINAL_GLZ":
+		case "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "GLAZEMINAL_GLZ",
+			"VTE_VERSION": // não somos o VTE (o vte.sh do Ubuntu liga com ela)
 			continue
 		}
 		env = append(env, e)
