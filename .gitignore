@@ -2,3 +2,5 @@ bin/
 .superpowers/
 /dist/
 plugins/dist/
+internal/catalog/dist/*
+!internal/catalog/dist/.gitkeep
