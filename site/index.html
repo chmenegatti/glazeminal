@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glazeminal — terminal para Linux com mídia, plugins e configuração por clique</title>
+<meta name="description" content="Terminal para Linux com abas e splits, preferências com prévia ao vivo, imagens, vídeo e páginas HTML no meio da saída, mini-player e 33 plugins de ferramentas. Feito em Go.">
+<link rel="icon" href="img/favicon.png">
+<meta property="og:title" content="Glazeminal">
+<meta property="og:description" content="O terminal que mostra o que o comando fez: imagens, vídeo e HTML na saída, configurado por clique.">
+<meta property="og:image" content="img/media.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="glaze">
+  <nav class="top wrap">
+    <a class="brand" href="./"><img src="img/logo.svg" alt="" width="32" height="32"> Glazeminal</a>
+    <ul>
+      <li><a href="#recursos">Recursos</a></li>
+      <li><a href="#instalar">Instalar</a></li>
+      <li><a href="#atalhos">Atalhos</a></li>
+      <li><a href="https://github.com/chmenegatti/glazeminal">GitHub</a></li>
+    </ul>
+  </nav>
+  <div class="hero wrap">
+    <h1>O terminal que mostra o que o comando fez.</h1>
+    <p class="lede">Imagens, vídeo, áudio e páginas HTML no meio da saída, presos às linhas. Abas e splits como no Tilix, tudo configurado por clique, e um catálogo de plugins de ferramentas. Para Linux, feito em Go.</p>
+    <div class="cta">
+      <a class="button" id="baixar" href="https://github.com/chmenegatti/glazeminal/releases/latest">Baixar o Glazeminal</a>
+      <span class="version" id="versao">Linux x86_64 · .deb e tarball</span>
+    </div>
+  </div>
+  <svg class="drip" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h1440v38c-40 0-52 30-78 30s-30-22-64-22-38 44-70 44-34-52-80-52H980c-36 0-40 26-70 26s-30-34-66-34H560c-40 0-44 40-78 40s-36-46-74-46H220c-30 0-36 18-60 18S120 30 80 30 40 44 0 44z"/></svg>
+</header>
+
+<main>
+  <figure class="shot hero-shot wrap">
+    <img src="img/media.webp" width="1280" height="713" alt="Saída de comandos com uma imagem, um vídeo, uma barra de áudio e uma página HTML com gráfico de barras, cada um logo abaixo do comando que o abriu">
+    <figcaption><code>imgcat</code>, <code>glz video -i</code>, <code>glz audio -i</code> e <code>glz html</code> numa mesma sessão.</figcaption>
+  </figure>
+
+  <section id="recursos" class="wrap feature">
+    <div class="text">
+      <h2>Mídia que rola com o texto</h2>
+      <p>Imagens pelos protocolos do iTerm2, Sixel e Kitty funcionam com yazi, chafa, timg e image.nvim. Vídeo e áudio tocam na própria saída: um por vez, pausa quando sai da tela e volta no mesmo ponto. O botão ⇱ leva o vídeo para a TV flutuante.</p>
+      <p>Uma página HTML abre isolada, sem rede e só com os arquivos da pasta dela. Serve para um relatório ou um gráfico gerado por um script.</p>
+    </div>
+    <pre class="session"><code><span class="p">$</span> glz video -i --rows 12 demo.mp4
+<span class="p">$</span> glz audio -i podcast.mp3
+<span class="p">$</span> glz html relatorio/index.html
+<span class="p">$</span> glz video --mpv filme.mkv
+<span class="c"># formato que o WebView não toca vai para o mpv</span></code></pre>
+  </section>
+
+  <section class="wrap feature flip">
+    <div class="text">
+      <h2>Rádio, música e vídeo num player flutuante</h2>
+      <p><code>glz radio jazz</code> busca rádios no Radio Browser. <code>glz play ~/Música</code> toca uma pasta, com visor, espectro e favoritas. <code>glz video</code> abre arquivos, links diretos e YouTube numa tela encaixada no player, em 1×, 2× ou ocupando o terminal.</p>
+      <p>As teclas de mídia e o GNOME controlam o player. Ctrl+Shift+M mostra ou esconde.</p>
+    </div>
+    <figure class="shot"><img src="img/player.webp" width="1280" height="800" loading="lazy" alt="Mini-player flutuante tocando um vídeo na tela da TV, no canto do terminal"></figure>
+  </section>
+
+  <section class="wrap feature">
+    <div class="text">
+      <h2>Configurado por clique</h2>
+      <p>Ctrl+, abre as preferências com busca, e cada mudança aparece na hora. Não tem botão de salvar. O <code>config.toml</code> continua lá para quem prefere editar o arquivo, e recarrega ao salvar.</p>
+      <p>Temas em galeria, com editor de cores e importação do iTerm2, Ghostty, Alacritty, Windows Terminal, Gogh e base16. Perfis trocam shell, tema e fonte da janela de uma vez.</p>
+    </div>
+    <figure class="shot"><img src="img/prefs.webp" width="1280" height="800" loading="lazy" alt="Tela de preferências na seção Aparência, com a galeria de temas"></figure>
+  </section>
+
+  <section class="wrap feature flip">
+    <div class="text">
+      <h2>33 ferramentas a um atalho</h2>
+      <p>Os plugins vêm num catálogo dentro do terminal. Instale e desinstale pela paleta (Ctrl+Shift+P). Cada um roda isolado em WebAssembly e só com a permissão que você deu.</p>
+      <p>Um <strong>jq</strong> embutido filtra a seleção enquanto você digita. No estilo DevToys, há conversores de YAML, TOML, CSV e XML, JSON para Go e TypeScript, base64, JWT, UUID, hash, regex, cron, CIDR, chmod, semver, diff e cores.</p>
+    </div>
+    <figure class="shot"><img src="img/plugins.webp" width="1280" height="800" loading="lazy" alt="Painel do plugin jq com um filtro aplicado sobre o JSON selecionado na saída"></figure>
+  </section>
+
+  <section class="wrap feature">
+    <div class="text">
+      <h2>Feito para o dia inteiro</h2>
+      <ul class="plain">
+        <li>Abas e splits estilo Tilix; painel novo abre no diretório do painel em foco.</li>
+        <li>Busca com regex no histórico e hints: uma letra abre a URL, o caminho ou o hash da tela.</li>
+        <li>Blocos por comando: pule entre prompts, recolha uma saída longa, copie só a saída.</li>
+        <li>Aviso por notificação quando um comando demorado termina fora de vista.</li>
+        <li>Fechar e abrir de novo restaura abas, splits e diretórios.</li>
+        <li>Shell integration automática em bash, zsh e fish, sem mexer nos seus arquivos.</li>
+      </ul>
+    </div>
+    <figure class="shot"><img src="img/main.webp" width="1280" height="800" loading="lazy" alt="Três painéis em duas abas: histórico do git, testes em Go e um servidor rodando"></figure>
+  </section>
+
+  <section id="instalar" class="wrap install">
+    <h2>Instalar</h2>
+    <p>Baixe a versão mais recente em <a href="https://github.com/chmenegatti/glazeminal/releases/latest">Releases</a>. Só Linux x86_64 por enquanto.</p>
+    <div class="cols">
+      <div>
+        <h3>Ubuntu, Debian e derivados</h3>
+        <pre><code id="cmd-deb">sudo apt install ./glazeminal_<span class="v">0.1.0</span>_amd64.deb</code></pre>
+      </div>
+      <div>
+        <h3>Qualquer distro, sem sudo</h3>
+        <pre><code>tar xzf glazeminal-<span class="v">0.1.0</span>-linux-amd64.tar.gz
+cd glazeminal-<span class="v">0.1.0</span> &amp;&amp; ./install.sh</code></pre>
+      </div>
+    </div>
+    <p>Precisa do WebKitGTK do sistema; o <code>.deb</code> já pede o pacote certo.</p>
+    <table>
+      <thead><tr><th>Distro</th><th>Pacote</th></tr></thead>
+      <tbody>
+        <tr><td>Ubuntu 24.04+, Debian 13</td><td><code>libwebkitgtk-6.0-4</code></td></tr>
+        <tr><td>Ubuntu 22.04, Debian 12</td><td><code>libwebkit2gtk-4.1-0</code></td></tr>
+        <tr><td>Fedora</td><td><code>webkitgtk6.0</code></td></tr>
+        <tr><td>Arch</td><td><code>webkitgtk-6.0</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="atalhos" class="wrap keys">
+    <h2>Atalhos para começar</h2>
+    <p>Todos mudam nas preferências. F1 mostra a lista completa, com os seus.</p>
+    <dl>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>,</kbd></dt><dd>Preferências</dd></div>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></dt><dd>Paleta de comandos e plugins</dd></div>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> / <kbd>O</kbd></dt><dd>Dividir lado a lado / em cima e embaixo</dd></div>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></dt><dd>Nova aba</dd></div>
+      <div><dt><kbd>Alt</kbd>+setas</dt><dd>Foco no painel vizinho</dd></div>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd></dt><dd>Trocar de tema com prévia</dd></div>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></dt><dd>Buscar no histórico</dd></div>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></dt><dd>Hints: abrir ou copiar por letra</dd></div>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></dt><dd>Mostrar ou esconder o player</dd></div>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Glazeminal é feito por <a href="https://github.com/chmenegatti">Cesar Menegatti</a>. Código, issues e documentação no <a href="https://github.com/chmenegatti/glazeminal">GitHub</a>; mudanças de cada versão no <a href="https://github.com/chmenegatti/glazeminal/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
