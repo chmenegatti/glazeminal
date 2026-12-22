@@ -135,7 +135,20 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	prompt, output := false, false
 	var cmd, exit uint8
 	var gfx []GfxRef
+	flush := func() {
+		n := len(acc)
+		for n > 0 && isBlankCell(&acc[n-1]) {
+			n--
+		}
+		logs = append(logs, logical{cells: acc[:n], gfx: gfx, prompt: prompt, cmd: cmd, exit: exit, output: output})
+		acc, prompt, output, cmd, exit, gfx = nil, false, false, CmdNone, 0, nil
+	}
 	for i, l := range phys {
+		// linha com imagem não se junta às vizinhas: cada linha da imagem
+		// fica na sua linha física (senão empilhariam numa só)
+		if len(l.Gfx) > 0 && len(acc) > 0 {
+			flush()
+		}
 		prompt = prompt || l.Prompt
 		output = output || l.Output
 		gfx = append(gfx, l.Gfx...)
@@ -153,13 +166,8 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 			cells = cells[:len(cells)-1]
 		}
 		acc = append(acc, cells...)
-		if !l.Wrapped || i == len(phys)-1 {
-			n := len(acc)
-			for n > 0 && isBlankCell(&acc[n-1]) {
-				n--
-			}
-			logs = append(logs, logical{cells: acc[:n], gfx: gfx, prompt: prompt, cmd: cmd, exit: exit, output: output})
-			acc, prompt, output, cmd, exit, gfx = nil, false, false, CmdNone, 0, nil
+		if !l.Wrapped || i == len(phys)-1 || len(l.Gfx) > 0 {
+			flush()
 		}
 	}
 	if len(logs) > curLog {

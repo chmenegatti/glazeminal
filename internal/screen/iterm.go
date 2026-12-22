@@ -191,5 +191,8 @@ func (s *Screen) itermShow(f itermFile, raw []byte) {
 		}
 	}
 	key := s.o.Gfx.Put(raw, mime)
-	s.placeGfx(key, cols, rows, 0, 0, 0, gfxCursorRight)
+	id := s.placeGfx(key, cols, rows, 0, 0, 0, gfxCursorRight)
+	if okW && okH && !f.preserve {
+		s.stretchGfx(id)
+	}
 }

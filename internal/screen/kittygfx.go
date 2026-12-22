@@ -34,7 +34,11 @@ type kCmd struct {
 type kImage struct {
 	key  string
 	w, h int
+	seq  uint64 // ordem de chegada (a mais antiga sai primeiro)
 }
+
+// maxKittyImages limita as imagens guardadas (o kitty também tem cota).
+const maxKittyImages = 1024
 
 // kittyState fica na tela; imagens valem nas duas telas (como no kitty).
 type kittyState struct {
@@ -42,7 +46,9 @@ type kittyState struct {
 	place   map[[2]uint32]uint32 // (i, p) → id da posição
 	defImg  map[uint32]uint32    // id da posição → i
 	virtual map[uint32]uint32    // i → id da posição virtual (U=1)
-	pend    *kCmd                // transmissão em pedaços
+	byNum   map[uint32]uint32    // número I → i da imagem mais recente
+	seq     uint64
+	pend    *kCmd // transmissão em pedaços
 	pendB64 []byte
 	next    uint32 // ids escolhidos pelo terminal (I=)
 }
@@ -161,6 +167,10 @@ func (s *Screen) kittyRun(cmd kCmd, b64 []byte) {
 	k := &s.kgfx
 	if k.images == nil {
 		k.images, k.place, k.defImg, k.virtual = map[uint32]*kImage{}, map[[2]uint32]uint32{}, map[uint32]uint32{}, map[uint32]uint32{}
+		k.byNum = map[uint32]uint32{}
+	}
+	if cmd.i == 0 && cmd.I != 0 && (cmd.a == 'p' || cmd.a == 'd') {
+		cmd.i = k.byNum[cmd.I]
 	}
 	if cmd.I > 0 && cmd.i == 0 && (cmd.a == 't' || cmd.a == 'T') {
 		cmd.i = s.kittyFreeID()
@@ -186,7 +196,15 @@ func (s *Screen) kittyRun(cmd kCmd, b64 []byte) {
 			defer func() { delete(k.images, cmd.i) }()
 			cmd.q = 2
 		}
+		if k.images[cmd.i] == nil && len(k.images) >= maxKittyImages {
+			s.kittyEvict()
+		}
+		k.seq++
+		img.seq = k.seq
 		k.images[cmd.i] = img
+		if cmd.I != 0 {
+			k.byNum[cmd.I] = cmd.i
+		}
 		if cmd.a == 'T' {
 			s.kittyPut(cmd, img)
 		}
@@ -376,6 +394,9 @@ func (s *Screen) kittyPut(cmd kCmd, img *kImage) {
 	}
 	if cmd.U == 1 { // posição virtual: aparece nas células placeholder
 		id := s.virtualGfx(key, cols, rows, cmd.z)
+		if cmd.c > 0 && cmd.r > 0 {
+			s.stretchGfx(id)
+		}
 		k.virtual[cmd.i] = id
 		k.defImg[id] = cmd.i
 		return
@@ -385,6 +406,9 @@ func (s *Screen) kittyPut(cmd kCmd, img *kImage) {
 		mode = gfxCursorNone
 	}
 	id := s.placeGfx(key, cols, rows, cmd.z, offX, offY, mode)
+	if cmd.c > 0 && cmd.r > 0 { // c e r juntos: o kitty estica até a caixa
+		s.stretchGfx(id)
+	}
 	k.defImg[id] = cmd.i
 	if cmd.p != 0 {
 		k.place[[2]uint32{cmd.i, cmd.p}] = id
@@ -440,6 +464,13 @@ func (s *Screen) kittyDelete(cmd kCmd) {
 	var match func(y int, r GfxRef) bool
 	all := false // procura também no histórico e na outra tela
 	switch cmd.d | 0x20 {
+	case 'n': // por número: já virou i acima
+		if cmd.i == 0 {
+			return
+		}
+		cmd.d = map[byte]byte{'n': 'i', 'N': 'I'}[cmd.d]
+		s.kittyDelete(cmd)
+		return
 	case 'a':
 		match = func(int, GfxRef) bool { return true }
 	case 'i':
@@ -500,15 +531,17 @@ func (s *Screen) kittyDelete(cmd kCmd) {
 		if cmd.d == 'I' {
 			imgs[cmd.i] = true
 		}
-		used := map[uint32]bool{}
-		for _, i := range k.defImg {
-			used[i] = true
-		}
+		used := s.kittyLive()
 		for i := range imgs {
 			if img := k.images[i]; img != nil && !used[i] {
 				s.o.Gfx.Drop(img.key)
 				delete(k.images, i)
 				delete(k.virtual, i)
+				for id, ii := range k.defImg { // posições que já saíram da tela
+					if ii == i {
+						delete(k.defImg, id)
+					}
+				}
 			}
 		}
 	}
@@ -536,4 +569,49 @@ func (s *Screen) kittyReply(cmd kCmd, err error) {
 		msg = err.Error()
 	}
 	s.reply([]byte("\x1b_G" + id + ";" + msg + "\x1b\\"))
+}
+
+// kittyLive devolve as imagens que ainda têm posição em alguma linha (ou
+// posição virtual).
+func (s *Screen) kittyLive() map[uint32]bool {
+	k := &s.kgfx
+	used := map[uint32]bool{}
+	s.eachLine(func(l *Line) {
+		for _, r := range l.Gfx {
+			if i, ok := k.defImg[r.ID]; ok {
+				used[i] = true
+			}
+		}
+	})
+	for i := range k.virtual {
+		used[i] = true
+	}
+	return used
+}
+
+// kittyEvict tira a imagem mais antiga, de preferência uma sem posição.
+func (s *Screen) kittyEvict() {
+	k := &s.kgfx
+	used := s.kittyLive()
+	var victim uint32
+	var best uint64
+	pick := func(onlyUnused bool) {
+		for i, img := range k.images {
+			if onlyUnused && used[i] {
+				continue
+			}
+			if victim == 0 || img.seq < best {
+				victim, best = i, img.seq
+			}
+		}
+	}
+	pick(true)
+	if victim == 0 {
+		pick(false)
+	}
+	if img := k.images[victim]; img != nil {
+		s.o.Gfx.Drop(img.key)
+		delete(k.images, victim)
+		delete(k.virtual, victim)
+	}
 }

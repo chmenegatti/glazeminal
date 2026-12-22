@@ -30,7 +30,7 @@ const (
 //
 // v5: flags bit4 = seção gráfica depois das linhas:
 //
-//	ndefs u16 × ( id u32 | len u16 | chave | cols u16 | rows u16 | offx u8 | offy u8 | z i32 )
+//	ndefs u16 × ( id u32 | len u16 | chave | cols u16 | rows u16 | offx u8 | offy u8 | z i32 | flags u8 )  flags: 1 = esticar
 //	nrefs u16 × ( y u16 | id u32 | row u16 | x u16 | c0 u16 | n u16 )
 //
 // Linha enviada sem refs não tem imagem.
@@ -149,6 +149,11 @@ func appendGfx(b []byte, f *screen.Frame, nrefs int) []byte {
 		b = le.AppendUint16(b, d.Rows)
 		b = append(b, d.OffX, d.OffY)
 		b = le.AppendUint32(b, uint32(d.Z))
+		var fl byte
+		if d.Stretch {
+			fl |= 1
+		}
+		b = append(b, fl)
 	}
 	b = le.AppendUint16(b, uint16(nrefs))
 	for _, l := range f.Lines {

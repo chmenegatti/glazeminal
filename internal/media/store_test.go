@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func get(s *Store, key string) *httptest.ResponseRecorder {
@@ -69,5 +70,20 @@ func TestStoreGet(t *testing.T) {
 	k := s.Put([]byte("abc"), "image/png")
 	if string(s.Get(k)) != "abc" || s.Get("nada") != nil {
 		t.Fatal("get")
+	}
+}
+
+func TestStoreEvictionIsCheap(t *testing.T) {
+	s := &Store{Max: 100_000}
+	start := time.Now()
+	var last string
+	for range 200_000 {
+		last = s.Put([]byte{1}, "image/png")
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Fatalf("200 mil Put levaram %v", d)
+	}
+	if !s.Has(last) || s.total != 100_000 {
+		t.Fatalf("has %v total %d", s.Has(last), s.total)
 	}
 }

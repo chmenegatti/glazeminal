@@ -28,6 +28,12 @@ export class GfxLayer {
     for (const d of f.gfxDefs ?? []) this.defs.set(d.id, d);
     for (const l of f.lines) this.setRow(l.y, l.gfx ?? []);
     for (const y of [...this.rows.keys()]) if (y >= f.rows) this.setRow(y, []);
+    // definição sem faixa sai: o Go a reenvia junto com a linha que a usar
+    if (this.defs.size > 0) {
+      const used = new Set<number>();
+      for (const r of this.rows.values()) for (const g of r.refs) used.add(g.id);
+      for (const id of this.defs.keys()) if (!used.has(id)) this.defs.delete(id);
+    }
   }
 
   layout(cw: number, ch: number): void {
@@ -72,8 +78,11 @@ export class GfxLayer {
     img.alt = '';
     img.draggable = false;
     Object.assign(img.style, {
-      width: `${d.cols * cw}px`, height: `${d.rows * ch}px`,
+      // caixa de células menos o deslocamento; sem stretch a imagem cabe
+      // nela sem distorcer (células arredondam o tamanho para cima)
+      width: `${Math.max(1, d.cols * cw - d.offx)}px`, height: `${Math.max(1, d.rows * ch - d.offy)}px`,
       left: `${-r.c0 * cw + d.offx}px`, top: `${-r.row * ch + d.offy}px`,
+      objectFit: d.stretch ? 'fill' : 'contain', objectPosition: 'left top',
     });
     img.addEventListener('error', () => {
       s.classList.add('gfx-gone');

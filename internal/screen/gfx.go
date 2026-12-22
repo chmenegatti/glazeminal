@@ -32,6 +32,7 @@ type GfxDef struct {
 	Key        string
 	Cols, Rows uint16
 	OffX, OffY uint8
+	Stretch    bool // estica para a caixa; senão cabe nela sem distorcer
 	Z          int32
 }
 
@@ -110,6 +111,9 @@ func (s *Screen) placeGfx(key string, cols, rows int, z int32, offX, offY uint8,
 			}
 			continue
 		}
+		if y != s.bot && y == s.rows-1 {
+			break // abaixo da região de rolagem, na última linha: o resto fica fora da tela
+		}
 		s.index()
 		y = s.cur.y
 	}
@@ -120,7 +124,9 @@ func (s *Screen) placeGfx(key string, cols, rows int, z int32, offX, offY uint8,
 	case gfxCursorRight:
 		s.cur.x = min(x0+cols, s.cols-1)
 	}
-	s.cur.wrapNext = false
+	// imagem até a última coluna: o próximo caractere vai para a linha de
+	// baixo, como depois de texto, em vez de cobrir a imagem
+	s.cur.wrapNext = mode == gfxCursorRight && x0+cols >= s.cols && s.modes.AutoWrap
 	s.lastOK = false
 	return id
 }
@@ -193,6 +199,12 @@ func (s *Screen) pruneGfxDefs() {
 		if !used[id] {
 			delete(s.gfxDefs, id)
 			delete(s.gfxSent, id)
+			delete(s.kgfx.defImg, id)
+		}
+	}
+	for pk, id := range s.kgfx.place {
+		if !used[id] {
+			delete(s.kgfx.place, pk)
 		}
 	}
 }
@@ -211,6 +223,8 @@ func (s *Screen) gfxForFrame(l *Line, f *Frame) []GfxRef {
 }
 
 // noteDef põe no frame a definição id, se o front ainda não a tem.
+// noteDef põe a definição no frame (uma vez por frame). Vai com toda linha
+// enviada que a usa: o front só guarda as definições em uso.
 func (s *Screen) noteDef(id uint32, f *Frame) {
 	if s.gfxSent[id] {
 		return
@@ -255,5 +269,13 @@ func (s *Screen) cutGfx(l *Line, a, b int) {
 	}
 	if changed {
 		l.Gfx = out
+	}
+}
+
+// stretchGfx marca a posição para esticar até a caixa (sem manter a proporção).
+func (s *Screen) stretchGfx(id uint32) {
+	if d, ok := s.gfxDefs[id]; ok {
+		d.Stretch = true
+		s.gfxDefs[id] = d
 	}
 }

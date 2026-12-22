@@ -32,6 +32,7 @@ type Frame struct {
 // TakeFrame devolve as linhas visíveis alteradas e limpa as marcas. Devolve
 // nil se nada mudou ou se o app pediu sync output (modo 2026).
 func (s *Screen) TakeFrame() *Frame {
+	s.gfxSent = nil // definições enviadas neste frame
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.syncActive() {
