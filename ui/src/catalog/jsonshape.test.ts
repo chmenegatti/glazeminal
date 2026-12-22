@@ -7,8 +7,8 @@ type Field = { key: string; shape: Shape; optional: boolean; nullable: boolean }
 type Shape = { kind: string; of?: Shape; fields?: Field[] };
 const S = lib<{ infer(v: unknown): Shape; words(k: string): string[] }>('_lib', 'jsonshape.js', 'GlzShape');
 type R = { out: string } | { error: string };
-const Go = lib<{ generate(j: string, root: string, inline: boolean): R }>('json-go', 'jsongo.js', 'GlzJsonGo', ['jsonshape.js']);
-const Ts = lib<{ generate(j: string, root: string, useType: boolean): R }>('json-ts', 'jsonts.js', 'GlzJsonTs', ['jsonshape.js']);
+const Go = lib<{ generate(j: string, root: string, inline: boolean): R }>('json-go', 'jsongo.js', 'GlzJsonGo', ['jsonerr.js', 'jsonshape.js']);
+const Ts = lib<{ generate(j: string, root: string, useType: boolean): R }>('json-ts', 'jsonts.js', 'GlzJsonTs', ['jsonerr.js', 'jsonshape.js']);
 
 const sample = '{"user_id":1,"tags":["x"],"addr":{"zip":"1"},"items":[{"n":1},{}],"score":1.5,"ok":null,"url":"u"}';
 
@@ -70,7 +70,7 @@ describe('json-go', () => {
   });
 
   it('JSON inválido', () => {
-    expect((Go.generate('{"a":}', 'Root', false) as { error: string }).error).toMatch(/^JSON(, posição \d+)?: /);
+    expect((Go.generate('{"a":}', 'Root', false) as { error: string }).error).toMatch(/^JSON, linha 1, coluna 6: /);
   });
 });
 

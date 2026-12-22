@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { $, boot, lib, type } from './load';
 
 type R = { out: string; dir: string } | { error: string };
-const Y = lib<{ convert(t: string, dir: string, indent: number): R }>('yaml-json', 'yamljson.js', 'GlzYamlJson', ['js-yaml.js']);
+const Y = lib<{ convert(t: string, dir: string, indent: number): R }>('yaml-json', 'yamljson.js', 'GlzYamlJson', ['jsonerr.js', 'js-yaml.js']);
 
 describe('yaml-json', () => {
   it('automático: YAML vira JSON e JSON vira YAML', () => {
@@ -22,7 +22,7 @@ describe('yaml-json', () => {
 
   it('erro com linha', () => {
     expect((Y.convert('a:\n\tb: 1', 'y2j', 2) as { error: string }).error).toMatch(/^YAML, linha 2: /);
-    expect((Y.convert('{"a":', 'j2y', 2) as { error: string }).error).toMatch(/^JSON: /);
+    expect((Y.convert('{"a":', 'j2y', 2) as { error: string }).error).toMatch(/^JSON, linha 1, coluna 6: /);
   });
 
   it('painel: abre com a seleção, mostra o sentido; erro limpa a saída', async () => {
@@ -32,6 +32,6 @@ describe('yaml-json', () => {
     expect($('note').textContent).toBe('YAML → JSON');
     type('dir', 'j2y');
     expect($('out').textContent).toBe('');
-    expect($('err').textContent).toMatch(/^JSON: /);
+    expect($('err').textContent).toMatch(/^JSON, linha 1, coluna 1: /);
   });
 });

@@ -8,7 +8,7 @@
     var t = $('input').value;
     ms = GlzNow.parse(t, Date.now());
     GlzKit.showError(ms === null ? 'não reconheço essa data' : '');
-    if (ms === null) { $('table').innerHTML = ''; $('note').textContent = ''; return; }
+    if (ms === null) { GlzRows.show($('table'), []); $('note').textContent = ''; return; }
     GlzRows.show($('table'), GlzNow.formats(ms));
     $('note').textContent = t.trim() ? '' : 'agora (atualiza a cada segundo)';
   }

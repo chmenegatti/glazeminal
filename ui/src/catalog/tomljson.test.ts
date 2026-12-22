@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { $, boot, lib } from './load';
 
 type R = { out: string; dir: string } | { error: string };
-const T = lib<{ convert(t: string, dir: string, indent: number): R }>('toml-json', 'tomljson.js', 'GlzTomlJson', ['smol-toml.js']);
+const T = lib<{ convert(t: string, dir: string, indent: number): R }>('toml-json', 'tomljson.js', 'GlzTomlJson', ['jsonerr.js', 'smol-toml.js']);
 const err = (r: R) => (r as { error: string }).error;
 
 describe('toml-json', () => {

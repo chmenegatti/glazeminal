@@ -21,7 +21,7 @@ var GlzJwt = (function () {
     try { sig = GlzBytes.fromB64(p[2]); } catch (e) { return { error: 'assinatura não é base64url' }; }
     var times = [];
     ['exp', 'iat', 'nbf'].forEach(function (k) {
-      if (typeof payload[k] === 'number') times.push({ name: k, date: GlzTime.iso(payload[k] * 1000), rel: GlzTime.rel(payload[k], now / 1000) });
+      if (typeof payload[k] === 'number' && Math.abs(payload[k]) <= 8.64e12) times.push({ name: k, date: GlzTime.iso(payload[k] * 1000), rel: GlzTime.rel(payload[k], now / 1000) });
     });
     return { header: header, payload: payload, sig: sig, signed: p[0] + '.' + p[1], times: times,
       expired: typeof payload.exp === 'number' && payload.exp * 1000 < now };

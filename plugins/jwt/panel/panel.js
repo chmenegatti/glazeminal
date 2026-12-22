@@ -17,7 +17,8 @@
   }
 
   function update() {
-    var text = $('input').value, d = text.trim() ? GlzJwt.decode(text) : null;
+    var text = $('input').value, d;
+    try { d = text.trim() ? GlzJwt.decode(text) : null; } catch (e) { d = { error: String((e && e.message) || e) }; }
     cur = d && !d.error ? d : null;
     GlzKit.showError(d && d.error ? d.error : '');
     $('header').textContent = cur ? JSON.stringify(cur.header, null, 2) : '';

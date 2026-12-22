@@ -117,4 +117,19 @@ describe('kit.js', () => {
     open(null);
     await vi.waitFor(() => expect(document.getElementById('out')?.textContent).toBe('sel'));
   });
+
+  it('converter: exceção em run vira erro e limpa a saída', async () => {
+    document.body.innerHTML = '<textarea id="input"></textarea><pre id="out"></pre><div id="err"></div><button id="copy"></button>';
+    let open: (d: unknown) => void = () => {};
+    const glz = { on: (ev: string, fn: (d: unknown) => void) => { if (ev === 'open') open = fn; }, selection: () => Promise.resolve('ok'), copy: vi.fn() };
+    const c = load(glz).converter((t) => { if (t === 'boom') throw new RangeError('Invalid time value'); return { out: t }; });
+    open(null);
+    await vi.waitFor(() => expect(document.getElementById('out')?.textContent).toBe('ok'));
+    (document.getElementById('input') as HTMLTextAreaElement).value = 'boom';
+    c.update();
+    expect(document.getElementById('out')?.textContent).toBe('');
+    expect(document.getElementById('err')?.textContent).toBe('Invalid time value');
+    (document.getElementById('copy') as HTMLButtonElement).click();
+    expect(glz.copy).not.toHaveBeenCalled();
+  });
 });
