@@ -214,3 +214,37 @@ func (s *Screen) noteDef(id uint32, f *Frame) {
 		f.GfxDefs = append(f.GfxDefs, d)
 	}
 }
+
+// cutGfx tira as colunas [a, b) das fatias de Sixel e iTerm2 da linha (texto
+// ou apagamento por cima, como nos outros terminais; yazi e chafa limpam a
+// prévia assim). Fatias do Kitty ficam: no protocolo, o texto não apaga.
+func (s *Screen) cutGfx(l *Line, a, b int) {
+	if len(l.Gfx) == 0 || a >= b {
+		return
+	}
+	var out []GfxRef
+	changed := false
+	for _, r := range l.Gfx {
+		x0, x1 := int(r.X), int(r.X)+int(r.N)
+		if _, kitty := s.kgfx.defImg[r.ID]; kitty || b <= x0 || a >= x1 {
+			out = append(out, r)
+			continue
+		}
+		changed = true
+		if a > x0 { // sobra à esquerda
+			left := r
+			left.N = uint16(a - x0)
+			out = append(out, left)
+		}
+		if b < x1 { // sobra à direita
+			right := r
+			right.X = uint16(b)
+			right.C0 = r.C0 + uint16(b-x0)
+			right.N = uint16(x1 - b)
+			out = append(out, right)
+		}
+	}
+	if changed {
+		l.Gfx = out
+	}
+}

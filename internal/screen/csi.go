@@ -315,6 +315,7 @@ func (s *Screen) deleteChars(n int) {
 	for i := s.cols - n; i < s.cols; i++ {
 		l.Cells[i] = s.blank()
 	}
+	s.cutGfx(l, x, s.cols)
 	s.cur.wrapNext = false
 	s.mark(s.cur.y)
 }

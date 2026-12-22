@@ -186,15 +186,6 @@ func TestGfxScrollbackClearedByED3(t *testing.T) {
 	}
 }
 
-func TestTextOverGfxKeepsGfx(t *testing.T) {
-	s, _ := gfxScreen(20, 6)
-	place(s, 4, 2, gfxCursorNone)
-	s.Write([]byte("abcdef\r\nxyz"))
-	if g := gfxRows(s); len(g) != 2 {
-		t.Fatalf("%v", g)
-	}
-}
-
 func TestGfxSurvivesReflow(t *testing.T) {
 	s, _ := gfxScreen(20, 6)
 	s.Write([]byte("antes\r\n"))
