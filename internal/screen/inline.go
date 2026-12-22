@@ -39,7 +39,7 @@ var inlineVerbs = map[string]struct {
 	links bool
 }{
 	"inline-video": {"video", GfxVideo, 12, true},
-	"inline-audio": {"audio", GfxAudio, 1, false},
+	"inline-audio": {"audio", GfxAudio, 1, true},
 	"html":         {"html", GfxHTML, 20, false},
 }
 
@@ -71,6 +71,10 @@ func (s *Screen) inlineGlz(verb string, payload []byte) {
 		}
 		key = k
 	case v.links && (strings.HasPrefix(p.Target, "http://") || strings.HasPrefix(p.Target, "https://")):
+		if v.gfx == GfxAudio { // link de áudio: o <audio> toca direto
+			key = "url:" + p.Target
+			break
+		}
 		l, ok := video.ParseLink(p.Target)
 		if !ok {
 			return
