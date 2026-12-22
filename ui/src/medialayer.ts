@@ -33,6 +33,14 @@ function stoppedPlaying(p: Playable): void {
   if (current === p) current = null;
 }
 
+/** estado do YouTube → começou/parou de tocar (buffering não muda nada:
+ * soltar ali deixaria outro vídeo começar e os dois tocarem) */
+export function ytPlayChange(state: 'playing' | 'paused' | 'ended' | 'buffering'): 'start' | 'stop' | null {
+  if (state === 'playing') return 'start';
+  if (state === 'buffering') return null;
+  return 'stop';
+}
+
 /** chave do def sem o nome do arquivo (o Go manda `<chave>#<nome>`) */
 export function inlineKey(key: string): string {
   if (key.startsWith('url:') || key.startsWith('yt:')) return key;
@@ -97,8 +105,9 @@ export class MediaItem implements Playable {
       this.yt = new YouTubeFrame(this.el, (e) => {
         if (e.type === 'time') this.ytTime = e.time;
         if (e.type === 'state') {
-          if (e.state === 'playing') startedPlaying(this, this.ctx);
-          else stoppedPlaying(this);
+          const c = ytPlayChange(e.state);
+          if (c === 'start') startedPlaying(this, this.ctx);
+          else if (c === 'stop') stoppedPlaying(this);
         }
       });
       this.yt.load(id, this.ytTime);

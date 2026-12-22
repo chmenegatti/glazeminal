@@ -84,7 +84,7 @@ glz html relatorio.html                      # página na saída, 20 linhas de a
 glz html --rows 40 site/index.html
 ```
 
-A página roda isolada (iframe com scripts, sem acesso ao terminal) e **sem rede**: só carrega arquivos da própria pasta e das subpastas dela (CSS, JS, imagens, fontes). Até 16 MiB.
+A página roda isolada (iframe com scripts, sem acesso ao terminal) e **sem rede**: só carrega arquivos da própria pasta e das subpastas dela (CSS, JS, imagens, fontes), não faz pedidos para fora, e a janela recusa navegação para outro site. Até 16 MiB.
 
 `--rows N` (1 a 200) muda a altura em linhas no `video -i` e no `html`.
 

@@ -12,8 +12,9 @@ import (
 	"sync"
 )
 
-// InlineCSP é o CSP das páginas HTML na saída (glz html): sem rede, só os
-// arquivos da própria pasta.
+// InlineCSP é o CSP das respostas da rota inline (glz html): sem fetch,
+// só os arquivos da própria pasta. Navegar o próprio frame para fora o CSP
+// não barra; quem recusa é a guarda de navegação da janela (navguard).
 const InlineCSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; frame-ancestors 'self'"
 
@@ -34,28 +35,21 @@ type Inline struct {
 }
 
 type inlineItem struct {
-	kind, path, dir string // dir: pasta resolvida do HTML
+	kind, path string
 }
 
-// Add registra o arquivo path (absoluto, regular) de kind video, audio ou
-// html e devolve a chave.
+// Add registra o arquivo path (absoluto) de kind video, audio ou html e
+// devolve a chave. Não olha o disco: roda com a tela travada (uma pasta de
+// rede lenta travaria o painel); o glz já conferiu, e o ServeHTTP confere
+// de novo a cada pedido.
 func (in *Inline) Add(kind, path string) (string, error) {
 	if kind != "video" && kind != "audio" && kind != "html" {
 		return "", fmt.Errorf("tipo desconhecido: %s", kind)
 	}
-	fi, err := os.Stat(path)
-	if err != nil || !fi.Mode().IsRegular() {
-		return "", fmt.Errorf("arquivo não encontrado: %s", path)
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf("caminho relativo: %s", path)
 	}
-	it := inlineItem{kind: kind, path: path}
-	if kind == "html" {
-		if fi.Size() > maxInlineHTML {
-			return "", fmt.Errorf("arquivo grande demais (máx. 16 MiB): %s", path)
-		}
-		if it.dir, err = filepath.EvalSymlinks(filepath.Dir(path)); err != nil {
-			return "", fmt.Errorf("arquivo não encontrado: %s", path)
-		}
-	}
+	it := inlineItem{kind: kind, path: filepath.Clean(path)}
 	key := rand.Text()
 	in.mu.Lock()
 	defer in.mu.Unlock()
@@ -69,6 +63,14 @@ func (in *Inline) Add(kind, path string) (string, error) {
 	in.items[key] = it
 	in.order = append(in.order, key)
 	return key, nil
+}
+
+// Kind devolve o tipo (video, audio, html) da chave.
+func (in *Inline) Kind(key string) (string, bool) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	it, ok := in.items[key]
+	return it.kind, ok
 }
 
 // Path devolve o arquivo da chave.
@@ -96,8 +98,12 @@ func (in *Inline) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	file := it.path
 	if it.kind == "html" && sub != "" { // "" = a página (a pasta é a base dos relativos)
-		var err error
-		if file, err = inside(it.dir, sub); err != nil {
+		dir, err := filepath.EvalSymlinks(filepath.Dir(it.path))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if file, err = inside(dir, sub); err != nil {
 			http.NotFound(w, r)
 			return
 		}
@@ -137,7 +143,8 @@ func inside(dir, sub string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if real != dir && !strings.HasPrefix(real, dir+string(filepath.Separator)) {
+	base := strings.TrimSuffix(dir, string(filepath.Separator)) + string(filepath.Separator) // "/" não vira "//"
+	if real != dir && !strings.HasPrefix(real, base) {
 		return "", errors.New("fora da pasta")
 	}
 	return real, nil

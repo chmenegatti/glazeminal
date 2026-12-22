@@ -28,7 +28,8 @@ O terminal também informa o tamanho da área em pixels (`CSI 14 t`, `CSI 16 t` 
 
 - Só um vídeo ou áudio da saída toca por vez. Dar play pausa o mini-player (rádio para); não volta sozinho.
 - Rolou para fora, pausa; voltou, continua no mesmo ponto (o YouTube recarrega no ponto em que estava).
-- A página HTML roda num iframe isolado, sem rede e só com os arquivos da própria pasta.
+- A página HTML roda num iframe isolado, sem rede e só com os arquivos da própria pasta; a janela recusa navegação para outro site.
+- A janela guarda os 256 últimos itens de vídeo, áudio e HTML; um item mais antigo no histórico deixa de tocar.
 - Vídeo que o WebView não toca oferece **Abrir no mpv**, se o mpv estiver instalado.
 
 ## O que não funciona

@@ -155,3 +155,41 @@ func TestInlineMsgs(t *testing.T) {
 		return false
 	})
 }
+
+func TestInlineMsgsGuards(t *testing.T) {
+	l := &ctrlLog{}
+	var w *Workspace
+	p := player.New(player.Options{Send: func(v any) { w.SendControl(v) }, Music: &media.Registry{}, Videos: &media.Registry{},
+		Store: player.Store{Path: filepath.Join(t.TempDir(), "player.json")}})
+	in := &media.Inline{}
+	w = New(Options{Out: l.out, Player: p, Inline: in, OpenMpv: func(string) error { return nil }})
+	t.Cleanup(w.Close)
+	w.Reattach(l.out)
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "a.mp3"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(d, "v.mp4"), []byte("x"), 0o644)
+	ka, _ := in.Add("audio", filepath.Join(d, "a.mp3"))
+	kv, _ := in.Add("video", filepath.Join(d, "v.mp4"))
+
+	// play na saída pausa o mini-player já na volta do Handle (sem goroutine)
+	p.PlayFolder(filepath.Join(d, "a.mp3"))
+	w.Handle(bridge.ClientMsg{T: "player-status", Text: "playing"})
+	w.Handle(bridge.ClientMsg{T: "inline-play"})
+	if !l.has(`"cmd":"pause"`) {
+		t.Fatal("inline-play não foi síncrono")
+	}
+
+	n := len(l.players())
+	w.Handle(bridge.ClientMsg{T: "inline-tv", Text: ka, At: 3})
+	time.Sleep(50 * time.Millisecond)
+	if len(l.players()) != n {
+		t.Fatal("áudio foi para a TV")
+	}
+	w.Handle(bridge.ClientMsg{T: "inline-tv", Text: kv, At: -5})
+	waitCtrl(t, "TV no 0", func() bool { return strings.Contains(l.lastPlayer(), `"start":0`) && strings.Contains(l.lastPlayer(), `"source":"video"`) })
+	w.Handle(bridge.ClientMsg{T: "inline-tv", Text: kv, At: 1e12})
+	waitCtrl(t, "TV limitada", func() bool { return strings.Contains(l.lastPlayer(), `"start":604800`) })
+
+	w.Handle(bridge.ClientMsg{T: "inline-mpv", Text: "expirada"})
+	waitCtrl(t, "aviso", func() bool { return l.has(`"t":"toast"`, "não está mais disponível") })
+}
