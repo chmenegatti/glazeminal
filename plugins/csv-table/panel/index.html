@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="style.css">
+<script src="glz.js"></script>
+<script src="kit.js"></script>
+<script src="csv.js"></script>
+</head>
+<body>
+<div class="toolbar">
+  <label class="opt">Separador <select id="delim">
+    <option value="">Automático</option>
+    <option value=",">vírgula</option>
+    <option value="&#9;">tab</option>
+    <option value=";">ponto e vírgula</option>
+    <option value="|">barra</option>
+  </select></label>
+  <label class="opt"><input id="header" type="checkbox" checked>Primeira linha é cabeçalho</label>
+</div>
+<div id="err" class="err"></div>
+<main class="io">
+  <textarea id="input" spellcheck="false" placeholder="Cole CSV ou TSV aqui (ou selecione no terminal antes de abrir)"></textarea>
+  <div class="wrap"><table id="table" class="grid"></table></div>
+</main>
+<div class="toolbar foot">
+  <span id="note" class="muted grow"></span>
+  <button id="json" title="Copia como JSON">Copiar JSON</button>
+  <button id="md" title="Copia como tabela Markdown">Copiar Markdown</button>
+  <button id="paste" class="primary" title="Cola a tabela Markdown no prompt, sem Enter">Colar no prompt</button>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>

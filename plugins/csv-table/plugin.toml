@@ -1,0 +1,13 @@
+api = 1
+name = "csv-table"
+version = "0.1.0"
+description = "CSV e TSV em tabela, ordenável; copia em JSON ou Markdown"
+category = "JSON e dados"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Tabela CSV"
+entry = "panel/index.html"
+width = 620
+height = 460
