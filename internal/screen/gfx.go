@@ -176,6 +176,9 @@ func (s *Screen) pruneGfxDefs() {
 			used[r.ID] = true
 		}
 	})
+	for _, id := range s.kgfx.virtual { // posições virtuais não moram em linhas
+		used[id] = true
+	}
 	for id := range s.gfxDefs {
 		if !used[id] {
 			delete(s.gfxDefs, id)
@@ -193,16 +196,21 @@ func (s *Screen) gfxForFrame(l *Line, f *Frame) []GfxRef {
 	out := make([]GfxRef, len(l.Gfx))
 	copy(out, l.Gfx)
 	for _, r := range out {
-		if s.gfxSent[r.ID] {
-			continue
-		}
-		if d, ok := s.gfxDefs[r.ID]; ok {
-			if s.gfxSent == nil {
-				s.gfxSent = map[uint32]bool{}
-			}
-			s.gfxSent[r.ID] = true
-			f.GfxDefs = append(f.GfxDefs, d)
-		}
+		s.noteDef(r.ID, f)
 	}
 	return out
+}
+
+// noteDef põe no frame a definição id, se o front ainda não a tem.
+func (s *Screen) noteDef(id uint32, f *Frame) {
+	if s.gfxSent[id] {
+		return
+	}
+	if d, ok := s.gfxDefs[id]; ok {
+		if s.gfxSent == nil {
+			s.gfxSent = map[uint32]bool{}
+		}
+		s.gfxSent[id] = true
+		f.GfxDefs = append(f.GfxDefs, d)
+	}
 }

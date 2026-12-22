@@ -79,6 +79,9 @@ func (s *Screen) TakeFrame() *Frame {
 		}
 		copy(row.Cells, l.Cells)
 		row.Gfx = s.gfxForFrame(l, f)
+		if ph := s.placeholderRefs(row.Cells, f); len(ph) > 0 {
+			row.Gfx = append(row.Gfx, ph...)
+		}
 		s.markMatches(row.Cells, s.absOfVisible(y))
 		for x := range row.Cells {
 			if id := row.Cells[x].Cluster; id != 0 {
