@@ -1,0 +1,13 @@
+api = 1
+name = "cidr"
+version = "0.1.0"
+description = "Calculadora de rede: IPv4 e IPv6"
+category = "Analisar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "CIDR"
+entry = "panel/index.html"
+width = 520
+height = 420
