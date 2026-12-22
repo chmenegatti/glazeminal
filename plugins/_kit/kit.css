@@ -1,0 +1,22 @@
+/* kit.css: base comum dos painéis do catálogo (cores e fonte do tema do
+   terminal pelas variáveis --glz-*). O build copia para cada painel. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; background: var(--glz-bg); color: var(--glz-fg);
+  font: var(--glz-font-size, 13px)/1.45 var(--glz-font, monospace); }
+input, button, textarea, select { font: inherit; color: inherit;
+  background: color-mix(in srgb, var(--glz-fg) 8%, var(--glz-bg));
+  border: 1px solid color-mix(in srgb, var(--glz-fg) 20%, transparent); border-radius: 4px; }
+input, textarea { padding: 2px 6px; }
+button { padding: 2px 8px; cursor: pointer; }
+button:hover { border-color: var(--glz-accent); }
+button.primary { background: var(--glz-accent); color: var(--glz-bg); border-color: var(--glz-accent); }
+input:focus, textarea:focus, button:focus-visible { outline: 1px solid var(--glz-accent); outline-offset: -1px; }
+label.opt { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.toolbar { display: flex; gap: 6px; align-items: center; padding: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent); }
+.toolbar .grow { flex: 1; min-width: 0; }
+.out { margin: 0; padding: 6px; overflow: auto; white-space: pre; tab-size: 2; }
+.err { color: var(--glz-ansi-1, #e06c75); white-space: pre-wrap; padding: 2px 6px; }
+.err:empty { display: none; }
+.muted { opacity: .7; }

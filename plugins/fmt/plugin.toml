@@ -1,7 +1,8 @@
 api = 1
 name = "fmt"
 version = "0.1.0"
-description = "Formata ou decodifica a seleção: JSON, JWT, timestamp e base64; mostra JSON e JWT em árvore"
+description = "JSON, JWT, timestamp e base64 da seleção"
+category = "JSON e dados"
 author = "Glazeminal"
 permissions = ["pane.read", "ui.panel"]
 

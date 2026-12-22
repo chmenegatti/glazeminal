@@ -2,6 +2,7 @@ api = 1
 name = "snippets"
 version = "0.1.0"
 description = "Comandos salvos: busque e cole no prompt sem Enter"
+category = "Texto"
 author = "Glazeminal"
 permissions = ["pane.read", "ui.panel", "storage", "pane.write"]
 

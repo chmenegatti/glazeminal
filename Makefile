@@ -7,7 +7,7 @@ ICON_SIZES := 16 32 48 64 128 256 512
 ui:
 	cd ui && pnpm install --frozen-lockfile && pnpm build
 
-build: ui
+build: ui plugins
 	CGO_ENABLED=0 go build -ldflags "-X main.version=$(VERSION)" -o $(BIN) ./cmd/glazeminal
 	ln -sf glazeminal bin/glz
 
@@ -17,22 +17,33 @@ test:
 	cd plugins && go vet ./... && go test ./...
 	cd ui && pnpm test --run
 
-# plugins do repositório (Go padrão para wasip1); testplug só nos testes
-PLUGINS := links fmt snippets
+# catálogo: cada pasta de plugins/ (menos _kit, dist e testplug) vai para
+# internal/catalog/dist, que entra no executável. .wasm (Go padrão para
+# wasip1; só quem tem main.go) em gzip; o kit comum vai para cada painel.
+PLUGINS := $(filter-out _kit dist testplug,$(notdir $(patsubst %/,%,$(wildcard plugins/*/))))
+CATALOG := internal/catalog/dist
 PLUGINS_DIR := $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/glazeminal/plugins
 
 plugins:
 	@for p in $(PLUGINS); do \
-		rm -rf plugins/dist/$$p && mkdir -p plugins/dist/$$p && \
-		(cd plugins && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o dist/$$p/plugin.wasm ./$$p) && \
-		cp plugins/$$p/plugin.toml plugins/dist/$$p/ && \
-		if [ -d plugins/$$p/panel ]; then cp -r plugins/$$p/panel plugins/dist/$$p/; fi || exit 1; \
+		rm -rf $(CATALOG)/$$p && mkdir -p $(CATALOG)/$$p && \
+		if [ -f plugins/$$p/main.go ]; then \
+			(cd plugins && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o ../$(CATALOG)/$$p/plugin.wasm ./$$p) && \
+			gzip -9n $(CATALOG)/$$p/plugin.wasm; \
+		fi && \
+		cp plugins/$$p/plugin.toml $(CATALOG)/$$p/ && \
+		if [ -d plugins/$$p/panel ]; then cp -r plugins/$$p/panel $(CATALOG)/$$p/ && cp plugins/_kit/* $(CATALOG)/$$p/panel/; fi || exit 1; \
 	done
 
-# cada plugin é trocado inteiro (arquivo velho de painel não fica para trás)
+# para desenvolver: instala todos com a marca do catálogo (cada plugin é
+# trocado inteiro: arquivo velho de painel não fica para trás)
 install-plugins: plugins
 	mkdir -p $(PLUGINS_DIR)
-	@for p in $(PLUGINS); do rm -rf $(PLUGINS_DIR)/$$p && cp -r plugins/dist/$$p $(PLUGINS_DIR)/ || exit 1; done
+	@for p in $(PLUGINS); do \
+		rm -rf $(PLUGINS_DIR)/$$p && cp -r $(CATALOG)/$$p $(PLUGINS_DIR)/ && \
+		if [ -f $(PLUGINS_DIR)/$$p/plugin.wasm.gz ]; then gunzip $(PLUGINS_DIR)/$$p/plugin.wasm.gz; fi && \
+		sed -n 's/^version *= *"\(.*\)"/\1/p' plugins/$$p/plugin.toml > $(PLUGINS_DIR)/$$p/.catalog || exit 1; \
+	done
 
 dev: build
 	./$(BIN) -debug
