@@ -67,6 +67,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	ua := "Glazeminal/" + ver
 	music := &media.Registry{}
 	videos := &media.Registry{}
+	gfx := &media.Store{} // imagens da saída (iTerm2, Sixel, Kitty)
 	relay := &radio.Relay{UA: ua}
 	cat := &radio.Catalog{UA: ua}
 	var ws *workspace.Workspace
@@ -99,7 +100,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 		OnTitle: onTitle, OnQuit: onQuit,
 		Notify: notify.Send, Open: opener.Open,
 		State: st, ConfigDir: config.Dir(), Files: files,
-		CheckUpdate: check, Media: reg, Player: pl, Plugins: plg,
+		CheckUpdate: check, Media: reg, Gfx: gfx, Player: pl, Plugins: plg,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
@@ -135,7 +136,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 			log.Printf("glazeminal: vigiar %s: %v", dir, err)
 		}
 	}()
-	routes := map[string]http.Handler{"media": reg, "music": music, "radio": relay, "video": videos}
+	routes := map[string]http.Handler{"media": reg, "music": music, "radio": relay, "video": videos, "gfx": gfx}
 	srv, err := bridge.NewServer(Assets(), routes, func(c *bridge.Conn) {
 		// a primeira conexão e as de página recarregada ligam o front às
 		// mesmas sessões; o primeiro resize cria a primeira aba

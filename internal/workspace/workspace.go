@@ -56,6 +56,8 @@ type Options struct {
 	// Media guarda a visualização rápida aberta e é servido pela ponte
 	// (nil = sem visualização: imagens abrem no visualizador do sistema)
 	Media *media.Registry
+	// Gfx guarda as imagens da saída dos painéis (servidas na rota gfx)
+	Gfx *media.Store
 	// Player é o mini-player da janela (nil = sem player)
 	Player *player.Player
 	// Plugins são os plugins da janela (nil = sem plugins)
