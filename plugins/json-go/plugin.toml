@@ -1,0 +1,13 @@
+api = 1
+name = "json-go"
+version = "0.1.0"
+description = "JSON vira struct Go com tags json"
+category = "JSON e dados"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "JSON → Go"
+entry = "panel/index.html"
+width = 560
+height = 480
