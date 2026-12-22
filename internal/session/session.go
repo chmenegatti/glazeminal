@@ -67,6 +67,10 @@ type Options struct {
 	// PlayVideo toca no player o vídeo target (caminho absoluto ou link, do
 	// glz video ou do Ctrl+clique num caminho de vídeo); erro vira aviso.
 	PlayVideo func(target string) error
+	// Inline registra os arquivos de vídeo, áudio e HTML que o glz põe na
+	// saída (nil = ignorados); OpenMpv abre target no mpv (glz video --mpv).
+	Inline  screen.InlineStore
+	OpenMpv func(target string) error
 	// Links: plugins de links; recebe as linhas visíveis (uma runa por
 	// coluna) e devolve os trechos com a URL em Text (nil = sem plugins)
 	Links func(rows []string) []hints.Hint
@@ -160,6 +164,7 @@ func Start(o Options) (*Session, error) {
 		MarkToken: o.Token,
 		GlzToken:  o.GlzToken,
 		Gfx:       o.Gfx,
+		Inline:    o.Inline,
 		// chamado com a tela travada: só enfileira (cópia) e descarta se a
 		// fila encher; quem escreve no PTY é replyLoop
 		Reply: func(b []byte) {
@@ -249,6 +254,16 @@ func (s *Session) onEvent(e screen.Event) {
 		}
 	case screen.EvVideo:
 		go s.playVideo(ev.Target)
+	case screen.EvMpv:
+		if f := s.o.OpenMpv; f != nil {
+			go func() {
+				if err := f(ev.Target); err != nil {
+					s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Não foi possível abrir: " + err.Error()}))
+				}
+			}()
+		}
+	case screen.EvInlineError:
+		s.send(bridge.EncodeControl(map[string]any{"t": "toast", "text": "Não foi possível mostrar: " + ev.Text}))
 	case screen.EvBell:
 		s.send(bridge.EncodeControl(map[string]any{"t": "bell", "pane": s.o.Pane}))
 	case screen.EvClipboard:

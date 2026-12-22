@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -102,6 +103,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 		Notify: notify.Send, Open: opener.Open,
 		State: st, ConfigDir: config.Dir(), Files: files,
 		CheckUpdate: check, Media: reg, Gfx: gfx, Player: pl, Plugins: plg,
+		Inline: inline, HasMpv: hasMpv(), OpenMpv: openMpv,
 	})
 	// config: padrões se faltar ou estiver quebrada; erro e avisos na janela
 	dir := config.Dir()
@@ -243,4 +245,24 @@ func themeFilters(exts []string) []glaze.FileFilter {
 
 func (g glazeFiles) SaveFile(title, filename string) (string, error) {
 	return g.w.SaveFile(glaze.FileDialogOptions{Title: title, Filename: filename})
+}
+
+func hasMpv() bool {
+	_, err := exec.LookPath("mpv")
+	return err == nil
+}
+
+// openMpv abre target (caminho ou link) no mpv, sem esperar ele fechar.
+// Só sai de um pedido explícito (glz video --mpv, botão Abrir no mpv).
+func openMpv(target string) error {
+	path, err := exec.LookPath("mpv")
+	if err != nil {
+		return errors.New("mpv não encontrado no PATH")
+	}
+	cmd := exec.Command(path, "--", target)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }

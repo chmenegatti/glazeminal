@@ -711,3 +711,55 @@ func TestVideoSizeCustom(t *testing.T) {
 		t.Fatal(ui)
 	}
 }
+
+func TestPauseForInlineRadio(t *testing.T) {
+	r := newRig(t)
+	r.p.Handle(msg("player-search", ""))
+	r.searchDone(t)
+	r.p.Handle(msg("player-play", "a"))
+	r.p.Handle(msg("player-status", "playing"))
+	r.p.PauseForInline()
+	if s := r.snap(); s["status"] != "stopped" {
+		t.Fatal(s["status"])
+	}
+}
+
+func TestPauseForInlineMusic(t *testing.T) {
+	r := newRig(t)
+	r.p.PlayFolder(filepath.Join(musicDir(t), "a.mp3"))
+	r.p.Handle(msg("player-status", "playing"))
+	r.p.PauseForInline()
+	if c := r.cmds(); len(c) != 1 || c[0]["cmd"] != "pause" {
+		t.Fatal(c)
+	}
+}
+
+func TestPauseForInlineStopped(t *testing.T) {
+	r := newRig(t)
+	r.p.PlayFolder(filepath.Join(musicDir(t), "a.mp3"))
+	r.p.Handle(msg("player-status", "paused"))
+	n := len(r.sent)
+	r.p.PauseForInline()
+	if len(r.sent) != n {
+		t.Fatal("mandou algo com o player pausado")
+	}
+}
+
+func TestPlayVideoAt(t *testing.T) {
+	r := newRig(t)
+	if err := r.p.PlayVideoAt(filepath.Join(videoDir(t), "a.mp4"), 75.4); err != nil {
+		t.Fatal(err)
+	}
+	if v := vid(r.snap()); v["start"] != 75 {
+		t.Fatal(v)
+	}
+	for _, m := range r.sent { // nenhum retrato com o início errado antes
+		if v, ok := m["video"].(map[string]any); ok && m["t"] == "player" && v["start"] != 75 {
+			t.Fatal("retrato com start", v["start"])
+		}
+	}
+	r.p.PlayVideoAt("https://youtu.be/dQw4w9WgXcQ", 12)
+	if v := vid(r.snap()); v["start"] != 12 || v["kind"] != "youtube" {
+		t.Fatal(v)
+	}
+}
