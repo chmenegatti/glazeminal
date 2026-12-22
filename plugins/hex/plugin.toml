@@ -1,0 +1,13 @@
+api = 1
+name = "hex"
+version = "0.1.0"
+description = "Texto ↔ hex, com dump no estilo do xxd"
+category = "Codificação"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Hex"
+entry = "panel/index.html"
+width = 560
+height = 420
