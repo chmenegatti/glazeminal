@@ -30,5 +30,19 @@ var GlzKit = (function () {
     });
   }
 
-  return { el: el, debounce: debounce, onOpenSelection: onOpenSelection };
+  // botões #copy e #paste do painel: copiam ou colam no prompt (sem Enter
+  // e sem a quebra de linha final) o texto de get(); sem texto, nada
+  function bindOutput(get) {
+    var c = document.getElementById('copy'), p = document.getElementById('paste');
+    if (c) c.addEventListener('click', function () { var t = get(); if (t) glz.copy(t); });
+    if (p) p.addEventListener('click', function () { var t = get().replace(/\n$/, ''); if (t) glz.paste(t); });
+  }
+
+  // mensagem na faixa de erro #err ('' limpa)
+  function showError(msg) {
+    var e = document.getElementById('err');
+    if (e) e.textContent = msg || '';
+  }
+
+  return { el: el, debounce: debounce, onOpenSelection: onOpenSelection, bindOutput: bindOutput, showError: showError };
 })();
