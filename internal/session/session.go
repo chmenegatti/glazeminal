@@ -53,6 +53,8 @@ type Options struct {
 	// GlzToken é a senha do comando glz deste painel: vai ao ambiente como
 	// GLAZEMINAL_GLZ e o OSC 7777 só vale com ela ("" = glz desligado).
 	GlzToken string
+	// Gfx guarda as imagens da saída (iTerm2, Sixel, Kitty); nil = ignoradas
+	Gfx screen.GfxStore
 	// ShowImage abre a visualização rápida de uma imagem (caminho absoluto
 	// já existente); nil = imagem abre como qualquer arquivo (xdg-open).
 	ShowImage func(path string) error
@@ -155,6 +157,7 @@ func Start(o Options) (*Session, error) {
 	s.scr = screen.New(o.Cols, o.Rows, screen.Options{
 		MarkToken: o.Token,
 		GlzToken:  o.GlzToken,
+		Gfx:       o.Gfx,
 		// chamado com a tela travada: só enfileira (cópia) e descarta se a
 		// fila encher; quem escreve no PTY é replyLoop
 		Reply: func(b []byte) {

@@ -68,6 +68,8 @@ type Line struct {
 	// WidePad: a última célula é enchimento (um largo não coube e foi para
 	// a linha seguinte); o reflow a descarta ao juntar as linhas
 	WidePad bool
+	// Gfx: fatias de imagem desta linha (gfx.go)
+	Gfx []GfxRef
 }
 
 // Estado do comando na linha do prompt.
@@ -81,6 +83,7 @@ const (
 // resetMarks apaga as marcas da shell integration (linha reaproveitada).
 func (l *Line) resetMarks() {
 	l.Prompt, l.Cmd, l.Exit, l.Output = false, CmdNone, 0, false
+	l.Gfx = nil // linha reciclada ou apagada (ED 2, RIS) leva as imagens
 }
 
 func newLine(cols int, bg Color) *Line {

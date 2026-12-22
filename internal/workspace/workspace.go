@@ -173,6 +173,9 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 		// senha do glz deste painel (GLAZEMINAL_GLZ)
 		GlzToken: rand.Text(),
 	}
+	if w.o.Gfx != nil { // nil *Store numa interface não seria nil
+		so.Gfx = w.o.Gfx
+	}
 	if w.o.Media != nil {
 		so.ShowImage = func(p string) error { return w.showImage(id, p) }
 	}

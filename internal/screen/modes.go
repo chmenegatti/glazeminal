@@ -449,7 +449,7 @@ func (s *Screen) csiModesAndReports(p *vt.Params, final byte) {
 // dos codepoints do retângulo (célula vazia = espaço), como o xterm sem
 // atributos. Coordenadas relativas à região com DECOM ligado.
 // da1 é a resposta ao Primary DA e ao DECID (ESC Z).
-const da1 = "\x1b[?62;22;52c"
+const da1 = "\x1b[?62;4;22;52c"
 
 func (s *Screen) checksumRect(p *vt.Params) {
 	id := p.Get(0, 0)

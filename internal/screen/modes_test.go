@@ -74,7 +74,7 @@ func TestDSRWithOrigin(t *testing.T) {
 func TestDeviceAttributes(t *testing.T) {
 	s, r := newWithReplies(10, 3)
 	s.Write([]byte("\x1b[c"))
-	if got := r.take(); got != "\x1b[?62;22;52c" {
+	if got := r.take(); got != "\x1b[?62;4;22;52c" {
 		t.Fatalf("DA1: %q", got)
 	}
 	s.Write([]byte("\x1b[>c"))
@@ -207,7 +207,7 @@ func TestDECRQCRA(t *testing.T) {
 func TestDECID(t *testing.T) {
 	s, r := newWithReplies(10, 3)
 	s.Write([]byte("\x1bZ"))
-	if got := r.take(); got != "\x1b[?62;22;52c" {
+	if got := r.take(); got != "\x1b[?62;4;22;52c" {
 		t.Fatalf("DECID: %q", got)
 	}
 }
