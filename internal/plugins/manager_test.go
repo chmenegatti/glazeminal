@@ -27,7 +27,7 @@ func TestMain(m *testing.M) {
 	src, _ := filepath.Abs("../../plugins")
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	for _, p := range []string{"links", "fmt", "testplug"} {
+	for _, p := range []string{"links", "fmt", "jq", "testplug"} {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
