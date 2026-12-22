@@ -140,6 +140,12 @@ var GlzCron = (function () {
     else if (!plain(dom)) parts.push(domPhrase(dom));
     if (!plain(mon)) parts.push(monthPhrase(mon));
     if (dom.star && !plain(dow)) parts.push(dowPhrase(dow));
+    else if (!dom.star && dow.star && !plain(dow)) {
+      // dia do mês fixo e dia da semana com * no começo: valem os dois (E)
+      var ds = [];
+      for (var d = 0; d < 7; d++) if (dow.set[d]) ds.push(DAYS[d]);
+      parts.push('se cair em ' + (ds.length < 2 ? ds.join('') : ds.slice(0, -1).join(', ') + ' ou ' + ds[ds.length - 1]));
+    }
     return parts.join(', ');
   }
 

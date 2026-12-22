@@ -3,6 +3,7 @@
   'use strict';
   function $(id) { return document.getElementById(id); }
   var MAX = 200000; // texto maior: só os primeiros caracteres
+  var forced = null; // expressão arriscada que o usuário mandou rodar
 
   function flags() {
     return ['i', 'm', 's', 'u'].filter(function (f) { return $('f-' + f).checked; }).join('');
@@ -13,7 +14,15 @@
     out.textContent = '';
     table.innerHTML = '';
     $('note').textContent = '';
+    $('force').hidden = true;
     if (!src) { GlzKit.showError(''); out.textContent = text; return; }
+    if (forced !== src && GlzRegex.risky(GlzRegex.parse(src, '').source)) {
+      GlzKit.showError('');
+      out.textContent = text;
+      $('note').textContent = 'quantificador aninhado pode travar o terminal';
+      $('force').hidden = false;
+      return;
+    }
     var cut = text.length > MAX;
     if (cut) text = text.slice(0, MAX);
     var r = GlzRegex.run(src, flags(), text);
@@ -46,6 +55,7 @@
   $('re').addEventListener('input', later);
   $('input').addEventListener('input', later);
   ['i', 'm', 's', 'u'].forEach(function (f) { $('f-' + f).addEventListener('change', update); });
+  $('force').addEventListener('click', function () { forced = $('re').value; update(); });
   GlzKit.onOpenSelection(function (s) { if (s) $('input').value = s; update(); $('re').focus(); });
   GlzKit.bindOutput(function () { return $('re').value; });
 })();

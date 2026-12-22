@@ -39,6 +39,8 @@ var GlzSemver = (function () {
 
   // ---- faixas ----
   function ver(M, m, p, pre) { return { M: M, m: m, p: p, pre: pre || [] }; }
+  // limite que o próprio código cria (X.Y.Z-0): não libera pré-lançamento
+  function syn(M, m, p) { var v = ver(M, m, p, ['0']); v.synth = true; return v; }
   function c(op, v) { return { op: op, v: v }; }
   function num(s) { return s === undefined || /^[xX*]$/.test(s) ? null : +s; }
 
@@ -49,18 +51,18 @@ var GlzSemver = (function () {
     if (!x) return null;
     var M = num(x[1]), m = M === null ? null : num(x[2]), p = m === null ? null : num(x[3]), pre = x[4] ? x[4].split('.') : [];
     var low = ver(M || 0, m || 0, p || 0, pre);
-    if (M === null) return op === '<' || op === '>' ? [c('<', ver(0, 0, 0, ['0']))] : [];
-    var up = m === null ? ver(M + 1, 0, 0, ['0']) : ver(M, m + 1, 0, ['0']);
+    if (M === null) return op === '<' || op === '>' ? [c('<', syn(0, 0, 0))] : [];
+    var up = m === null ? syn(M + 1, 0, 0) : syn(M, m + 1, 0);
     switch (op) {
       case '': case '=': return p !== null ? [c('=', low)] : [c('>=', low), c('<', up)];
       case '~': return [c('>=', low), c('<', up)];
       case '^':
-        if (M > 0 || m === null) return [c('>=', low), c('<', ver(M + 1, 0, 0, ['0']))];
-        if (m > 0 || p === null) return [c('>=', low), c('<', ver(0, m + 1, 0, ['0']))];
-        return [c('>=', low), c('<', ver(0, 0, p + 1, ['0']))];
+        if (M > 0 || m === null) return [c('>=', low), c('<', syn(M + 1, 0, 0))];
+        if (m > 0 || p === null) return [c('>=', low), c('<', syn(0, m + 1, 0))];
+        return [c('>=', low), c('<', syn(0, 0, p + 1))];
       case '>': return p !== null ? [c('>', low)] : [c('>=', ver(up.M, up.m, 0))];
       case '>=': return [c('>=', low)];
-      case '<': return [c('<', p !== null ? low : ver(low.M, low.m, low.p, ['0']))];
+      case '<': return [c('<', p !== null ? low : syn(low.M, low.m, low.p))];
       case '<=': return p !== null ? [c('<=', low)] : [c('<', up)];
     }
     return null;
@@ -76,7 +78,7 @@ var GlzSemver = (function () {
         if (!lo || !x) return false;
         var M = num(x[1]), m = M === null ? null : num(x[2]), p = m === null ? null : num(x[3]);
         set = lo.concat(M === null ? [] : p !== null ? [c('<=', ver(M, m, p, x[4] ? x[4].split('.') : []))]
-          : [c('<', m === null ? ver(M + 1, 0, 0, ['0']) : ver(M, m + 1, 0, ['0']))]);
+          : [c('<', m === null ? syn(M + 1, 0, 0) : syn(M, m + 1, 0))]);
       } else if (part) {
         var toks = part.replace(/(<=|>=|<|>|=|~|\^)\s+/g, '$1').split(/\s+/);
         for (var i = 0; i < toks.length; i++) {
@@ -98,7 +100,7 @@ var GlzSemver = (function () {
     });
     if (!all || !v.pre.length) return all;
     // pré-lançamento só entra se a faixa citar um da mesma versão
-    return set.some(function (k) { return k.v.pre.length && k.v.pre[0] !== '0' && k.v.M === v.M && k.v.m === v.m && k.v.p === v.p; });
+    return set.some(function (k) { return k.v.pre.length && !k.v.synth && k.v.M === v.M && k.v.m === v.m && k.v.p === v.p; });
   }
 
   // true/false, ou null se a versão ou a faixa não valem
