@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="style.css">
+<script src="glz.js"></script>
+<script src="kit.js"></script>
+<script src="diff.js"></script>
+</head>
+<body>
+<div class="two">
+  <textarea id="input" spellcheck="false" placeholder="Texto A (a seleção do terminal entra aqui)"></textarea>
+  <textarea id="input2" spellcheck="false" placeholder="Texto B (cole aqui)"></textarea>
+</div>
+<div id="err" class="err"></div>
+<pre id="out" class="out"></pre>
+<div class="toolbar foot">
+  <span id="note" class="muted grow"></span>
+  <button id="swap" title="Troca A e B">⇅ Trocar</button>
+  <button id="copy" title="Copia no formato do diff -u">Copiar</button>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+api = 1
+name = "diff"
+version = "0.1.0"
+description = "Compara dois textos por linha"
+category = "Texto"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "diff"
+entry = "panel/index.html"
+width = 640
+height = 520
