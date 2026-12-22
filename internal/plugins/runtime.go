@@ -38,6 +38,7 @@ type plugin struct {
 	cp     *extism.CompiledPlugin
 	inst   *extism.Plugin
 	broken bool
+	noWasm bool // só de painel: sem instância
 }
 
 // fatalError: o plugin não pode mais ser chamado (tempo, memória, pânico).
@@ -84,6 +85,9 @@ func (r *runtime) start(man Manifest, code []byte, cfg map[string]string) (*plug
 func (p *plugin) call(fn string, in []byte, d time.Duration) ([]byte, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.noWasm {
+		return nil, errors.New("plugin sem wasm")
+	}
 	if p.broken || p.inst == nil {
 		return nil, &fatalError{"plugin com erro; recarregue os plugins"}
 	}
