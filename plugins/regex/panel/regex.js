@@ -53,5 +53,32 @@ var GlzRegex = (function () {
     return -1;
   }
 
-  return { parse: parse, run: run };
+  // quantificador ilimitado (+, *, {n,}) na posição i?
+  function unbounded(src, i) { return src[i] === '+' || src[i] === '*' || /^\{\d+,\}/.test(src.slice(i)); }
+
+  // grupo com quantificador ilimitado dentro e outro em cima, como (a+)+:
+  // o motor pode levar minutos (backtracking) e trava o terminal junto
+  function risky(src) {
+    var stack = [{ inner: false }];
+    for (var i = 0; i < src.length; i++) {
+      var c = src[i];
+      if (c === '\\') { i++; if (unbounded(src, i + 1)) stack[stack.length - 1].inner = true; continue; }
+      if (c === '[') {
+        for (i++; i < src.length && src[i] !== ']'; i++) if (src[i] === '\\') i++;
+        if (unbounded(src, i + 1)) stack[stack.length - 1].inner = true;
+        continue;
+      }
+      if (c === '(') { stack.push({ inner: false }); continue; }
+      if (c === ')' && stack.length > 1) {
+        var g = stack.pop(), q = unbounded(src, i + 1);
+        if (g.inner && q) return true;
+        if (g.inner || q) stack[stack.length - 1].inner = true;
+        continue;
+      }
+      if (unbounded(src, i + 1) && c !== '+' && c !== '*' && c !== '?' && c !== '|' && c !== '(') stack[stack.length - 1].inner = true;
+    }
+    return false;
+  }
+
+  return { parse: parse, run: run, risky: risky };
 })();
