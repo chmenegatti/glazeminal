@@ -273,11 +273,15 @@ func TestPaneFocusChangeReportsFocus(t *testing.T) {
 	act(w, "focus", 1, nil)
 	waitFor(t, "FocusIn no 1", func() bool { return strings.Contains(w.session(1).Dump(), "^[[I") })
 	waitFor(t, "FocusOut no 2", func() bool { return strings.Contains(w.session(2).Dump(), "^[[O") })
-	// janela sem foco: troca de painel não manda FocusIn
+	// janela sem foco: troca de painel não manda FocusIn (conta só os que
+	// chegam depois; o painel 2 pode ter recebido um no split, se já tinha
+	// ligado o modo 1004 a tempo)
 	w.Handle(bridge.ClientMsg{T: "focus", In: false})
+	time.Sleep(100 * time.Millisecond)
+	before := strings.Count(w.session(2).Dump(), "^[[I")
 	act(w, "focus", 2, nil)
 	time.Sleep(200 * time.Millisecond)
-	if strings.Contains(w.session(2).Dump(), "^[[I") {
+	if strings.Count(w.session(2).Dump(), "^[[I") != before {
 		t.Fatal("FocusIn com a janela sem foco")
 	}
 }
