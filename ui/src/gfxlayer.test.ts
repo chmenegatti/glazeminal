@@ -1,0 +1,89 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import type { DecodedFrame, FrameLine, GfxDef, GfxRef } from './frame';
+import { GfxLayer } from './gfxlayer';
+
+function line(y: number, gfx: GfxRef[]): FrameLine {
+  const z = new Uint32Array(0);
+  return { y, ch: z, fg: z, bg: z, ul: z, attr: new Uint16Array(0), link: new Uint16Array(0), selected: new Uint8Array(0),
+    clusters: new Map(), mark: 0, exit: 0, folded: 0, gfx };
+}
+function frame(lines: FrameLine[], gfxDefs: GfxDef[] = []): DecodedFrame {
+  return { pane: 1, seq: 1, cols: 20, rows: 6, cx: 0, cy: 0, cursor: { visible: true, blink: false, style: 0 }, reverse: false,
+    marks: false, viewport: 0, sblen: 0, lines, gfxDefs };
+}
+const def = (z = 0, offx = 0, offy = 0): GfxDef => ({ id: 1, key: 'K', cols: 4, rows: 3, offx, offy, z });
+const ref = (row: number): GfxRef => ({ id: 1, row, x: 2, c0: 0, n: 4 });
+
+function setup() {
+  const host = document.createElement('div');
+  const layer = new GfxLayer(host, (k) => `gfx/${k}`);
+  layer.layout(8, 16);
+  return { host, layer };
+}
+
+describe('GfxLayer', () => {
+  it('faixa por ref', () => {
+    const { host, layer } = setup();
+    layer.apply(frame([line(1, [ref(0)]), line(2, [ref(1)]), line(3, [ref(2)])], [def()]));
+    const strips = [...host.querySelectorAll<HTMLElement>('.gfx-strip')];
+    expect(strips.length).toBe(3);
+    const s = strips.find((e) => e.style.top === '32px')!;
+    expect([s.style.left, s.style.width, s.style.height]).toEqual(['16px', '32px', '16px']);
+    const img = s.querySelector('img')!;
+    expect(img.getAttribute('src')).toBe('gfx/K');
+    expect([img.style.width, img.style.height, img.style.left, img.style.top]).toEqual(['32px', '48px', '0px', '-16px']);
+  });
+
+  it('offx/offy deslocam o img', () => {
+    const { host, layer } = setup();
+    layer.apply(frame([line(0, [{ id: 1, row: 0, x: 0, c0: 1, n: 3 }])], [def(0, 3, 2)]));
+    const img = host.querySelector<HTMLElement>('.gfx-strip img')!;
+    expect([img.style.left, img.style.top]).toEqual(['-5px', '2px']);
+  });
+
+  it('linha sem gfx apaga as faixas da linha', () => {
+    const { host, layer } = setup();
+    layer.apply(frame([line(1, [ref(0)]), line(2, [ref(1)])], [def()]));
+    layer.apply(frame([line(1, [])]));
+    expect(host.querySelectorAll('.gfx-strip').length).toBe(1);
+  });
+
+  it('z<0 vai para a camada de trás', () => {
+    const { host, layer } = setup();
+    expect(layer.hasBehind()).toBe(false);
+    layer.apply(frame([line(0, [ref(0)])], [def(-1)]));
+    expect(host.querySelector('.gfx-back .gfx-strip')).not.toBeNull();
+    expect(host.querySelector('.gfx-front .gfx-strip')).toBeNull();
+    expect(layer.hasBehind()).toBe(true);
+    layer.apply(frame([line(0, [])]));
+    expect(layer.hasBehind()).toBe(false);
+  });
+
+  it('img com erro mostra imagem descartada', () => {
+    const { host, layer } = setup();
+    layer.apply(frame([line(0, [ref(0)])], [def()]));
+    const img = host.querySelector('img')!;
+    img.dispatchEvent(new Event('error'));
+    const s = host.querySelector<HTMLElement>('.gfx-strip')!;
+    expect(s.classList.contains('gfx-gone')).toBe(true);
+    expect(s.textContent).toContain('imagem descartada');
+  });
+
+  it('layout reposiciona', () => {
+    const { host, layer } = setup();
+    layer.apply(frame([line(1, [ref(0)])], [def()]));
+    layer.layout(10, 20);
+    const s = host.querySelector<HTMLElement>('.gfx-strip')!;
+    expect([s.style.left, s.style.top, s.style.width]).toEqual(['20px', '20px', '40px']);
+  });
+
+  it('linhas além do tamanho novo somem', () => {
+    const { host, layer } = setup();
+    layer.apply(frame([line(5, [ref(0)])], [def()]));
+    const f = frame([]);
+    f.rows = 3;
+    layer.apply(f);
+    expect(host.querySelectorAll('.gfx-strip').length).toBe(0);
+  });
+});

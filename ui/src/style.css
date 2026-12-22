@@ -21,6 +21,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1e1e; col
 #area .pane { position: absolute; box-sizing: border-box; overflow: hidden; }
 #area .pane.focused { outline: 1px solid #569cd6; outline-offset: -1px; }
 #area .pane canvas.grid { position: absolute; top: 0; display: block; height: 100%; }
+/* imagens da saída: faixas por linha; a de trás (Kitty z<0) fica sob o canvas */
+#area .pane .gfx-layer { position: absolute; top: 0; height: 100%; overflow: hidden; pointer-events: none; }
+#area .pane .gfx-strip { position: absolute; overflow: hidden; }
+#area .pane .gfx-strip img { position: absolute; max-width: none; image-rendering: auto; }
+#area .pane .gfx-strip.gfx-gone { background: #444; color: #ddd; font: 12px sans-serif; display: flex; align-items: center; justify-content: center; }
 #area .pane .gutter { position: absolute; left: 0; top: 0; height: 100%; }
 #area .pane .cmdbar { position: absolute; left: 0; width: 3px; border-radius: 1px; }
 #area .pane .cmdbar.foldable { cursor: pointer; }

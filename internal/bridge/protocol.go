@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	ProtocolVersion = 4
+	ProtocolVersion = 5
 	HeaderBytes     = 30
 	CellBytes       = 20
 	paletteEntries  = 259
@@ -27,6 +27,13 @@ const (
 //	[paleta: 259 × u32 (256, fg, bg, cursor)] [título: u16 len + UTF-8]
 //	nrows × ( y u16 | nclusters u16 | mark u8 (bits0-1 estado do comando, bit2 início da saída, bit3 recolhidas abaixo) | exit u8 | folded u32 | nclusters × (x u16 | len u16 | UTF-8) | cols × célula )
 //	célula (20 bytes): ch u32 (bit31 = selecionada) | fg u32 | bg u32 | ul u32 | attr u16 | link u16
+//
+// v5: flags bit4 = seção gráfica depois das linhas:
+//
+//	ndefs u16 × ( id u32 | len u16 | chave | cols u16 | rows u16 | offx u8 | offy u8 | z i32 )
+//	nrefs u16 × ( y u16 | id u32 | row u16 | x u16 | c0 u16 | n u16 )
+//
+// Linha enviada sem refs não tem imagem.
 func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 	size := HeaderBytes
 	if f.Palette != nil {
@@ -71,6 +78,14 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 	if f.Marks {
 		flags |= 8
 	}
+	nrefs := 0
+	for _, l := range f.Lines {
+		nrefs += len(l.Gfx)
+	}
+	gfx := nrefs > 0 || len(f.GfxDefs) > 0
+	if gfx {
+		flags |= 16
+	}
 	b = append(b, cur, flags)
 	b = le.AppendUint32(b, uint32(f.Viewport))
 	b = le.AppendUint32(b, uint32(f.ScrollbackLen))
@@ -114,6 +129,36 @@ func EncodeFrame(pane, seq uint32, f *screen.Frame) []byte {
 			b = le.AppendUint16(b, c.Link)
 		}
 	}
+	if gfx {
+		b = appendGfx(b, f, nrefs)
+	}
+	return b
+}
+
+func appendGfx(b []byte, f *screen.Frame, nrefs int) []byte {
+	le := binary.LittleEndian
+	b = le.AppendUint16(b, uint16(len(f.GfxDefs)))
+	for _, d := range f.GfxDefs {
+		k := clamp16(d.Key)
+		b = le.AppendUint32(b, d.ID)
+		b = le.AppendUint16(b, uint16(len(k)))
+		b = append(b, k...)
+		b = le.AppendUint16(b, d.Cols)
+		b = le.AppendUint16(b, d.Rows)
+		b = append(b, d.OffX, d.OffY)
+		b = le.AppendUint32(b, uint32(d.Z))
+	}
+	b = le.AppendUint16(b, uint16(nrefs))
+	for _, l := range f.Lines {
+		for _, r := range l.Gfx {
+			b = le.AppendUint16(b, uint16(l.Y))
+			b = le.AppendUint32(b, r.ID)
+			b = le.AppendUint16(b, r.Row)
+			b = le.AppendUint16(b, r.X)
+			b = le.AppendUint16(b, r.C0)
+			b = le.AppendUint16(b, r.N)
+		}
+	}
 	return b
 }
 
@@ -140,14 +185,17 @@ type ClientMsg struct {
 	Mouse *input.Mouse `json:"mouse,omitempty"`
 	Text  string       `json:"text,omitempty"`
 	Cols  int          `json:"cols,omitempty"`
-	Rows  int          `json:"rows,omitempty"`
-	Delta int          `json:"delta,omitempty"`
-	N     int          `json:"n,omitempty"`
-	Sel   *SelMsg      `json:"sel,omitempty"`
-	All   bool         `json:"all,omitempty"` // t:"select": selecionar tudo
-	In    bool         `json:"in,omitempty"`
-	Kind  string       `json:"kind,omitempty"` // t:"open": url ou path
-	Link  int          `json:"link,omitempty"` // t:"open-at": id OSC 8 da célula no front
+	// CW, CH: tamanho da célula em px (resize), para imagens
+	CW    float64 `json:"cw,omitempty"`
+	CH    float64 `json:"ch,omitempty"`
+	Rows  int     `json:"rows,omitempty"`
+	Delta int     `json:"delta,omitempty"`
+	N     int     `json:"n,omitempty"`
+	Sel   *SelMsg `json:"sel,omitempty"`
+	All   bool    `json:"all,omitempty"` // t:"select": selecionar tudo
+	In    bool    `json:"in,omitempty"`
+	Kind  string  `json:"kind,omitempty"` // t:"open": url ou path
+	Link  int     `json:"link,omitempty"` // t:"open-at": id OSC 8 da célula no front
 	// t:"player-ui" e "player-status": campos do mini-player (nil = não mudou)
 	Player *PlayerMsg `json:"player,omitempty"`
 

@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"github.com/creack/pty"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -670,4 +671,27 @@ func TestFoldMsg(t *testing.T) {
 	waitFor(t, "recolhido", func() bool { return !strings.Contains(s.scr.Dump(), "bb") })
 	s.Handle(bridge.ClientMsg{T: "fold", Sel: &bridge.SelMsg{Row: 1}}) // prompt sem comando
 	waitFor(t, "aviso", func() bool { return k.hasControl(`"t":"toast"`, "Nada para recolher aqui") })
+}
+
+func TestResizeCellPixels(t *testing.T) {
+	k := newSink()
+	s, err := Start(Options{Cmd: []string{"sh", "-c", "sleep 2"}, Cols: 20, Rows: 3, CellW: 7, CellH: 15, Out: k.out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if w, h := s.scr.CellPx(); w != 7 || h != 15 {
+		t.Fatalf("célula inicial %dx%d", w, h)
+	}
+	if ws, err := pty.GetsizeFull(s.ptmx); err != nil || ws.X != 140 || ws.Y != 45 {
+		t.Fatalf("winsize inicial %+v %v", ws, err)
+	}
+	s.Handle(bridge.ClientMsg{T: "resize", Cols: 30, Rows: 4, CW: 9, CH: 18})
+	if w, h := s.scr.CellPx(); w != 9 || h != 18 {
+		t.Fatalf("célula %dx%d", w, h)
+	}
+	ws, err := pty.GetsizeFull(s.ptmx)
+	if err != nil || ws.X != 270 || ws.Y != 72 {
+		t.Fatalf("winsize %+v %v", ws, err)
+	}
 }

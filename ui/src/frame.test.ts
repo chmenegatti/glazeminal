@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decodeFrame } from './frame';
 
-const bin = readFileSync(fileURLToPath(new URL('../../internal/bridge/testdata/frame_v4.bin', import.meta.url)));
+const bin = readFileSync(fileURLToPath(new URL('../../internal/bridge/testdata/frame_v5.bin', import.meta.url)));
 const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
 
-describe('decodeFrame (contrato com internal/bridge, frame v4)', () => {
+describe('decodeFrame (contrato com internal/bridge, frame v5)', () => {
   const f = decodeFrame(buf);
 
   it('lê o cabeçalho', () => {
@@ -50,5 +50,31 @@ describe('versão de protocolo', () => {
     b[0] = 0x46;
     b[1] = 1;
     expect(() => decodeFrame(b.buffer)).toThrow('versão de protocolo 1 não suportada');
+  });
+});
+
+describe('decodeFrame: seção gráfica (v5)', () => {
+  it('decodifica defs e fatias por linha', () => {
+    const cols = 1;
+    const enc = new TextEncoder().encode('abc');
+    const size = 30 + 2 * (10 + 20 * cols) + 2 + (4 + 2 + 3 + 10) + 2 + 2 * 14;
+    const b = new ArrayBuffer(size), dv = new DataView(b);
+    dv.setUint8(0, 0x46); dv.setUint8(1, 5);
+    dv.setUint16(10, cols, true); dv.setUint16(12, 2, true);
+    dv.setUint8(19, 16); dv.setUint16(28, 2, true);
+    let o = 30;
+    for (let y = 0; y < 2; y++) { dv.setUint16(o, y, true); o += 10 + 20 * cols; }
+    dv.setUint16(o, 1, true); o += 2;
+    dv.setUint32(o, 7, true); dv.setUint16(o + 4, 3, true); new Uint8Array(b, o + 6, 3).set(enc); o += 9;
+    dv.setUint16(o, 4, true); dv.setUint16(o + 2, 2, true); dv.setUint8(o + 4, 3); dv.setUint8(o + 5, 5); dv.setInt32(o + 6, -1, true); o += 10;
+    dv.setUint16(o, 2, true); o += 2;
+    for (let k = 0; k < 2; k++) {
+      dv.setUint16(o, k, true); dv.setUint32(o + 2, 7, true); dv.setUint16(o + 6, k, true);
+      dv.setUint16(o + 8, 1, true); dv.setUint16(o + 10, 2, true); dv.setUint16(o + 12, 1, true); o += 14;
+    }
+    const f = decodeFrame(b);
+    expect(f.gfxDefs).toEqual([{ id: 7, key: 'abc', cols: 4, rows: 2, offx: 3, offy: 5, z: -1 }]);
+    expect(f.lines[0].gfx).toEqual([{ id: 7, row: 0, x: 1, c0: 2, n: 1 }]);
+    expect(f.lines[1].gfx).toEqual([{ id: 7, row: 1, x: 1, c0: 2, n: 1 }]);
   });
 });

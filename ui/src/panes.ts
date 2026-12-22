@@ -1,5 +1,6 @@
 // Painéis no front: um canvas e um Renderer por painel, posicionados pelo
 // layout que vem do Go, mais barra de abas e divisores arrastáveis.
+import { GfxLayer } from './gfxlayer';
 import { fontSpec, type UIConfig } from './config';
 import type { DecodedFrame } from './frame';
 import { actionFor, attachMouse, dropSide, setKeymap, type InputCtx, type Keyboard, type MenuAt, type PaneView } from './input';
@@ -70,6 +71,7 @@ interface Entry {
   grid: string;
   rect: string;
   search?: SearchBar;
+  gfx: GfxLayer;
 }
 
 export interface LayoutMsg { layout: LayoutSnap; titles: Record<string, string>; activity?: number[] }
@@ -181,8 +183,18 @@ export class Panes {
 
   frame(f: DecodedFrame): void {
     const e = this.entries.get(f.pane);
-    if (e) e.view.renderer.apply(f);
-    else this.ctx.send({ t: 'ack', pane: f.pane, n: 1 }); // painel que o front ainda não conhece
+    if (e) {
+      const r = e.view.renderer, c = r.cellSize();
+      e.gfx.layout(c.w, c.h);
+      e.gfx.apply(f);
+      const behind = e.gfx.hasBehind();
+      if (behind !== r.transparentDefault) {
+        r.transparentDefault = behind;
+        e.div.style.background = behind ? r.paletteCSS(257) : '';
+        r.markAll();
+      }
+      r.apply(f);
+    } else this.ctx.send({ t: 'ack', pane: f.pane, n: 1 }); // painel que o front ainda não conhece
   }
 
   private hints?: HintOverlay;
@@ -556,11 +568,17 @@ export class Panes {
       // primeira conexão: o Go cria a primeira aba com o tamanho real
       this.booted = true;
       const g = gridOf(this.areaRect(), this.cell());
-      this.ctx.send({ t: 'resize', cols: g.cols, rows: g.rows });
+      this.ctx.send({ t: 'resize', cols: g.cols, rows: g.rows, ...this.cellPx() });
     }
     this.booted = true;
     this.relayout();
     this.drawTabs();
+  }
+
+  /** tamanho da célula em px para o Go (imagens: XTWINOPS 14/16 e TIOCGWINSZ) */
+  private cellPx() {
+    const c = this.cell();
+    return { cw: c.w, ch: c.h };
   }
 
   private cell() {
@@ -594,6 +612,11 @@ export class Panes {
     chips.className = 'chips';
     chips.style.left = `${GUTTER}px`;
     div.append(gutter, canvas, chips);
+    const gfx = new GfxLayer(div, (k) => `gfx/${encodeURIComponent(k)}`);
+    const [back, front] = gfx.elements();
+    for (const l of [back, front]) Object.assign(l.style, { left: `${GUTTER}px`, width: `calc(100% - ${GUTTER}px)` });
+    div.insertBefore(back, canvas); // atrás do texto (z<0); a da frente fica depois do canvas
+    canvas.after(front);
     this.area.appendChild(div);
     const renderer = new Renderer(canvas, this.font, this.desync);
     renderer.setSelectionBG(this.selection);
@@ -603,7 +626,7 @@ export class Panes {
     const fold = (row: number) => this.ctx.send({ t: 'fold', pane: id, sel: { op: 'open', col: 0, row, mode: 0 } });
     renderer.onMarks = () => paintGutter(gutter, chips, renderer, fold);
     const detach = this.kb ? attachMouse(view, this.ctx, this.kb) : () => {};
-    this.entries.set(id, { view, div, gutter, detach, grid: '', rect: '' });
+    this.entries.set(id, { view, div, gutter, detach, grid: '', rect: '', gfx });
   }
 
   /** posiciona os painéis da aba ativa e manda resize de quem mudou */
@@ -628,7 +651,7 @@ export class Panes {
       const gk = `${g.cols}x${g.rows}`;
       if (gk !== e.grid) {
         e.grid = gk;
-        this.ctx.send({ t: 'resize', pane: id, cols: g.cols, rows: g.rows });
+        this.ctx.send({ t: 'resize', pane: id, cols: g.cols, rows: g.rows, ...this.cellPx() });
       }
     }
     if (!tab.zoomed) for (const d of dividers(tab.root, area)) this.addDivider(d);

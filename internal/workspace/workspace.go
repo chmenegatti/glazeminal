@@ -75,8 +75,9 @@ type StateStore interface {
 var saveDelay = time.Second
 
 type Workspace struct {
-	o   Options
-	out atomic.Pointer[func([]byte)]
+	cellW, cellH int // px da célula do front (último resize), para painéis novos
+	o            Options
+	out          atomic.Pointer[func([]byte)]
 
 	// themeMu põe em fila Apply e previewTheme: ler w.cfg e pintar as sessões
 	// é um passo só, senão uma prévia que leu a config velha pinta por cima
@@ -172,6 +173,7 @@ func (w *Workspace) startPane(dir string, cols, rows int) (layout.PaneID, error)
 		Open:  w.o.Open,
 		// senha do glz deste painel (GLAZEMINAL_GLZ)
 		GlzToken: rand.Text(),
+		CellW:    w.cellW, CellH: w.cellH,
 	}
 	if w.o.Gfx != nil { // nil *Store numa interface não seria nil
 		so.Gfx = w.o.Gfx
@@ -380,6 +382,9 @@ func (w *Workspace) Handle(m bridge.ClientMsg) {
 func (w *Workspace) resize(m bridge.ClientMsg) {
 	w.mu.Lock()
 	if len(w.sess) == 0 && !w.quit && len(w.lay.Tabs) == 0 {
+		if m.CW > 0 && m.CH > 0 {
+			w.cellW, w.cellH = int(m.CW+0.5), int(m.CH+0.5)
+		}
 		if w.restore(m.Cols, m.Rows) {
 			w.mu.Unlock()
 			w.publish()
@@ -401,6 +406,9 @@ func (w *Workspace) resize(m bridge.ClientMsg) {
 		}
 		w.publish()
 		return
+	}
+	if m.CW > 0 && m.CH > 0 { // painéis novos nascem com o tamanho da célula
+		w.cellW, w.cellH = int(m.CW+0.5), int(m.CH+0.5)
 	}
 	s := w.sess[layout.PaneID(m.Pane)]
 	if s != nil && m.Cols > 0 && m.Rows > 0 {
