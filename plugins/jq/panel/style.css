@@ -1,0 +1,11 @@
+main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(60px, 30%) 1fr; }
+#input { resize: none; border: 0; border-radius: 0; border-bottom: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent);
+  background: color-mix(in srgb, var(--glz-fg) 4%, var(--glz-bg)); padding: 6px; outline: none; }
+.foot { border-bottom: 0; border-top: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent); }
+/* cores do jq a partir do tema do terminal */
+.out .key { color: var(--glz-ansi-12, var(--glz-accent)); font-weight: bold; }
+.out .str { color: var(--glz-ansi-2, #98c379); }
+.out .num { color: var(--glz-fg); }
+.out .lit { color: var(--glz-ansi-3, #e5c07b); }
+.out .null { color: var(--glz-ansi-8, #888); }
+.out .punct { opacity: .75; }

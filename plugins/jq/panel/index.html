@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="style.css">
+<script src="glz.js"></script>
+<script src="kit.js"></script>
+<script src="jqview.js"></script>
+</head>
+<body>
+<div class="toolbar">
+  <input id="filter" class="grow" type="text" value="." placeholder="Filtro jq (ex.: .items[] | select(.ativo))" spellcheck="false" autocomplete="off" autofocus>
+  <label class="opt" title="Texto cru: strings sem aspas"><input id="raw" type="checkbox">-r</label>
+  <label class="opt" title="Uma linha por resultado"><input id="compact" type="checkbox">-c</label>
+  <label class="opt" title="Várias entradas viram uma lista"><input id="slurp" type="checkbox">-s</label>
+</div>
+<div id="err" class="err"></div>
+<main>
+  <textarea id="input" spellcheck="false" placeholder="Cole o JSON aqui (ou selecione no terminal antes de abrir)"></textarea>
+  <pre id="out" class="out"></pre>
+</main>
+<div class="toolbar foot">
+  <span id="note" class="muted grow"></span>
+  <button id="cmd" title="Copia o comando jq equivalente">Copiar comando</button>
+  <button id="copy">Copiar</button>
+  <button id="paste" class="primary" title="Cola no prompt, sem Enter">Colar no prompt</button>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>
