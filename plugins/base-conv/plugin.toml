@@ -1,0 +1,13 @@
+api = 1
+name = "base-conv"
+version = "0.1.0"
+description = "Números em binário, octal, decimal e hex"
+category = "Outros"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Bases"
+entry = "panel/index.html"
+width = 480
+height = 320
