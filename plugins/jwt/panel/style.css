@@ -1,0 +1,9 @@
+#input { resize: none; height: 22%; min-height: 50px; margin: 6px; word-break: break-all; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.4fr; overflow: hidden; }
+main section { overflow: auto; min-width: 0; border-top: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent); }
+main section + section { border-left: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent); }
+h2 { font-size: inherit; font-weight: normal; opacity: .7; margin: 4px 6px 0; }
+#times { margin: 0; padding: 0 6px 6px 22px; }
+#times .expired, #verdict.bad { color: var(--glz-ansi-1, #e06c75); }
+#verdict.ok { color: var(--glz-ansi-2, #98c379); }
+.toolbar { border-top: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent); border-bottom: 0; }
