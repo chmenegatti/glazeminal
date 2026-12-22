@@ -1,0 +1,6 @@
+.split { min-height: 0; display: grid; grid-template-rows: 1fr auto; overflow: hidden; }
+#out { white-space: pre-wrap; word-break: break-all; }
+#out mark { background: color-mix(in srgb, var(--glz-accent) 35%, transparent); color: inherit; border-radius: 2px; }
+#out mark.alt { background: color-mix(in srgb, var(--glz-ansi-3, #e5c07b) 35%, transparent); }
+#out mark.empty { border-left: 2px solid var(--glz-accent); background: none; }
+#groups { max-height: 40vh; overflow: auto; display: block; border-top: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent); }
