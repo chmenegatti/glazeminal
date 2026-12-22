@@ -1,0 +1,13 @@
+api = 1
+name = "case"
+version = "0.1.0"
+description = "camelCase, snake_case, kebab-case e outras caixas"
+category = "Texto"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Caixa do texto"
+entry = "panel/index.html"
+width = 480
+height = 380
