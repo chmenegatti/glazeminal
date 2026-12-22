@@ -210,6 +210,10 @@ func (s *Screen) osc(data []byte) {
 	if err != nil {
 		return
 	}
+	if n == 1337 { // imagem: até 32 MiB, sem copiar para string
+		s.osc1337(rest)
+		return
+	}
 	arg := string(rest)
 	switch n {
 	case 7777:
