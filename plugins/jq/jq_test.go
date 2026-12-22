@@ -80,3 +80,16 @@ func TestClockCtx(t *testing.T) {
 		t.Fatal("venceu antes da hora")
 	}
 }
+
+// saída que cabe não é cortada pela estimativa de tamanho
+func TestRunNoFalseTruncate(t *testing.T) {
+	in := "[" + strings.Repeat("1,", 40000) + "1]" // ~200 KB impresso
+	got := Run(context.Background(), Request{Filter: ".", Input: in})
+	if !got.OK || got.Truncated || strings.Count(got.Out, "1") != 40001 {
+		t.Fatalf("ok=%v truncated=%v len=%d", got.OK, got.Truncated, len(got.Out))
+	}
+	got = Run(context.Background(), Request{Filter: `"a" * 10000000`, Input: "null"})
+	if !got.OK || !got.Truncated || got.Out != "" {
+		t.Fatalf("enorme: ok=%v truncated=%v len=%d", got.OK, got.Truncated, len(got.Out))
+	}
+}

@@ -59,10 +59,7 @@ func (r *runtime) start(man Manifest, code []byte, cfg map[string]string) (*plug
 	if err != nil {
 		return nil, fmt.Errorf("não compilou: %v", err)
 	}
-	// relógio de verdade: o padrão do wazero é um relógio falso, parado, e
-	// o guest nunca veria um prazo vencer (nem a hora certa)
-	mc := wazero.NewModuleConfig().WithSysWalltime().WithSysNanotime()
-	inst, err := cp.Instance(ctx, extism.PluginInstanceConfig{ModuleConfig: mc})
+	inst, err := cp.Instance(ctx, extism.PluginInstanceConfig{ModuleConfig: moduleConfig()})
 	if err != nil {
 		cp.Close(ctx)
 		return nil, fmt.Errorf("não iniciou: %v", err)
@@ -84,6 +81,12 @@ func (r *runtime) start(man Manifest, code []byte, cfg map[string]string) (*plug
 	return p, nil
 }
 
+// relógio de verdade: o padrão do wazero é um relógio falso, parado, e o
+// guest nunca veria um prazo vencer (nem a hora certa)
+func moduleConfig() wazero.ModuleConfig {
+	return wazero.NewModuleConfig().WithSysWalltime().WithSysNanotime()
+}
+
 // call chama a função fn com tempo máximo d.
 func (p *plugin) call(fn string, in []byte, d time.Duration) ([]byte, error) {
 	p.mu.Lock()
@@ -103,10 +106,38 @@ func (p *plugin) call(fn string, in []byte, d time.Duration) ([]byte, error) {
 			return nil, &fatalError{fmt.Sprintf("passou de %v", d)}
 		case errors.As(err, new(*sys.ExitError)) || strings.Contains(err.Error(), "module is closed"):
 			return nil, &fatalError{"parou: " + err.Error()}
+		case strings.Contains(err.Error(), "wasm error:"):
+			// trap (memória esgotada, pânico do runtime): o módulo fica
+			// inutilizável; a pilha do wasm não interessa a quem lê o aviso
+			first, _, _ := strings.Cut(err.Error(), "\n")
+			return nil, &fatalError{"parou: " + strings.TrimSpace(first)}
 		}
 		return nil, errors.New(strings.TrimSpace(err.Error()))
 	}
 	return out, nil
+}
+
+// restart troca a instância por uma nova (mesmo código compilado) depois
+// de um erro fatal numa chamada do usuário (painel, paleta): o plugin volta
+// a responder em vez de ficar desligado até recarregar.
+func (p *plugin) restart() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.cp == nil {
+		return errors.New("plugin fechado")
+	}
+	ctx := context.Background()
+	if p.inst != nil {
+		p.inst.Close(ctx)
+		p.inst = nil
+	}
+	inst, err := p.cp.Instance(ctx, extism.PluginInstanceConfig{ModuleConfig: moduleConfig()})
+	if err != nil {
+		p.broken = true
+		return err
+	}
+	p.inst, p.broken = inst, false
+	return nil
 }
 
 func (p *plugin) isBroken() bool {

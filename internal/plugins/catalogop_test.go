@@ -1,11 +1,13 @@
 package plugins
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/chmenegatti/glazeminal/internal/catalog"
 )
@@ -125,5 +127,78 @@ func TestJQPluginRun(t *testing.T) {
 	}
 	if got := call(`{"filter":".","input":"1"}`); got != `{"ok":true,"out":"1\n"}` {
 		t.Fatalf("depois do prazo: %s", got)
+	}
+}
+
+// entradas comuns que não podem desligar o jq: saída enorme, JSON grande
+// selecionado, e um filtro que estoura a memória do plugin (reinicia)
+func TestJQPluginSurvivesBigWork(t *testing.T) {
+	e := newEnv(t)
+	e.install("jq", "jq", "")
+	os.MkdirAll(filepath.Join(e.dir, "jq", "panel"), 0o755)
+	os.WriteFile(filepath.Join(e.dir, "jq", "panel", "index.html"), []byte("<p>jq</p>"), 0o644)
+	m := New(Options{Dir: e.dir, StatePath: e.state, CacheDir: e.cache, Version: "0.1.0",
+		DataDir: filepath.Join(filepath.Dir(e.dir), "data")})
+	t.Cleanup(m.Close)
+	m.Load()
+	e.allowAllM(m)
+	f := &fakeEnv{}
+	call := func(req any) (string, error) {
+		b, _ := json.Marshal(req)
+		v, err := m.API("jq", "call", args(map[string]string{"fn": "run", "input": string(b)}), f.env())
+		s, _ := v.(string)
+		return s, err
+	}
+	alive := func(why string) {
+		t.Helper()
+		if got, err := call(map[string]string{"filter": ".", "input": "1"}); err != nil || got != `{"ok":true,"out":"1\n"}` {
+			t.Fatalf("depois de %s: %q %v", why, got, err)
+		}
+	}
+	got, err := call(map[string]string{"filter": `"a" * 10000000`, "input": "null"})
+	if err != nil || !strings.Contains(got, `"truncated":true`) {
+		t.Fatalf("saída enorme: %.200q %v", got, err)
+	}
+	alive("saída enorme")
+	// JSON grande selecionado: pode não caber no prazo, mas o plugin segue
+	big := "[" + strings.Repeat("1,", 300000) + "1]"
+	got, err = call(map[string]string{"filter": ".", "input": big})
+	if err != nil && !strings.Contains(err.Error(), "reiniciado") {
+		t.Fatalf("entrada grande: %v %.200q", err, got)
+	}
+	alive("entrada grande")
+	_, err = call(map[string]string{"filter": `"a" * 100000000 | length`, "input": "null"})
+	if err != nil && strings.Contains(err.Error(), "wasm stack") {
+		t.Fatalf("pilha do wasm no aviso: %.300v", err)
+	}
+	alive("memória estourada")
+}
+
+// instalar pela paleta recarrega uma vez só: a vigia da pasta não repete
+// a carga que o próprio CatalogOp já fez
+func TestCatalogOpLoadsOnce(t *testing.T) {
+	e := newEnv(t)
+	m := e.catManager()
+	m.Load()
+	go m.Watch(t.Context())
+	time.Sleep(100 * time.Millisecond)
+	pubs := func() int {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		n := 0
+		for _, s := range e.sent {
+			if s["t"] == "plugins" {
+				n++
+			}
+		}
+		return n
+	}
+	before := pubs()
+	if _, err := m.CatalogOp("install", "aa"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(900 * time.Millisecond)
+	if n := pubs() - before; n != 1 {
+		t.Fatalf("%d cargas", n)
 	}
 }

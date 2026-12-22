@@ -195,14 +195,15 @@ func TestPluginErrorAndTimeout(t *testing.T) {
 		t.Fatalf("boom: %v", err)
 	}
 	t0 := time.Now()
-	if _, err := m.Run("testplug", "loop", nil); err == nil {
-		t.Fatal("laço sem erro")
+	if _, err := m.Run("testplug", "loop", nil); err == nil || !strings.Contains(err.Error(), "reiniciado") {
+		t.Fatalf("laço: %v", err)
 	}
 	if d := time.Since(t0); d > 2500*time.Millisecond {
 		t.Fatalf("demorou %v", d)
 	}
-	if _, err := m.Run("testplug", "echo", func() string { return "x" }); err == nil || !strings.Contains(err.Error(), "com erro") {
-		t.Fatalf("depois do laço: %v", err)
+	// comando é do usuário: o plugin reinicia e segue respondendo
+	if r, err := m.Run("testplug", "echo", func() string { return "x" }); err != nil || r.Copy != "x" {
+		t.Fatalf("depois do laço: %q %v", r.Copy, err)
 	}
 	m.Load()
 	if r, err := m.Run("testplug", "echo", func() string { return "x" }); err != nil || r.Copy != "x" {

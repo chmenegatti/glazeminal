@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,7 +39,7 @@ type Response struct {
 const (
 	MaxOut     = 1 << 20
 	MaxResults = 10000
-	Deadline   = 1500 * time.Millisecond
+	Deadline   = 1000 * time.Millisecond // folga para serializar o último resultado
 )
 
 // Run aplica o filtro às entradas (vários JSON seguidos, como no jq; com
@@ -60,6 +62,9 @@ func Run(ctx context.Context, r Request) Response {
 	if err != nil {
 		return Response{Error: "entrada: " + err.Error()}
 	}
+	if ctx.Err() != nil {
+		return Response{Error: timeout}
+	}
 	if r.Slurp {
 		inputs = []any{inputs}
 	}
@@ -69,7 +74,7 @@ func Run(ctx context.Context, r Request) Response {
 		it := code.RunWithContext(ctx, in)
 		for {
 			if ctx.Err() != nil {
-				return Response{Error: "filtro: passou do tempo (1,5 s)"}
+				return Response{Error: timeout}
 			}
 			v, ok := it.Next()
 			if !ok {
@@ -81,12 +86,20 @@ func Run(ctx context.Context, r Request) Response {
 					break
 				}
 				if ctx.Err() != nil {
-					return Response{Error: "filtro: passou do tempo (1,5 s)"}
+					return Response{Error: timeout}
 				}
 				return Response{Error: "erro: " + e.Error()}
 			}
 			if n++; n > MaxResults {
 				return Response{OK: true, Out: out.String(), Truncated: true}
+			}
+			// valor que não cabe: nem serializa (três cópias de um texto
+			// enorme estouram a memória do plugin)
+			if size(v, r, 0, MaxOut-out.Len()) > MaxOut-out.Len() {
+				return Response{OK: true, Out: out.String(), Truncated: true}
+			}
+			if ctx.Err() != nil {
+				return Response{Error: timeout}
 			}
 			if err := write(&out, v, r); err != nil {
 				return Response{Error: "erro: " + err.Error()}
@@ -97,6 +110,54 @@ func Run(ctx context.Context, r Request) Response {
 		}
 	}
 	return Response{OK: true, Out: out.String()}
+}
+
+const timeout = "filtro: passou do tempo (1 s)"
+
+// size estima os bytes de v impresso (para em budget+1: não percorre o
+// resto de um valor enorme).
+func size(v any, r Request, depth, budget int) int {
+	ind := 0
+	if !r.Compact {
+		ind = 1 + 2*(depth+1) // quebra de linha e indentação de cada item
+	}
+	switch x := v.(type) {
+	case string:
+		if r.Raw && depth == 0 {
+			return len(x) + 1
+		}
+		return len(x) + 2
+	case []any:
+		n := 2
+		for _, e := range x {
+			if n += ind + 1 + size(e, r, depth+1, budget-n); n > budget {
+				return n
+			}
+		}
+		return n
+	case map[string]any:
+		n := 2
+		for k, e := range x {
+			if n += ind + len(k) + 5 + size(e, r, depth+1, budget-n); n > budget {
+				return n
+			}
+		}
+		return n
+	case nil:
+		return 4
+	case bool:
+		return 5
+	case int:
+		return len(strconv.Itoa(x))
+	case float64:
+		return len(strconv.FormatFloat(x, 'g', -1, 64))
+	case *big.Int:
+		return len(x.String())
+	case json.Number:
+		return len(x)
+	default:
+		return 24
+	}
 }
 
 // decode lê vários JSON seguidos (números como json.Number: o gojq os

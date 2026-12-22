@@ -115,11 +115,12 @@ func TestAPIOps(t *testing.T) {
 	if _, err := m.API("tp", "storage.set", json.RawMessage(`{"key":"k","value":"`+strings.Repeat("a", MaxAPIBytes)+`"}`), f.env()); err == nil || err.Error() != "mensagem grande demais" {
 		t.Fatalf("grande: %v", err)
 	}
-	if _, err := m.API("tp", "call", args(map[string]string{"fn": "echo2", "input": "loop"}), f.env()); err == nil {
-		t.Fatal("laço sem erro")
+	if _, err := m.API("tp", "call", args(map[string]string{"fn": "echo2", "input": "loop"}), f.env()); err == nil || !strings.Contains(err.Error(), "reiniciado") {
+		t.Fatalf("laço: %v", err)
 	}
-	if _, err := m.API("tp", "call", args(map[string]string{"fn": "echo2", "input": "oi"}), f.env()); err == nil {
-		t.Fatal("plugin quebrado segue respondendo")
+	// o painel continua: o plugin foi reiniciado
+	if v, err := m.API("tp", "call", args(map[string]string{"fn": "echo2", "input": "oi"}), f.env()); err != nil || v != "oi" {
+		t.Fatalf("depois do laço: %v %v", v, err)
 	}
 }
 
