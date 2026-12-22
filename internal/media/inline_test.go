@@ -1,0 +1,133 @@
+package media
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func iget(in *Inline, path string, hdr ...string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("GET", path, nil)
+	for i := 0; i+1 < len(hdr); i += 2 {
+		r.Header.Set(hdr[i], hdr[i+1])
+	}
+	w := httptest.NewRecorder()
+	in.ServeHTTP(w, r)
+	return w
+}
+
+func write(t *testing.T, p string, data string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestInlineVideoRange(t *testing.T) {
+	d := t.TempDir()
+	p := filepath.Join(d, "v ídeo.mp4")
+	b := make([]byte, 1000)
+	for i := range b {
+		b[i] = byte(i)
+	}
+	write(t, p, string(b))
+	var in Inline
+	k, err := in.Add("video", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := iget(&in, in.URL(k), "Range", "bytes=10-19")
+	if w.Code != http.StatusPartialContent || w.Body.String() != string(b[10:20]) {
+		t.Fatalf("%d %q", w.Code, w.Body.String())
+	}
+	if w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("headers %v", w.Header())
+	}
+	if got, ok := in.Path(k); !ok || got != p {
+		t.Fatalf("Path %q %v", got, ok)
+	}
+}
+
+func TestInlineHTMLRelative(t *testing.T) {
+	d := t.TempDir()
+	write(t, filepath.Join(d, "site", "index.html"), "<p>oi</p>")
+	write(t, filepath.Join(d, "site", "css", "a.css"), "p{}")
+	var in Inline
+	k, err := in.Add("html", filepath.Join(d, "site", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := iget(&in, in.URL(k))
+	if w.Code != 200 || w.Body.String() != "<p>oi</p>" || w.Header().Get("Content-Security-Policy") != InlineCSP {
+		t.Fatalf("%d %q %q", w.Code, w.Body.String(), w.Header().Get("Content-Security-Policy"))
+	}
+	if w := iget(&in, "/inline/"+k+"/css/a.css"); w.Code != 200 || w.Body.String() != "p{}" {
+		t.Fatalf("css %d", w.Code)
+	}
+}
+
+func TestInlineHTMLEscapes(t *testing.T) {
+	d := t.TempDir()
+	write(t, filepath.Join(d, "site", "index.html"), "x")
+	write(t, filepath.Join(d, "fora.txt"), "segredo")
+	write(t, filepath.Join(d, "site2", "y.txt"), "segredo")
+	os.MkdirAll(filepath.Join(d, "site", "dentro"), 0o755)
+	os.Symlink(filepath.Join(d, "fora.txt"), filepath.Join(d, "site", "dentro", "x"))
+	var in Inline
+	k, _ := in.Add("html", filepath.Join(d, "site", "index.html"))
+	for _, p := range []string{"../fora.txt", "%2e%2e/fora.txt", "dentro/x", "../site2/y.txt", "..%2fsite2%2fy.txt", "dentro"} {
+		if w := iget(&in, "/inline/"+k+"/"+p); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "segredo") {
+			t.Fatalf("%s: %d %q", p, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestInlineHTMLTooBig(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "g.html")
+	f, _ := os.Create(p)
+	f.Truncate(16<<20 + 1)
+	f.Close()
+	var in Inline
+	if _, err := in.Add("html", p); err == nil || !strings.Contains(err.Error(), "16 MiB") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestInlineUnknownKey(t *testing.T) {
+	var in Inline
+	if w := iget(&in, "/inline/inventada/x.mp4"); w.Code != http.StatusNotFound {
+		t.Fatal(w.Code)
+	}
+	if _, ok := in.Path("inventada"); ok {
+		t.Fatal("Path")
+	}
+	if _, err := in.Add("video", "/nao/existe.mp4"); err == nil {
+		t.Fatal("arquivo inexistente aceito")
+	}
+	if _, err := in.Add("exe", "/bin/sh"); err == nil {
+		t.Fatal("tipo inválido aceito")
+	}
+}
+
+func TestInlineCap(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "a.mp3")
+	write(t, p, "x")
+	var in Inline
+	var keys []string
+	for range maxInline + 1 {
+		k, _ := in.Add("audio", p)
+		keys = append(keys, k)
+	}
+	if w := iget(&in, in.URL(keys[0])); w.Code != http.StatusNotFound {
+		t.Fatal("a mais antiga ainda serve")
+	}
+	if w := iget(&in, in.URL(keys[len(keys)-1])); w.Code != 200 {
+		t.Fatal("a mais nova não serve")
+	}
+}
