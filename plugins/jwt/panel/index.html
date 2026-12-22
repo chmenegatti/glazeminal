@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="style.css">
+<script src="glz.js"></script>
+<script src="kit.js"></script>
+<script src="bytes.js"></script>
+<script src="hash.js"></script>
+<script src="jwt.js"></script>
+</head>
+<body>
+<textarea id="input" spellcheck="false" placeholder="Cole o JWT aqui (ou selecione no terminal antes de abrir)"></textarea>
+<div id="err" class="err"></div>
+<main>
+  <section><h2>Cabeçalho</h2><pre id="header" class="out"></pre></section>
+  <section><h2>Payload</h2><pre id="payload" class="out"></pre><ul id="times"></ul></section>
+</main>
+<div class="toolbar">
+  <input id="secret" class="grow" type="password" placeholder="Segredo HS256/384/512 para conferir (não é guardado)" autocomplete="off" spellcheck="false">
+  <label class="opt"><input id="b64" type="checkbox">em base64</label>
+  <span id="verdict"></span>
+</div>
+<div class="toolbar foot">
+  <span id="note" class="muted grow"></span>
+  <button id="copy" title="Copia o payload">Copiar payload</button>
+  <button id="paste" class="primary" title="Cola o payload numa linha no prompt, sem Enter">Colar no prompt</button>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+api = 1
+name = "jwt"
+version = "0.1.0"
+description = "Decodifica JWT e confere assinatura HS256/384/512"
+category = "Codificação"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "JWT"
+entry = "panel/index.html"
+width = 620
+height = 480
