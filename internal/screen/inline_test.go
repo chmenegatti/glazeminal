@@ -138,3 +138,11 @@ func TestMpvVerb(t *testing.T) {
 		t.Fatalf("%v", *evs)
 	}
 }
+
+func TestInlineAudioLink(t *testing.T) {
+	s, fi, _ := inlineScreen(40, 20)
+	s.Write([]byte(glzSeq("t", "inline-audio", `{"target":"https://ex.com/r.mp3"}`)))
+	if d, _ := defOf(s); d.Key != "url:https://ex.com/r.mp3" || d.Kind != GfxAudio || len(fi.calls) != 0 {
+		t.Fatalf("%+v", d)
+	}
+}
