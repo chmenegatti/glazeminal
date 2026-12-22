@@ -22,6 +22,15 @@ O terminal também informa o tamanho da área em pixels (`CSI 14 t`, `CSI 16 t` 
 - A janela guarda até 256 MiB de imagens. Passou disso, as mais antigas saem; se uma delas voltar à tela pela rolagem, aparece **imagem descartada**.
 - A sessão restaurada ao reabrir traz só o texto.
 
+## Vídeo, áudio e HTML na saída
+
+`glz video -i`, `glz audio -i` e `glz html` (ver [glz.md](glz.md)) põem mídia no meio da saída do mesmo jeito: presa às linhas, com a largura do terminal, rolando com o texto, sumindo com `clear` e com blocos recolhidos.
+
+- Só um vídeo ou áudio da saída toca por vez. Dar play pausa o mini-player (rádio para); não volta sozinho.
+- Rolou para fora, pausa; voltou, continua no mesmo ponto (o YouTube recarrega no ponto em que estava).
+- A página HTML roda num iframe isolado, sem rede e só com os arquivos da própria pasta.
+- Vídeo que o WebView não toca oferece **Abrir no mpv**, se o mpv estiver instalado.
+
 ## O que não funciona
 
 - **tmux**: o passthrough (`DCS tmux;`) ainda não é tratado. Fora do tmux, inclusive por ssh, as imagens funcionam (os bytes vão na própria sequência).
