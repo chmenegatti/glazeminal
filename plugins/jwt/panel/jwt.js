@@ -1,5 +1,5 @@
 // jwt.js: decodifica JWT e confere assinatura HS256/384/512 (com GlzBytes
-// e GlzHash). Nada sai da máquina e o segredo não é guardado.
+// GlzHash e GlzTime). Nada sai da máquina e o segredo não é guardado.
 var GlzJwt = (function () {
   'use strict';
 
@@ -12,20 +12,6 @@ var GlzJwt = (function () {
     return v;
   }
 
-  var UNITS = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]];
-  function rel(sec, nowSec) {
-    var d = sec - nowSec, a = Math.abs(d), rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'always' });
-    for (var i = 0; i < UNITS.length; i++) {
-      if (a >= UNITS[i][1] || i === UNITS.length - 1) return rtf.format(Math.round(d / UNITS[i][1]), UNITS[i][0]);
-    }
-  }
-  function isoLocal(ms) {
-    var d = new Date(ms), off = -d.getTimezoneOffset(), s = off >= 0 ? '+' : '-', a = Math.abs(off);
-    function p(n) { return (n < 10 ? '0' : '') + n; }
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) +
-      ':' + p(d.getSeconds()) + s + p(Math.floor(a / 60)) + ':' + p(a % 60);
-  }
-
   function decode(token, now) {
     now = now === undefined ? Date.now() : now;
     var t = token.trim().replace(/^bearer\s+/i, '').replace(/\s/g, ''), p = t.split('.');
@@ -35,7 +21,7 @@ var GlzJwt = (function () {
     try { sig = GlzBytes.fromB64(p[2]); } catch (e) { return { error: 'assinatura não é base64url' }; }
     var times = [];
     ['exp', 'iat', 'nbf'].forEach(function (k) {
-      if (typeof payload[k] === 'number') times.push({ name: k, date: isoLocal(payload[k] * 1000), rel: rel(payload[k], now / 1000) });
+      if (typeof payload[k] === 'number') times.push({ name: k, date: GlzTime.iso(payload[k] * 1000), rel: GlzTime.rel(payload[k], now / 1000) });
     });
     return { header: header, payload: payload, sig: sig, signed: p[0] + '.' + p[1], times: times,
       expired: typeof payload.exp === 'number' && payload.exp * 1000 < now };

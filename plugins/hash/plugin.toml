@@ -1,0 +1,13 @@
+api = 1
+name = "hash"
+version = "0.1.0"
+description = "MD5, SHA-1, SHA-256, SHA-512 e HMAC do texto"
+category = "Gerar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Hash"
+entry = "panel/index.html"
+width = 640
+height = 400
