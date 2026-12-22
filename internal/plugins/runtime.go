@@ -59,7 +59,10 @@ func (r *runtime) start(man Manifest, code []byte, cfg map[string]string) (*plug
 	if err != nil {
 		return nil, fmt.Errorf("não compilou: %v", err)
 	}
-	inst, err := cp.Instance(ctx, extism.PluginInstanceConfig{})
+	// relógio de verdade: o padrão do wazero é um relógio falso, parado, e
+	// o guest nunca veria um prazo vencer (nem a hora certa)
+	mc := wazero.NewModuleConfig().WithSysWalltime().WithSysNanotime()
+	inst, err := cp.Instance(ctx, extism.PluginInstanceConfig{ModuleConfig: mc})
 	if err != nil {
 		cp.Close(ctx)
 		return nil, fmt.Errorf("não iniciou: %v", err)

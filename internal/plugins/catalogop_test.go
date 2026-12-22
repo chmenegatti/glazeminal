@@ -3,6 +3,7 @@ package plugins
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -89,5 +90,40 @@ func TestCatalogOpInstallUpdateRemove(t *testing.T) {
 	}
 	if _, err := m.CatalogOp("remove", "zz"); err == nil {
 		t.Fatal("remove fora do catálogo")
+	}
+}
+
+// o .wasm do jq de verdade, pelo painel: filtro, erro dentro da resposta e
+// filtro sem fim que volta no prazo sem desligar o plugin
+func TestJQPluginRun(t *testing.T) {
+	e := newEnv(t)
+	e.install("jq", "jq", "")
+	os.MkdirAll(filepath.Join(e.dir, "jq", "panel"), 0o755)
+	os.WriteFile(filepath.Join(e.dir, "jq", "panel", "index.html"), []byte("<p>jq</p>"), 0o644)
+	m := New(Options{Dir: e.dir, StatePath: e.state, CacheDir: e.cache, Version: "0.1.0",
+		DataDir: filepath.Join(filepath.Dir(e.dir), "data")})
+	t.Cleanup(m.Close)
+	m.Load()
+	e.allowAllM(m)
+	f := &fakeEnv{}
+	call := func(req string) string {
+		t.Helper()
+		v, err := m.API("jq", "call", args(map[string]string{"fn": "run", "input": req}), f.env())
+		if err != nil {
+			t.Fatalf("%s: %v", req, err)
+		}
+		return v.(string)
+	}
+	if got := call(`{"filter":".a","input":"{\"a\":[1,2]}","compact":true}`); got != `{"ok":true,"out":"[1,2]\n"}` {
+		t.Fatalf("filtro: %s", got)
+	}
+	if got := call(`{"filter":".[","input":"{}"}`); !strings.Contains(got, `"error":"filtro: `) {
+		t.Fatalf("erro: %s", got)
+	}
+	if got := call(`{"filter":"[range(1e9)]","input":"null"}`); !strings.Contains(got, "tempo") {
+		t.Fatalf("prazo: %s", got)
+	}
+	if got := call(`{"filter":".","input":"1"}`); got != `{"ok":true,"out":"1\n"}` {
+		t.Fatalf("depois do prazo: %s", got)
 	}
 }

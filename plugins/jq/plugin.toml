@@ -1,0 +1,13 @@
+api = 1
+name = "jq"
+version = "0.1.0"
+description = "Filtros jq sobre JSON, com saída colorida"
+category = "JSON e dados"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "storage", "pane.write"]
+
+[panel]
+title = "jq"
+entry = "panel/index.html"
+width = 560
+height = 480
