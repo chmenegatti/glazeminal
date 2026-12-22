@@ -42,8 +42,27 @@ Outras janelas abertas percebem a instalação sozinhas (o terminal vigia a past
 |---|---|---|
 | `jq` | JSON e dados | filtros jq sobre JSON, com saída colorida |
 | `fmt` | JSON e dados | JSON, JWT, timestamp e base64 da seleção |
+| `yaml-json` | JSON e dados | YAML ↔ JSON (vários documentos viram lista) |
+| `toml-json` | JSON e dados | TOML ↔ JSON (inteiros grandes exatos) |
+| `csv-table` | JSON e dados | CSV/TSV em tabela ordenável; copia em JSON ou Markdown |
+| `xml-fmt` | JSON e dados | formata, compacta e confere XML (erro com a linha) |
+| `json-go` | JSON e dados | JSON de exemplo vira struct Go com tags `json` |
+| `json-ts` | JSON e dados | JSON de exemplo vira interface ou type TypeScript |
+| `base64` | Codificação | base64 e base64url (bytes que não são texto saem em hex) |
+| `url-encode` | Codificação | codifica e decodifica URL e mostra as partes dela |
+| `html-entities` | Codificação | entidades HTML nos dois sentidos |
+| `hex` | Codificação | texto ↔ hex, com dump no estilo do `xxd` |
+| `jwt` | Codificação | decodifica JWT, datas, confere HS256/384/512 (o segredo não é guardado) |
+| `text-binary` | Codificação | texto ↔ binário |
+| `uuid` | Gerar | UUID v4 e v7 e ULID, um ou mil |
+| `password` | Gerar | senha ou frase-senha em português, com a entropia |
+| `hash` | Gerar | MD5, SHA-1, SHA-256, SHA-384, SHA-512 e HMAC |
+| `lorem` | Gerar | lorem ipsum |
+| `now` | Gerar | agora (ou a data selecionada) em epoch, ISO 8601 e RFC 2822 |
 | `links` | Links | tickets, PRs e commits da saída viram links |
 | `snippets` | Texto | comandos salvos: busque e cole no prompt sem Enter |
+
+Os plugins de painel abrem com o texto selecionado no terminal (ou vazios, para colar) e têm **Copiar** e **Colar no prompt** (sem Enter). Tudo roda dentro do painel: nada sai da máquina. Os geradores usam o sorteio seguro do navegador (`crypto.getRandomValues`).
 
 ## Onde ficam
 
@@ -240,7 +259,9 @@ Eventos, com `glz.on(evento, fn)`:
 - **`open`**: o painel abriu (ou foi reaberto); recebe o `panel` do comando, se houver. Quem se inscreve depois recebe o último.
 - **`theme`**: cores e fonte do terminal (`bg`, `fg`, `accent`, `font`, `fontSize` e `ansi`, as 16 cores do tema). O `glz.js` já aplica nas variáveis CSS `--glz-bg`, `--glz-fg`, `--glz-accent`, `--glz-font`, `--glz-font-size` e `--glz-ansi-0` … `--glz-ansi-15`.
 
-Os plugins do catálogo usam um kit comum (`plugins/_kit/kit.css` e `kit.js`, copiados para cada painel no build): base visual com as variáveis acima e `GlzKit.el`, `GlzKit.debounce` e `GlzKit.onOpenSelection` (entrega a seleção a cada abertura do painel).
+Os plugins do catálogo usam um kit comum (`plugins/_kit/kit.css` e `kit.js`, copiados para cada painel no build): base visual com as variáveis acima e `GlzKit.el`, `GlzKit.debounce`, `GlzKit.onOpenSelection` (entrega a seleção a cada abertura do painel), `GlzKit.bindOutput` (botões `#copy` e `#paste`), `GlzKit.showError` e `GlzKit.converter` (o painel "entrada → saída" inteiro: converte ao abrir, ao digitar e ao trocar opção; erro limpa a saída).
+
+Código que só alguns painéis usam fica em `plugins/_lib/` (`bytes.js`, `hash.js`, `jsonshape.js`, `time.js`, `rows.js`): o build copia para o painel cada arquivo que o `index.html` dele carrega. Bibliotecas de terceiros (`js-yaml`, `smol-toml`) vão copiadas para dentro do painel, com a licença no topo, por `tools/vendor-panel-libs.sh`; nada de CDN (a CSP do painel nem deixa).
 - **`storage`**: os dados do plugin mudaram (em outra janela, por exemplo); recebe as chaves.
 
 Mensagens têm até 1 MiB e cada arquivo do painel até 8 MiB. Plugins do repositório com painel: `fmt` (árvore de JSON) e `snippets`.
