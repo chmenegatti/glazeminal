@@ -1,0 +1,13 @@
+api = 1
+name = "uuid"
+version = "0.1.0"
+description = "UUID v4 e v7 e ULID, um ou vários"
+category = "Gerar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "UUID"
+entry = "panel/index.html"
+width = 460
+height = 360

@@ -31,3 +31,5 @@ table.grid { border-collapse: collapse; }
 table.grid td, table.grid th { padding: 2px 8px; text-align: left; vertical-align: top;
   border-bottom: 1px solid color-mix(in srgb, var(--glz-fg) 10%, transparent); }
 table.grid th { opacity: .75; font-weight: normal; white-space: nowrap; }
+/* saída que ocupa o resto do painel (geradores) */
+.grow-out { flex: 1; min-height: 0; white-space: pre-wrap; word-break: break-all; }
