@@ -812,7 +812,8 @@ func (w *Workspace) inlineTarget(key string) (string, bool) {
 		u := strings.TrimPrefix(key, "url:")
 		return u, strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
 	case w.o.Inline != nil:
-		return w.o.Inline.Path(key)
+		k, _, _ := strings.Cut(key, "#") // <chave>#<nome>
+		return w.o.Inline.Path(k)
 	}
 	return "", false
 }

@@ -305,6 +305,8 @@ export class PlayerWidget {
     } else if (s.play !== this.lastPlay && s.status === 'loading' && s.url) {
       this.twinStop(); // volta a tocar junto quando o som começar
       a.src = s.url;
+      const start = s.source === 'video' ? s.video?.start ?? 0 : 0;
+      if (start > 0) a.addEventListener('loadedmetadata', () => { a.currentTime = start; }, { once: true }); // ⇱ de um vídeo da saída
       // autoplay barrado: fica pausado, e o ▶ (um clique) destrava
       void a.play()?.catch((e: unknown) => {
         if ((e as { name?: string })?.name === 'NotAllowedError') this.status('paused');
