@@ -107,3 +107,57 @@ describe('MediaLayer', () => {
     expect(src).toContain('start=42');
   });
 });
+
+describe('controles', () => {
+  it('barra de áudio', () => {
+    const { host, layer } = setup();
+    layer.sync(vis([def(2, 'K#música boa.mp3', 1, 1), 0, 0]), 8, 16);
+    const bar = host.querySelector('.inline-audio')!;
+    for (const c of ['button.ia-play', 'span.ia-name', 'input.ia-seek', 'span.ia-time', 'input.ia-vol']) expect(bar.querySelector(c)).not.toBeNull();
+    expect(bar.querySelector('.ia-name')!.textContent).toBe('música boa');
+    const a = host.querySelector('audio')!;
+    expect(a.getAttribute('src')).toBe('/inline/K/');
+    const play = vi.spyOn(a, 'play').mockResolvedValue(undefined);
+    (bar.querySelector('.ia-play') as HTMLButtonElement).click();
+    expect(play).toHaveBeenCalled();
+    Object.defineProperty(a, 'duration', { value: 200, configurable: true });
+    a.currentTime = 65;
+    a.dispatchEvent(new Event('timeupdate'));
+    expect(bar.querySelector('.ia-time')!.textContent).toBe('1:05 / 3:20');
+  });
+
+  it('⇱ manda para a TV', () => {
+    const { host, layer, sent } = setup();
+    layer.sync(vis([def(1, 'K#v.mp4'), 0, 0]), 8, 16);
+    const v = host.querySelector('video')!;
+    v.currentTime = 30;
+    const pause = vi.spyOn(v, 'pause');
+    (host.querySelector('.inline-tv') as HTMLButtonElement).click();
+    expect(sent).toContainEqual({ t: 'inline-tv', text: 'K', at: 30 });
+    expect(pause).toHaveBeenCalled();
+    expect(host.querySelector('.inline-msg')!.textContent).toContain('tocando na TV');
+  });
+
+  it('erro de formato com mpv', () => {
+    const { host, layer, sent } = setup(true);
+    layer.sync(vis([def(1, 'K#v.mkv'), 0, 0]), 8, 16);
+    const v = host.querySelector('video')!;
+    Object.defineProperty(v, 'error', { value: { code: 4 }, configurable: true });
+    v.dispatchEvent(new Event('error'));
+    const msg = host.querySelector('.inline-msg')!;
+    expect(msg.textContent).toContain('não toca aqui');
+    const b = [...msg.querySelectorAll('button')].find((x) => x.textContent === 'Abrir no mpv')!;
+    b.click();
+    expect(sent).toContainEqual({ t: 'inline-mpv', text: 'K' });
+  });
+
+  it('erro de formato sem mpv', () => {
+    const { host, layer } = setup(false);
+    layer.sync(vis([def(1, 'K#v.mkv'), 0, 0]), 8, 16);
+    const v = host.querySelector('video')!;
+    Object.defineProperty(v, 'error', { value: { code: 3 }, configurable: true });
+    v.dispatchEvent(new Event('error'));
+    expect(host.querySelector('.inline-msg')!.textContent).toContain('não toca aqui');
+    expect(host.querySelector('.inline-msg button')).toBeNull();
+  });
+});

@@ -41,7 +41,7 @@ func TestInlineVideoPlacement(t *testing.T) {
 	s, fi, _ := inlineScreen(40, 20)
 	s.Write([]byte("\x1b[3;6H" + glzSeq("t", "inline-video", `{"target":"/v.mp4"}`)))
 	d, ok := defOf(s)
-	if !ok || d.Kind != GfxVideo || d.Cols != 40 || d.Rows != 12 || d.Key != "Kvideo" {
+	if !ok || d.Kind != GfxVideo || d.Cols != 40 || d.Rows != 12 || d.Key != "Kvideo#v.mp4" {
 		t.Fatalf("def %+v", d)
 	}
 	g := gfxRows(s)

@@ -33,10 +33,41 @@ function stoppedPlaying(p: Playable): void {
   if (current === p) current = null;
 }
 
+/** chave do def sem o nome do arquivo (o Go manda `<chave>#<nome>`) */
+export function inlineKey(key: string): string {
+  if (key.startsWith('url:') || key.startsWith('yt:')) return key;
+  const i = key.indexOf('#');
+  return i < 0 ? key : key.slice(0, i);
+}
+
+/** nome para mostrar: o do arquivo (sem extensão) ou o fim do link */
+function inlineName(key: string): string {
+  let n = key.startsWith('url:') ? decodeURIComponent(key.slice(4).split(/[?#]/)[0].split('/').pop() ?? '')
+    : key.includes('#') ? key.slice(key.indexOf('#') + 1) : '';
+  const dot = n.lastIndexOf('.');
+  if (dot > 0) n = n.slice(0, dot);
+  return n || 'áudio';
+}
+
 /** chave do def → endereço do arquivo (rota aberta inline) ou link */
 export function inlineSrc(key: string): string {
   if (key.startsWith('url:')) return key.slice(4);
-  return `/inline/${encodeURIComponent(key)}/`;
+  return `/inline/${encodeURIComponent(inlineKey(key))}/`;
+}
+
+function clock(t: number): string {
+  if (!Number.isFinite(t) || t < 0) t = 0;
+  const s = Math.floor(t);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function btn(cls: string, text: string, title: string): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.className = cls;
+  b.type = 'button';
+  b.textContent = text;
+  b.title = title;
+  return b;
 }
 
 export class MediaItem implements Playable {
@@ -80,8 +111,80 @@ export class MediaItem implements Playable {
     m.addEventListener('play', () => startedPlaying(this, this.ctx));
     m.addEventListener('pause', () => stoppedPlaying(this));
     m.addEventListener('ended', () => stoppedPlaying(this));
+    m.addEventListener('error', () => this.failed(m));
     this.media = m;
     this.el.append(m);
+    if (m instanceof HTMLVideoElement) {
+      const tv = btn('inline-tv', '⇱', 'Abrir na TV');
+      tv.addEventListener('click', () => this.toTV(m));
+      this.el.append(tv);
+    } else this.audioBar(m);
+  }
+
+  /** barra de 1 linha: ▶⏸, nome, barra, tempo, som */
+  private audioBar(a: HTMLMediaElement): void {
+    const bar = document.createElement('div');
+    bar.className = 'inline-audio';
+    const play = btn('ia-play', '▶', 'Tocar');
+    const name = document.createElement('span');
+    name.className = 'ia-name';
+    name.textContent = inlineName(this.def.key);
+    const seek = document.createElement('input');
+    seek.className = 'ia-seek';
+    seek.type = 'range';
+    seek.min = '0'; seek.max = '1000'; seek.value = '0';
+    const time = document.createElement('span');
+    time.className = 'ia-time';
+    time.textContent = '0:00';
+    const vol = document.createElement('input');
+    vol.className = 'ia-vol';
+    vol.type = 'range';
+    vol.min = '0'; vol.max = '1'; vol.step = '0.05'; vol.value = String(a.volume);
+    vol.title = 'Volume';
+    play.addEventListener('click', () => { if (a.paused) void a.play()?.catch(() => {}); else a.pause(); });
+    a.addEventListener('play', () => { play.textContent = '⏸'; play.title = 'Pausar'; });
+    a.addEventListener('pause', () => { play.textContent = '▶'; play.title = 'Tocar'; });
+    a.addEventListener('timeupdate', () => {
+      const d = a.duration;
+      time.textContent = clock(a.currentTime) + (Number.isFinite(d) ? ` / ${clock(d)}` : '');
+      if (Number.isFinite(d) && d > 0) seek.value = String(Math.round((a.currentTime / d) * 1000));
+    });
+    seek.addEventListener('input', () => {
+      if (Number.isFinite(a.duration)) a.currentTime = (Number(seek.value) / 1000) * a.duration;
+    });
+    vol.addEventListener('input', () => { a.volume = Number(vol.value); });
+    bar.append(play, name, seek, time, vol);
+    this.el.append(bar);
+  }
+
+  /** quadro por cima da posição (tocando na TV, não toca aqui) */
+  private message(text: string, button?: HTMLButtonElement): void {
+    this.el.querySelector('.inline-msg')?.remove();
+    const m = document.createElement('div');
+    m.className = 'inline-msg';
+    const p = document.createElement('span');
+    p.textContent = text;
+    m.append(p);
+    if (button) m.append(button);
+    this.el.append(m);
+  }
+
+  private toTV(v: HTMLMediaElement): void {
+    v.pause();
+    this.ctx.send({ t: 'inline-tv', text: inlineKey(this.def.key), at: v.currentTime });
+    this.message('tocando na TV');
+  }
+
+  /** formato ou codec que o WebView não toca: oferece o mpv, se houver */
+  private failed(m: HTMLMediaElement): void {
+    const code = m.error?.code;
+    if (code !== 3 && code !== 4) return; // 3 decodificação, 4 formato
+    let b: HTMLButtonElement | undefined;
+    if (this.ctx.mpv()) {
+      b = btn('inline-mpv', 'Abrir no mpv', 'Abrir no mpv');
+      b.addEventListener('click', () => this.ctx.send({ t: 'inline-mpv', text: inlineKey(this.def.key) }));
+    }
+    this.message('não toca aqui', b);
   }
 
   pause(): void {

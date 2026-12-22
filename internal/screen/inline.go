@@ -2,6 +2,7 @@ package screen
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -69,7 +70,7 @@ func (s *Screen) inlineGlz(verb string, payload []byte) {
 			s.emit(EvInlineError{Text: err.Error()})
 			return
 		}
-		key = k
+		key = k + "#" + filepath.Base(p.Target) // o nome vai para a barra de áudio
 	case v.links && (strings.HasPrefix(p.Target, "http://") || strings.HasPrefix(p.Target, "https://")):
 		if v.gfx == GfxAudio { // link de áudio: o <audio> toca direto
 			key = "url:" + p.Target

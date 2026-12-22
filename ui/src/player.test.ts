@@ -297,6 +297,15 @@ describe('tela de vídeo', () => {
     expect($('.player').classList.contains('video')).toBe(false);
   });
 
+  it('vídeo de arquivo começa no ponto do ⇱', () => {
+    w.update(V({ play: 7, video: { kind: 'file', url: '', id: '', start: 75 } }));
+    video().dispatchEvent(new Event('loadedmetadata'));
+    expect(video().currentTime).toBe(75);
+    video().currentTime = 80;
+    video().dispatchEvent(new Event('loadedmetadata'));
+    expect(video().currentTime).toBe(80); // o mesmo play não volta o ponto
+  });
+
   it('vídeo toca no <video> e o <audio> fica parado', () => {
     w.update(V());
     expect(video().getAttribute('src')).toBe('video/a/0');
