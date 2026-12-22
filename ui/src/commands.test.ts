@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commandItems, matchScore, pluginMsg, pushRecent, type CommandSources } from './commands';
+import { catalogMsg, commandItems, matchScore, pluginMsg, pushRecent, type CommandSources } from './commands';
 import { DEFAULT_KEYS } from './keys';
 
 const src = (over: Partial<CommandSources> = {}): CommandSources => ({
@@ -92,5 +92,20 @@ describe('painéis de plugin', () => {
     const items = commandItems({ keys: {}, themes: [], activeTheme: '', profiles: [], activeProfile: '', recents: [],
       panels: [{ plugin: 'snippets', title: 'Snippets' }] }, 'snip');
     expect(items[0]).toMatchObject({ kind: 'panel', id: 'snippets', label: 'Snippets — snippets' });
+  });
+});
+
+describe('catálogo', () => {
+  it('itens do catálogo', () => {
+    const items = commandItems(src({ catalog: [
+      { kind: 'install', name: 'jq', description: 'Filtros jq sobre JSON' },
+      { kind: 'update', name: 'fmt', from: '0.1.0', to: '0.2.0' },
+      { kind: 'remove', name: 'fmt' }] }), '');
+    const labels = items.filter((i) => i.kind === 'catalog').map((i) => i.label);
+    expect(labels).toEqual(['Instalar plugin: jq — Filtros jq sobre JSON', 'Atualizar plugin: fmt (0.1.0 → 0.2.0)', 'Desinstalar plugin: fmt']);
+    const last = items.filter((i) => i.kind === 'catalog' || i.label === 'Plugins: recarregar').map((i) => i.label);
+    expect(last[last.length - 1]).toBe('Plugins: recarregar');
+    expect(commandItems(src({ catalog: [{ kind: 'install', name: 'jq', description: 'x' }] }), 'instalar plugin: jq')[0].id).toBe('install/jq');
+    expect(catalogMsg('remove/fmt')).toEqual({ t: 'plugin-catalog', name: 'fmt', text: 'remove' });
   });
 });

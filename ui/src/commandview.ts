@@ -2,7 +2,7 @@
 // preferências numa lista com filtro. Ação roda pelo executor único da
 // janela (depois de a paleta fechar); tema e perfil gravam como as listas de
 // troca; seção abre as preferências nela.
-import { commandItems, pluginMsg, pushRecent, type CommandItem, type PluginCommand } from './commands';
+import { catalogMsg, commandItems, pluginMsg, pushRecent, type CatalogAction, type CommandItem, type PluginCommand } from './commands';
 import type { SectionId } from './prefs';
 import type { PrefsMsg } from './prefsview';
 import { activeOf } from './profileswitch';
@@ -17,6 +17,7 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
   private plugins: PluginCommand[] = [];
   private panels: { plugin: string; title: string }[] = [];
   private openPanel: (name: string) => void = () => {};
+  private catalog: CatalogAction[] = [];
   protected startAtActive = false;
 
   constructor(
@@ -55,6 +56,12 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
     if (this.isOpen) this.render();
   }
 
+  /** instalar/atualizar/desinstalar do catálogo de plugins */
+  setCatalog(list: CatalogAction[]): void {
+    this.catalog = list;
+    if (this.isOpen) this.render();
+  }
+
   update(m: PrefsMsg): void {
     if (!this.isOpen) return;
     this.themes = (m.state.themes ?? []).map((t) => t.name);
@@ -68,7 +75,7 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
   protected itemsFor(q: string): CommandItem[] {
     return commandItems({
       keys: this.keys(), themes: this.themes, activeTheme: this.activeTheme,
-      profiles: this.profiles, activeProfile: this.activeProfile, recents: this.recents, plugins: this.plugins, panels: this.panels,
+      profiles: this.profiles, activeProfile: this.activeProfile, recents: this.recents, plugins: this.plugins, panels: this.panels, catalog: this.catalog,
     }, q);
   }
 
@@ -103,6 +110,9 @@ export class CommandPaletteView extends SwitchList<CommandItem> {
         return;
       case 'panel':
         this.openPanel(it.id);
+        return;
+      case 'catalog':
+        this.send(catalogMsg(it.id));
         return;
     }
   }
