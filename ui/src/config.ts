@@ -11,6 +11,8 @@ export interface UIConfig {
   /** cor do texto e de destaque do tema (painéis de plugin) */
   foreground?: number;
   accent?: number;
+  /** as 16 cores ANSI do tema (painéis de plugin) */
+  ansi?: number[];
 }
 
 export function fontSpec(c: UIConfig): FontSpec {

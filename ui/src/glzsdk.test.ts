@@ -84,6 +84,15 @@ describe('glz.js', () => {
     expect(s.getPropertyValue('--glz-font-size')).toBe('13px');
   });
 
+  it('theme com as 16 cores ANSI vira --glz-ansi-N', () => {
+    const ansi = Array.from({ length: 16 }, (_, i) => `#0000${i.toString(16).padStart(2, '0')}`);
+    reply({ event: 'theme', data: { bg: '#000000', ansi } });
+    const s = document.documentElement.style;
+    expect(s.getPropertyValue('--glz-ansi-0')).toBe('#000000');
+    expect(s.getPropertyValue('--glz-ansi-3')).toBe('#000003');
+    expect(s.getPropertyValue('--glz-ansi-15')).toBe('#00000f');
+  });
+
   it('Esc fecha, a menos que o painel trate', () => {
     document.body.addEventListener('keydown', (e) => { if ((e.target as HTMLElement).id === 'meu') e.preventDefault(); }, { once: true });
     const inp = document.createElement('input');

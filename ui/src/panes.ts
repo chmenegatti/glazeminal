@@ -526,7 +526,7 @@ export class Panes {
     if (prevSize !== c.font.size) this.kb?.setBaseFont(c.font.size);
     this.setFont({ ...fontSpec(c), sizePx: size });
     this.pluginPanels.theme({ bg: hex(c.background), fg: hex(c.foreground ?? 0xd0d0d0), accent: hex(c.accent ?? 0x5c8fd6),
-      font: fontSpec(c).family, fontSize: size });
+      font: fontSpec(c).family, fontSize: size, ansi: (c.ansi ?? []).map(hex) });
   }
 
   setFont(font: FontSpec): void {

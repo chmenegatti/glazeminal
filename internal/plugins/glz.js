@@ -35,6 +35,7 @@
     if (t.accent) s.setProperty('--glz-accent', t.accent);
     if (t.font) s.setProperty('--glz-font', t.font);
     if (t.fontSize) s.setProperty('--glz-font-size', t.fontSize + 'px');
+    if (Array.isArray(t.ansi)) t.ansi.forEach((c, i) => { if (typeof c === 'string') s.setProperty('--glz-ansi-' + i, c); });
   }
 
   window.addEventListener('message', (e) => {

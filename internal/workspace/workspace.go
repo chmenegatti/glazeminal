@@ -532,6 +532,7 @@ type configMsg struct {
 	BG        uint32                 `json:"background"`
 	FG        uint32                 `json:"foreground"` // painéis de plugin
 	Accent    uint32                 `json:"accent"`
+	ANSI      [16]uint32             `json:"ansi"`              // painéis de plugin (--glz-ansi-N)
 	Preview   bool                   `json:"preview,omitempty"` // de uma prévia: o front não relê as preferências
 }
 
@@ -593,7 +594,7 @@ func (w *Workspace) previewWith(name string, c *bridge.ThemeColors) {
 		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
 	}
 	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
-		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG, FG: l.Theme.FG, Accent: l.Theme.ANSI[4], Preview: true}))
+		Keys: l.Config.Keys, Selection: l.Theme.SelBG, BG: l.Theme.BG, FG: l.Theme.FG, Accent: l.Theme.ANSI[4], ANSI: l.Theme.ANSI, Preview: true}))
 }
 
 func (w *Workspace) sendConfigTo(send func([]byte)) {
@@ -604,7 +605,7 @@ func (w *Workspace) sendConfigTo(send func([]byte)) {
 		return
 	}
 	send(bridge.EncodeControl(configMsg{T: "config", Font: c.Config.Font, Cursor: c.Config.Cursor,
-		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG, FG: c.Theme.FG, Accent: c.Theme.ANSI[4]}))
+		Keys: c.Config.Keys, Selection: c.Theme.SelBG, BG: c.Theme.BG, FG: c.Theme.FG, Accent: c.Theme.ANSI[4], ANSI: c.Theme.ANSI}))
 }
 
 // Apply troca a config: tema e cursor em todos os painéis (cores que um
@@ -629,7 +630,7 @@ func (w *Workspace) Apply(l config.Loaded) {
 		s.SetBase(p, cursorStyle(l.Config.Cursor.Style), l.Config.Cursor.Blink)
 	}
 	w.send(bridge.EncodeControl(configMsg{T: "config", Font: l.Config.Font, Cursor: l.Config.Cursor,
-		Keys: l.Config.Keys, Selection: th.SelBG, BG: th.BG, FG: th.FG, Accent: th.ANSI[4]}))
+		Keys: l.Config.Keys, Selection: th.SelBG, BG: th.BG, FG: th.FG, Accent: th.ANSI[4], ANSI: th.ANSI}))
 }
 
 // Notice mostra (ou, com "", esconde) o aviso de config na janela.

@@ -4,7 +4,7 @@
 // (paste sem foco, mensagem grande) e repassa ao Go, que confere a permissão.
 
 export interface PanelRef { plugin: string; title: string; url: string; width: number; height: number; x?: number; y?: number }
-export interface PanelTheme { bg: string; fg: string; accent: string; font: string; fontSize: number }
+export interface PanelTheme { bg: string; fg: string; accent: string; font: string; fontSize: number; ansi?: string[] }
 
 const MIN_W = 240, MIN_H = 160;
 const MAX_MSG = 1 << 20;
