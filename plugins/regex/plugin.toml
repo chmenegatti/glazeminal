@@ -1,0 +1,13 @@
+api = 1
+name = "regex"
+version = "0.1.0"
+description = "Testa expressão regular com destaque e grupos"
+category = "Analisar"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Regex"
+entry = "panel/index.html"
+width = 560
+height = 460
