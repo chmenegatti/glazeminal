@@ -220,8 +220,8 @@ func TestGfxInFrame(t *testing.T) {
 	s.mu.Lock()
 	s.markAll()
 	s.mu.Unlock()
-	if f := s.TakeFrame(); len(f.GfxDefs) != 0 {
-		t.Fatalf("repetiu defs: %+v", f.GfxDefs)
+	if f := s.TakeFrame(); len(f.GfxDefs) != 1 { // linhas reenviadas levam a definição (uma vez)
+		t.Fatalf("defs com as linhas: %+v", f.GfxDefs)
 	}
 	s.Invalidate()
 	if f := s.TakeFrame(); len(f.GfxDefs) != 1 {
@@ -292,6 +292,75 @@ func TestGfxReflowNarrowThenWide(t *testing.T) {
 	for _, r := range g {
 		if r[0].N != 15 {
 			t.Fatalf("alternativa: %v", g)
+		}
+	}
+}
+
+func TestPlaceGfxBelowScrollRegionClips(t *testing.T) {
+	s, _ := gfxScreen(20, 6)
+	for _, m := range []gfxCursor{gfxCursorRight, gfxCursorBelow} {
+		s.Write([]byte("\x1b[2J\x1b[1;3r\x1b[6;1H"))
+		place(s, 4, 3, m)
+		g := gfxRows(s)
+		if len(g) != 1 || len(g[5]) != 1 || g[5][0].Row != 0 {
+			t.Fatalf("modo %d empilhou: %v", m, g)
+		}
+	}
+}
+
+func TestPlaceGfxRightAtLastColumnWraps(t *testing.T) {
+	s, _ := gfxScreen(20, 6)
+	s.Write([]byte("\x1b[1;17H"))
+	place(s, 4, 1, gfxCursorRight)
+	s.Write([]byte("x"))
+	g := gfxRows(s)
+	if len(g[0]) != 1 || g[0][0].N != 4 {
+		t.Fatalf("texto cobriu a imagem: %v", g)
+	}
+	if s.lines[1].Cells[0].Ch != 'x' {
+		t.Fatalf("x não foi para a linha de baixo")
+	}
+}
+
+func TestGfxReflowWrappedLineKeepsRows(t *testing.T) {
+	s, _ := gfxScreen(10, 6)
+	s.Write([]byte("aaaaaaaaaabbbb\r\n"))
+	s.Write([]byte("\x1b[H"))
+	id := place(s, 3, 2, gfxCursorNone) // linhas 0 (quebrada) e 1 (continuação)
+	s.Resize(20, 6)
+	var rows []int
+	for y, l := range s.lines {
+		for _, r := range l.Gfx {
+			if r.ID == id {
+				rows = append(rows, y*10+int(r.Row))
+			}
+		}
+	}
+	if len(rows) != 2 || rows[1]/10 != rows[0]/10+1 || rows[0]%10 != 0 || rows[1]%10 != 1 {
+		t.Fatalf("fatias (y*10+row): %v", rows)
+	}
+}
+
+func TestGfxDefResentWithEveryRow(t *testing.T) {
+	s, _ := gfxScreen(20, 6)
+	id := place(s, 4, 1, gfxCursorBelow)
+	f := s.TakeFrame()
+	if len(f.GfxDefs) != 1 {
+		t.Fatalf("1º frame: %v", f.GfxDefs)
+	}
+	s.Write([]byte("\x1b[1;10Hx")) // a linha da imagem muda de novo
+	f = s.TakeFrame()
+	if len(f.GfxDefs) != 1 || f.GfxDefs[0].ID != id {
+		t.Fatalf("2º frame sem a definição: %v", f.GfxDefs)
+	}
+}
+
+func TestITermPreserveZeroStretches(t *testing.T) {
+	s, _ := gfxScreen(40, 10)
+	s.Write([]byte(itermSeq("inline=1;width=10;height=2;preserveAspectRatio=0", pngBytes(16, 16))))
+	for _, d := range s.gfxDefs {
+		if !d.Stretch {
+			t.Fatal("preserveAspectRatio=0 sem Stretch")
 		}
 	}
 }

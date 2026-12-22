@@ -1,6 +1,7 @@
 package media
 
 import (
+	listpkg "container/list"
 	"crypto/rand"
 	"net/http"
 	"strings"
@@ -17,12 +18,13 @@ type Store struct {
 	Max int64 // 0 = DefaultStoreMax
 
 	mu    sync.Mutex
-	items map[string]storeItem
-	order []string // chaves, da mais antiga para a mais nova
+	items map[string]*listpkg.Element // valor: *storeItem
+	order listpkg.List                // da mais antiga para a mais nova
 	total int64
 }
 
 type storeItem struct {
+	key  string
 	data []byte
 	mime string
 }
@@ -45,13 +47,12 @@ func (s *Store) Put(data []byte, mime string) string {
 		return key
 	}
 	if s.items == nil {
-		s.items = map[string]storeItem{}
+		s.items = map[string]*listpkg.Element{}
 	}
-	for s.total+n > s.max() && len(s.order) > 0 {
-		s.dropLocked(s.order[0])
+	for s.total+n > s.max() && s.order.Len() > 0 {
+		s.dropLocked(s.order.Front().Value.(*storeItem).key)
 	}
-	s.items[key] = storeItem{data, mime}
-	s.order = append(s.order, key)
+	s.items[key] = s.order.PushBack(&storeItem{key, data, mime})
 	s.total += n
 	return key
 }
@@ -68,7 +69,10 @@ func (s *Store) Has(key string) bool {
 func (s *Store) Get(key string) []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.items[key].data
+	if e := s.items[key]; e != nil {
+		return e.Value.(*storeItem).data
+	}
+	return nil
 }
 
 // Drop esquece a chave.
@@ -79,30 +83,26 @@ func (s *Store) Drop(key string) {
 }
 
 func (s *Store) dropLocked(key string) {
-	it, ok := s.items[key]
-	if !ok {
+	e := s.items[key]
+	if e == nil {
 		return
 	}
 	delete(s.items, key)
-	s.total -= int64(len(it.data))
-	for i, k := range s.order {
-		if k == key {
-			s.order = append(s.order[:i], s.order[i+1:]...)
-			break
-		}
-	}
+	s.order.Remove(e)
+	s.total -= int64(len(e.Value.(*storeItem).data))
 }
 
 // ServeHTTP entrega /<chave>.
 func (s *Store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimPrefix(r.URL.Path, "/")
 	s.mu.Lock()
-	it, ok := s.items[key]
+	e := s.items[key]
 	s.mu.Unlock()
-	if !ok {
+	if e == nil {
 		http.NotFound(w, r)
 		return
 	}
+	it := e.Value.(*storeItem)
 	h := w.Header()
 	h.Set("Content-Type", it.mime)
 	h.Set("X-Content-Type-Options", "nosniff")

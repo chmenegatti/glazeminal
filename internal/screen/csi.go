@@ -120,6 +120,7 @@ func (s *Screen) fullReset() {
 	s.saved = cursor{}
 	s.top, s.bot = 0, s.rows-1
 	s.leaveAlt()
+	s.eachLine(func(l *Line) { l.Gfx = nil }) // histórico e alternativa também
 	s.modes = defaultModes()
 	clear(s.specialSet[:])
 	s.sca, s.sace = 0, 0
@@ -127,6 +128,7 @@ func (s *Screen) fullReset() {
 	s.appCursor = false
 	s.kitty = [2][]uint8{}
 	s.kgfx = kittyState{} // RIS esquece as imagens do kitty
+	s.iterm = itermState{}
 	s.palette = s.base
 	s.appSet = [259]bool{}
 	s.paletteChanged = true

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/base64"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -372,5 +373,94 @@ func TestGfxPruneAmortized(t *testing.T) {
 	}
 	if len(s.gfxDefs) > 2*maxGfxDefs {
 		t.Fatalf("%d definições vivas", len(s.gfxDefs))
+	}
+}
+
+func TestKittyUpperDeleteFreesAfterScrolledOut(t *testing.T) {
+	st := newFakeStore()
+	var out []string
+	s := New(20, 4, Options{Gfx: st, Scrollback: 2, Reply: func(b []byte) { out = append(out, string(b)) }})
+	s.Write([]byte(kseq("a=T,f=100,i=5,q=2", pngBytes(8, 16))))
+	s.Write([]byte(strings.Repeat("\n", 20))) // a posição sai do histórico
+	s.Write([]byte(kseq("a=d,d=I,i=5", nil)))
+	s.Write([]byte(kseq("a=p,i=5", nil)))
+	if len(out) != 1 || !strings.Contains(out[0], "ENOENT") {
+		t.Fatalf("dados não liberados: %q", out)
+	}
+	if len(s.kgfx.defImg) != 0 || len(st.data) != 0 {
+		t.Fatalf("sobrou: defImg %d store %d", len(s.kgfx.defImg), len(st.data))
+	}
+}
+
+func TestKittyMapsPrunedWithDefs(t *testing.T) {
+	s, _, _ := kittyScreen(t)
+	s.Write([]byte(kseq("a=t,f=100,i=1,q=2", pngBytes(8, 16))))
+	for i := range 3 * maxGfxDefs {
+		s.Write([]byte(kseq(fmt.Sprintf("a=p,i=1,p=%d,C=1,q=2", i+1), nil)))
+	}
+	if len(s.kgfx.defImg) > 2*maxGfxDefs || len(s.kgfx.place) > 2*maxGfxDefs {
+		t.Fatalf("defImg %d place %d", len(s.kgfx.defImg), len(s.kgfx.place))
+	}
+}
+
+func TestKittyImagesCapped(t *testing.T) {
+	s, _, _ := kittyScreen(t)
+	img := pngBytes(1, 1)
+	for i := range maxKittyImages + 100 {
+		s.Write([]byte(kseq(fmt.Sprintf("a=t,f=100,i=%d,q=2", i+1), img)))
+	}
+	if len(s.kgfx.images) > maxKittyImages {
+		t.Fatalf("%d imagens", len(s.kgfx.images))
+	}
+	if s.kgfx.images[uint32(maxKittyImages+100)] == nil {
+		t.Fatal("a mais nova saiu")
+	}
+}
+
+func TestKittyNumberPutAndDelete(t *testing.T) {
+	s, _, out := kittyScreen(t)
+	s.Write([]byte(kseq("a=t,f=100,I=9,q=1", pngBytes(8, 16))))
+	s.Write([]byte(kseq("a=p,I=9", nil)))
+	if countGfx(s) != 1 || len(*out) != 1 || !strings.Contains((*out)[0], "I=9;OK") {
+		t.Fatalf("a=p,I: %d %q", countGfx(s), *out)
+	}
+	s.Write([]byte(kseq("a=d,d=N,I=9", nil)))
+	s.Write([]byte(kseq("a=p,I=9", nil)))
+	if countGfx(s) != 0 || !strings.Contains((*out)[1], "ENOENT") {
+		t.Fatalf("d=N: %d %q", countGfx(s), *out)
+	}
+}
+
+func TestRISClearsAllGfx(t *testing.T) {
+	s, _, _ := kittyScreen(t)
+	s.Write([]byte(kseq("a=T,f=100,i=1,q=2", pngBytes(8, 16)) + strings.Repeat("\n", 10)))
+	s.Write([]byte("\x1b[?47h" + kseq("a=T,f=100,i=2,q=2", pngBytes(8, 16)) + "\x1b[?47l"))
+	s.Write([]byte("\x1b]1337;MultipartFile=inline=1\a\x1bc"))
+	s.ScrollViewport(100)
+	if countGfx(s) != 0 {
+		t.Fatal("histórico com imagem depois do RIS")
+	}
+	s.ScrollViewport(-100)
+	s.Write([]byte("\x1b[?47h"))
+	if countGfx(s) != 0 {
+		t.Fatal("alternativa com imagem depois do RIS")
+	}
+	if s.iterm.active {
+		t.Fatal("multipart do iTerm2 continuou")
+	}
+}
+
+func TestKittyColsRowsStretch(t *testing.T) {
+	s, _, _ := kittyScreen(t)
+	s.Write([]byte(kseq("a=T,f=100,i=1,c=5,r=2,q=2", pngBytes(8, 16))))
+	s.Write([]byte(kseq("a=T,f=100,i=2,c=5,q=2", pngBytes(8, 16))))
+	n := 0
+	for _, d := range s.gfxDefs {
+		if d.Stretch {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d com Stretch (só c e r juntos esticam)", n)
 	}
 }

@@ -12,7 +12,7 @@ function frame(lines: FrameLine[], gfxDefs: GfxDef[] = []): DecodedFrame {
   return { pane: 1, seq: 1, cols: 20, rows: 6, cx: 0, cy: 0, cursor: { visible: true, blink: false, style: 0 }, reverse: false,
     marks: false, viewport: 0, sblen: 0, lines, gfxDefs };
 }
-const def = (z = 0, offx = 0, offy = 0): GfxDef => ({ id: 1, key: 'K', cols: 4, rows: 3, offx, offy, z });
+const def = (z = 0, offx = 0, offy = 0, stretch = false): GfxDef => ({ id: 1, key: 'K', cols: 4, rows: 3, offx, offy, z, stretch });
 const ref = (row: number): GfxRef => ({ id: 1, row, x: 2, c0: 0, n: 4 });
 
 function setup() {
@@ -33,6 +33,21 @@ describe('GfxLayer', () => {
     const img = s.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('gfx/K');
     expect([img.style.width, img.style.height, img.style.left, img.style.top]).toEqual(['32px', '48px', '0px', '-16px']);
+    expect(img.style.objectFit).toBe('contain'); // sem distorcer ao arredondar para células
+  });
+
+  it('stretch preenche a caixa', () => {
+    const { host, layer } = setup();
+    layer.apply(frame([line(0, [ref(0)])], [def(0, 0, 0, true)]));
+    expect(host.querySelector<HTMLElement>('.gfx-strip img')!.style.objectFit).toBe('fill');
+  });
+
+  it('definição sem faixa sai (o Go reenvia com a linha)', () => {
+    const { host, layer } = setup();
+    layer.apply(frame([line(0, [ref(0)])], [def()]));
+    layer.apply(frame([line(0, [])]));
+    layer.apply(frame([line(0, [ref(0)])]));
+    expect(host.querySelectorAll('.gfx-strip').length).toBe(0);
   });
 
   it('offx/offy deslocam o img', () => {
@@ -40,6 +55,7 @@ describe('GfxLayer', () => {
     layer.apply(frame([line(0, [{ id: 1, row: 0, x: 0, c0: 1, n: 3 }])], [def(0, 3, 2)]));
     const img = host.querySelector<HTMLElement>('.gfx-strip img')!;
     expect([img.style.left, img.style.top]).toEqual(['-5px', '2px']);
+    expect([img.style.width, img.style.height]).toEqual(['29px', '46px']); // a borda não sai da caixa
   });
 
   it('linha sem gfx apaga as faixas da linha', () => {

@@ -13,7 +13,7 @@ func TestEncodeFrameGfx(t *testing.T) {
 			{Y: 0, Cells: make([]screen.Cell, 2), Gfx: []screen.GfxRef{{ID: 7, Row: 0, X: 1, C0: 2, N: 1}}},
 			{Y: 1, Cells: make([]screen.Cell, 2), Gfx: []screen.GfxRef{{ID: 7, Row: 1, X: 1, C0: 2, N: 1}}},
 		},
-		GfxDefs: []screen.GfxDef{{ID: 7, Key: "abc", Cols: 4, Rows: 2, OffX: 3, OffY: 5, Z: -1}},
+		GfxDefs: []screen.GfxDef{{ID: 7, Key: "abc", Cols: 4, Rows: 2, OffX: 3, OffY: 5, Z: -1, Stretch: true}},
 	}
 	b := EncodeFrame(1, 1, f)
 	if b[1] != 5 {
@@ -32,10 +32,10 @@ func TestEncodeFrameGfx(t *testing.T) {
 		t.Fatal("def id/key")
 	}
 	o += 9
-	if le.Uint16(b[o:]) != 4 || le.Uint16(b[o+2:]) != 2 || b[o+4] != 3 || b[o+5] != 5 || int32(le.Uint32(b[o+6:])) != -1 {
-		t.Fatal("def tamanho/off/z")
+	if le.Uint16(b[o:]) != 4 || le.Uint16(b[o+2:]) != 2 || b[o+4] != 3 || b[o+5] != 5 || int32(le.Uint32(b[o+6:])) != -1 || b[o+10] != 1 {
+		t.Fatal("def tamanho/off/z/flags")
 	}
-	o += 10
+	o += 11
 	if le.Uint16(b[o:]) != 2 {
 		t.Fatalf("nrefs %d", le.Uint16(b[o:]))
 	}
@@ -65,7 +65,7 @@ func TestEncodeFrameGfxCountsFit(t *testing.T) {
 	f := &screen.Frame{Cols: 1, Rows: 1, Lines: []screen.FrameRow{{Cells: make([]screen.Cell, 1), Gfx: refs}},
 		GfxDefs: []screen.GfxDef{{ID: 1, Key: "k"}}}
 	b := EncodeFrame(1, 1, f)
-	o := HeaderBytes + 10 + CellBytes + 2 + 4 + 2 + 1 + 10
+	o := HeaderBytes + 10 + CellBytes + 2 + 4 + 2 + 1 + 11
 	n := int(binary.LittleEndian.Uint16(b[o:]))
 	if n != 0xffff || len(b) != o+2+n*14 {
 		t.Fatalf("nrefs %d, len %d", n, len(b))
