@@ -20,3 +20,14 @@ label.opt { display: inline-flex; align-items: center; gap: 3px; cursor: pointer
 .err { color: var(--glz-ansi-1, #e06c75); white-space: pre-wrap; padding: 2px 6px; }
 .err:empty { display: none; }
 .muted { opacity: .7; }
+/* entrada em cima, saída embaixo (painéis conversores) */
+main.io { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(60px, 35%) 1fr; }
+main.io > textarea { resize: none; border: 0; border-radius: 0; padding: 6px; outline: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent);
+  background: color-mix(in srgb, var(--glz-fg) 4%, var(--glz-bg)); }
+.toolbar.foot { border-bottom: 0; border-top: 1px solid color-mix(in srgb, var(--glz-fg) 15%, transparent); }
+select { padding: 2px 4px; }
+table.grid { border-collapse: collapse; }
+table.grid td, table.grid th { padding: 2px 8px; text-align: left; vertical-align: top;
+  border-bottom: 1px solid color-mix(in srgb, var(--glz-fg) 10%, transparent); }
+table.grid th { opacity: .75; font-weight: normal; white-space: nowrap; }
