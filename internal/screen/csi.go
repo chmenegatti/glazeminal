@@ -337,6 +337,10 @@ func (s *Screen) scrollUpNoHistory(top, bot, n int) {
 }
 
 func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []byte) {
+	if priv == 0 && len(inter) == 0 && final == 'q' {
+		s.sixel(p.Get(1, 0), data)
+		return
+	}
 	if priv == 0 && len(inter) == 1 && inter[0] == '$' && final == 'q' && p.Len() == 0 {
 		s.decrqss(string(data))
 	}
