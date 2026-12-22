@@ -153,8 +153,11 @@ func TestClipboardAndTitleEvents(t *testing.T) {
 		defer mu.Unlock()
 		return title == "meu título" && len(k.ctl) > 0
 	})
-	if !strings.Contains(k.ctl[0], `"t":"clipboard"`) || !strings.Contains(k.ctl[0], `b2zDoQ==`) {
-		t.Fatalf("controle = %v", k.ctl)
+	k.mu.Lock()
+	ctl := append([]string(nil), k.ctl...)
+	k.mu.Unlock()
+	if !strings.Contains(ctl[0], `"t":"clipboard"`) || !strings.Contains(ctl[0], `b2zDoQ==`) {
+		t.Fatalf("controle = %v", ctl)
 	}
 }
 
