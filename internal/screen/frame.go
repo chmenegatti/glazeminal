@@ -9,6 +9,7 @@ type FrameRow struct {
 	Mark     uint8          // bits 0-1: Cmd do prompt; bit 2: início da saída
 	Exit     uint8          // código de saída (vale com Cmd = CmdDone)
 	Folded   uint32         // linhas recolhidas logo abaixo (bit 3 de Mark)
+	Gfx      []GfxRef       // fatias de imagem da linha
 }
 
 // Frame é o que mudou desde o último TakeFrame.
@@ -25,6 +26,7 @@ type Frame struct {
 	Palette          *Palette // != nil só quando mudou
 	Title            *string  // != nil só quando mudou
 	Marks            bool     // a shell integration já mandou marcas (OSC 133)
+	GfxDefs          []GfxDef // posições de imagem que o front ainda não conhece
 }
 
 // TakeFrame devolve as linhas visíveis alteradas e limpa as marcas. Devolve
@@ -76,6 +78,7 @@ func (s *Screen) TakeFrame() *Frame {
 			}
 		}
 		copy(row.Cells, l.Cells)
+		row.Gfx = s.gfxForFrame(l, f)
 		s.markMatches(row.Cells, s.absOfVisible(y))
 		for x := range row.Cells {
 			if id := row.Cells[x].Cluster; id != 0 {
@@ -120,6 +123,7 @@ func (s *Screen) TakeFrame() *Frame {
 func (s *Screen) Invalidate() {
 	s.mu.Lock()
 	s.sent = sentState{}
+	s.gfxSent = nil
 	s.markAll()
 	s.mu.Unlock()
 }

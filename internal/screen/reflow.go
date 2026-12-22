@@ -57,7 +57,7 @@ func cropLines(lines []*Line, oldCols, cols, rows int) []*Line {
 			if t := &cells[cols-1]; t.Attr&WideHead != 0 {
 				*t = Cell{Ch: ' ', BG: t.BG}
 			}
-			out[y] = &Line{Cells: cells}
+			out[y] = &Line{Cells: cells, Gfx: clipGfx(l.Gfx, cols)}
 		} else {
 			out[y] = newLine(cols, 0)
 		}
@@ -123,6 +123,7 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	// 2. linhas lógicas; guarda em qual e em que offset está o cursor
 	type logical struct {
 		cells  []Cell
+		gfx    []GfxRef
 		prompt bool
 		cmd    uint8
 		exit   uint8
@@ -133,9 +134,11 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	var acc []Cell
 	prompt, output := false, false
 	var cmd, exit uint8
+	var gfx []GfxRef
 	for i, l := range phys {
 		prompt = prompt || l.Prompt
 		output = output || l.Output
+		gfx = append(gfx, l.Gfx...)
 		if l.Cmd != CmdNone && cmd == CmdNone {
 			cmd, exit = l.Cmd, l.Exit
 		}
@@ -155,8 +158,8 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 			for n > 0 && isBlankCell(&acc[n-1]) {
 				n--
 			}
-			logs = append(logs, logical{cells: acc[:n], prompt: prompt, cmd: cmd, exit: exit, output: output})
-			acc, prompt, output, cmd, exit = nil, false, false, CmdNone, 0
+			logs = append(logs, logical{cells: acc[:n], gfx: gfx, prompt: prompt, cmd: cmd, exit: exit, output: output})
+			acc, prompt, output, cmd, exit, gfx = nil, false, false, CmdNone, 0, nil
 		}
 	}
 	if len(logs) > curLog {
@@ -177,6 +180,7 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 	for li, lg := range logs {
 		l := newLine(cols, 0)
 		l.Prompt, l.Cmd, l.Exit, l.Output = lg.prompt, lg.cmd, lg.exit, lg.output
+		l.Gfx = clipGfx(lg.gfx, cols)
 		x := 0
 		for ci := 0; ci < len(lg.cells); ci++ {
 			c := lg.cells[ci]
@@ -237,10 +241,26 @@ func (s *Screen) reflow(lines []*Line, cur cursor, cols, rows int) ([]*Line, cur
 }
 
 func lineBlank(l *Line) bool {
+	if len(l.Gfx) > 0 {
+		return false
+	}
 	for i := range l.Cells {
 		if !isBlankCell(&l.Cells[i]) {
 			return false
 		}
 	}
 	return true
+}
+
+// clipGfx corta as fatias na largura cols (as que começam fora somem).
+func clipGfx(refs []GfxRef, cols int) []GfxRef {
+	var out []GfxRef
+	for _, r := range refs {
+		if int(r.X) >= cols {
+			continue
+		}
+		r.N = uint16(min(int(r.N), cols-int(r.X)))
+		out = append(out, r)
+	}
+	return out
 }

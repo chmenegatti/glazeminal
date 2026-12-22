@@ -30,6 +30,8 @@ type Options struct {
 	// GlzToken é a senha do comando glz (GLAZEMINAL_GLZ) que o OSC 7777 tem
 	// de trazer; vazio = OSC 7777 ignorado.
 	GlzToken string
+	// Gfx guarda as imagens da saída (iTerm2, Sixel, Kitty); nil = ignoradas
+	Gfx GfxStore
 }
 
 const maxClusters = 100_000
@@ -134,6 +136,11 @@ type Screen struct {
 	gen    uint64 // muda quando o conteúdo deixa de bater com as posições (dropMatches)
 	pushed int64  // total de linhas já mandadas ao histórico (base das linhas absolutas)
 	sent   sentState
+
+	cellW, cellH int               // px da célula (SetCellPx); 0 = padrão
+	gfxNext      uint32            // último id de posição
+	gfxDefs      map[uint32]GfxDef // posições conhecidas
+	gfxSent      map[uint32]bool   // definições que o front já recebeu
 }
 
 // sentState é o que o último frame mostrou do cursor.

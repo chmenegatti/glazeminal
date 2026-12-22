@@ -349,6 +349,12 @@ func (s *Screen) dcs(p *vt.Params, priv byte, inter []byte, final byte, data []b
 // células (18, 19) e pilha de títulos (22, 23). O resto é ignorado.
 func (s *Screen) xtwinops(p *vt.Params) {
 	switch p.Get(0, 0) {
+	case 14: // área de texto em px
+		cw, ch := s.cellPx()
+		s.reply(fmt.Appendf(nil, "\x1b[4;%d;%dt", s.rows*ch, s.cols*cw))
+	case 16: // célula em px
+		cw, ch := s.cellPx()
+		s.reply(fmt.Appendf(nil, "\x1b[6;%d;%dt", ch, cw))
 	case 18, 19:
 		s.reply(fmt.Appendf(nil, "\x1b[%d;%d;%dt", p.Get(0, 0)-10, s.rows, s.cols))
 	case 22:
