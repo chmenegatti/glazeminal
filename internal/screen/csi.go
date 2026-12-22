@@ -126,6 +126,7 @@ func (s *Screen) fullReset() {
 	s.modes.CursorStyle, s.modes.CursorBlink = s.baseCursor, s.baseBlink
 	s.appCursor = false
 	s.kitty = [2][]uint8{}
+	s.kgfx = kittyState{} // RIS esquece as imagens do kitty
 	s.palette = s.base
 	s.appSet = [259]bool{}
 	s.paletteChanged = true
