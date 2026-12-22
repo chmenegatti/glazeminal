@@ -8,6 +8,8 @@ type Kit = {
   el(tag: string, cls?: string, text?: string): HTMLElement;
   debounce(fn: (...a: unknown[]) => void, ms: number): (...a: unknown[]) => void;
   onOpenSelection(cb: (text: string, data: unknown) => void): void;
+  bindOutput(get: () => string): void;
+  showError(msg: string): void;
 };
 const src = readFileSync(resolve(__dirname, '../../plugins/_kit/kit.js'), 'utf8');
 function load(glz: unknown): Kit {
@@ -47,5 +49,26 @@ describe('kit.js', () => {
     sel = () => Promise.reject(new Error('sem permissão'));
     open(null);
     await vi.waitFor(() => expect(cb).toHaveBeenLastCalledWith('', null));
+  });
+
+  it('bindOutput liga Copiar e Colar no prompt; sem texto não manda nada', () => {
+    document.body.innerHTML = '<button id="copy"></button><button id="paste"></button><div id="err"></div>';
+    const glz = { copy: vi.fn(), paste: vi.fn() };
+    let text = 'x\n';
+    const kit = load(glz);
+    kit.bindOutput(() => text);
+    (document.getElementById('copy') as HTMLButtonElement).click();
+    (document.getElementById('paste') as HTMLButtonElement).click();
+    expect(glz.copy).toHaveBeenCalledWith('x\n');
+    expect(glz.paste).toHaveBeenCalledWith('x');
+    text = '';
+    (document.getElementById('copy') as HTMLButtonElement).click();
+    (document.getElementById('paste') as HTMLButtonElement).click();
+    expect(glz.copy).toHaveBeenCalledTimes(1);
+    expect(glz.paste).toHaveBeenCalledTimes(1);
+    kit.showError('e');
+    expect(document.getElementById('err')?.textContent).toBe('e');
+    kit.showError('');
+    expect(document.getElementById('err')?.textContent).toBe('');
   });
 });

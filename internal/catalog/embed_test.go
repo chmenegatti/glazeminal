@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"io/fs"
 	"testing"
 	"unicode/utf8"
 )
@@ -22,4 +23,27 @@ func TestEmbeddedCatalog(t *testing.T) {
 			t.Errorf("%s: sem category ou version", e.Name)
 		}
 	}
+}
+
+// o catálogo inteiro cabe no limite do spec (até 8 MB a mais no executável)
+func TestEmbeddedCatalogSize(t *testing.T) {
+	var total int64
+	err := fs.WalkDir(FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		total += info.Size()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total > 8<<20 {
+		t.Fatalf("catálogo com %d bytes (limite 8 MiB)", total)
+	}
+	t.Logf("catálogo: %d bytes", total)
 }

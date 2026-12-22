@@ -20,7 +20,7 @@ test:
 # catálogo: cada pasta de plugins/ (menos _kit, dist e testplug) vai para
 # internal/catalog/dist, que entra no executável. .wasm (Go padrão para
 # wasip1; só quem tem main.go) em gzip; o kit comum vai para cada painel.
-PLUGINS := $(filter-out _kit dist testplug,$(notdir $(patsubst %/,%,$(wildcard plugins/*/))))
+PLUGINS := $(filter-out _kit _lib dist testplug,$(notdir $(patsubst %/,%,$(wildcard plugins/*/))))
 CATALOG := internal/catalog/dist
 PLUGINS_DIR := $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/glazeminal/plugins
 
@@ -32,7 +32,10 @@ plugins:
 			gzip -9n $(CATALOG)/$$p/plugin.wasm; \
 		fi && \
 		cp plugins/$$p/plugin.toml $(CATALOG)/$$p/ && \
-		if [ -d plugins/$$p/panel ]; then cp -r plugins/$$p/panel $(CATALOG)/$$p/ && cp plugins/_kit/* $(CATALOG)/$$p/panel/; fi || exit 1; \
+		if [ -d plugins/$$p/panel ]; then cp -r plugins/$$p/panel $(CATALOG)/$$p/ && cp plugins/_kit/* $(CATALOG)/$$p/panel/; fi && \
+		for f in plugins/_lib/*.js; do \
+			if grep -qs "src=\"$$(basename $$f)\"" plugins/$$p/panel/index.html; then cp $$f $(CATALOG)/$$p/panel/ || exit 1; fi; \
+		done || exit 1; \
 	done
 
 # para desenvolver: instala todos com a marca do catálogo (cada plugin é
