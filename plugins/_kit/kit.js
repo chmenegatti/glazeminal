@@ -60,8 +60,10 @@ var GlzKit = (function () {
     }
     var later = debounce(update, 200);
     function choice(t) { return t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'radio'; }
-    document.addEventListener('input', function (e) { if (choice(e.target)) update(); else later(); });
-    document.addEventListener('change', function (e) { if (choice(e.target)) update(); });
+    Array.prototype.forEach.call(document.querySelectorAll('input, select, textarea'), function (e) {
+      if (choice(e)) e.addEventListener('change', update);
+      else e.addEventListener('input', later);
+    });
     onOpenSelection(function (s) { if (s) input.value = s; update(); });
     bindOutput(function () { return last; });
     return { update: update };
