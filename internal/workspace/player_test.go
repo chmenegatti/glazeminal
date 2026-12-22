@@ -186,7 +186,9 @@ func TestInlineMsgsGuards(t *testing.T) {
 		t.Fatal("áudio foi para a TV")
 	}
 	w.Handle(bridge.ClientMsg{T: "inline-tv", Text: kv, At: -5})
-	waitCtrl(t, "TV no 0", func() bool { return strings.Contains(l.lastPlayer(), `"start":0`) && strings.Contains(l.lastPlayer(), `"source":"video"`) })
+	waitCtrl(t, "TV no 0", func() bool {
+		return strings.Contains(l.lastPlayer(), `"start":0`) && strings.Contains(l.lastPlayer(), `"source":"video"`)
+	})
 	w.Handle(bridge.ClientMsg{T: "inline-tv", Text: kv, At: 1e12})
 	waitCtrl(t, "TV limitada", func() bool { return strings.Contains(l.lastPlayer(), `"start":604800`) })
 
