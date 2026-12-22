@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="kit.css">
+<script src="glz.js"></script>
+<script src="kit.js"></script>
+<script src="lines.js"></script>
+</head>
+<body>
+<div class="toolbar">
+  <select id="op">
+    <option value="sort">Ordenar A→Z</option>
+    <option value="sort-desc">Ordenar Z→A</option>
+    <option value="unique">Tirar repetidas</option>
+    <option value="reverse">Inverter</option>
+    <option value="shuffle">Embaralhar</option>
+    <option value="blank">Tirar vazias</option>
+    <option value="trim">Aparar espaços</option>
+  </select>
+  <label class="opt" title="Ignorar maiúsculas e acentos ao ordenar e comparar"><input id="ci" type="checkbox">Aa = aá</label>
+</div>
+<div id="err" class="err"></div>
+<main class="io">
+  <textarea id="input" spellcheck="false" placeholder="Uma coisa por linha (ou selecione no terminal antes de abrir)"></textarea>
+  <pre id="out" class="out"></pre>
+</main>
+<div class="toolbar foot">
+  <span id="note" class="muted grow"></span>
+  <button id="copy">Copiar</button>
+  <button id="paste" class="primary" title="Cola no prompt, sem Enter">Colar no prompt</button>
+</div>
+<script src="panel.js"></script>
+</body>
+</html>

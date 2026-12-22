@@ -1,0 +1,13 @@
+api = 1
+name = "lines"
+version = "0.1.0"
+description = "Ordena, tira repetidas, inverte, embaralha linhas"
+category = "Texto"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Linhas"
+entry = "panel/index.html"
+width = 520
+height = 460
