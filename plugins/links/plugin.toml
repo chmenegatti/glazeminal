@@ -2,6 +2,7 @@ api = 1
 name = "links"
 version = "0.1.0"
 description = "Transforma tickets, PRs e commits da saída em links"
+category = "Links"
 author = "Glazeminal"
 permissions = ["pane.read"]
 
