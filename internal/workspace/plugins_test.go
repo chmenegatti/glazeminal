@@ -69,6 +69,12 @@ func (f *fakePlugins) SavePanelUI(name string, ui plugins.PanelUI) error {
 	f.uiv = ui
 	return nil
 }
+func (f *fakePlugins) CatalogOp(kind, name string) (string, error) {
+	if name == "ruim" {
+		return "", errors.New("ruim não está no catálogo")
+	}
+	return "Plugin " + name + " " + kind, nil
+}
 func (f *fakePlugins) Load()    { f.mu.Lock(); f.loads++; f.mu.Unlock() }
 func (f *fakePlugins) Publish() { f.mu.Lock(); f.publishes++; f.mu.Unlock() }
 func (f *fakePlugins) count() (int, int) {
@@ -186,4 +192,15 @@ func TestWorkspaceDisablePanels(t *testing.T) {
 	if op.why != "sem guarda" {
 		t.Fatalf("%q", op.why)
 	}
+}
+
+func TestWorkspacePluginCatalog(t *testing.T) {
+	l, fp := &ctrlLog{}, &fakePlugins{}
+	w := New(Options{Out: l.out, Cmd: []string{"sh", "-c", "sleep 30"}, Plugins: fp})
+	t.Cleanup(w.Close)
+	w.Reattach(l.out)
+	w.Handle(bridge.ClientMsg{T: "plugin-catalog", Name: "jq", Text: "install"})
+	waitCtrl(t, "ok", func() bool { return l.has(`"t":"toast"`, "Plugin jq install") })
+	w.Handle(bridge.ClientMsg{T: "plugin-catalog", Name: "ruim", Text: "remove"})
+	waitCtrl(t, "erro", func() bool { return l.has(`"t":"toast"`, "ruim não está no catálogo") })
 }

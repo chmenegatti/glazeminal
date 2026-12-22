@@ -14,6 +14,7 @@ import (
 
 	"github.com/chmenegatti/glazeminal/assets/icons"
 	"github.com/chmenegatti/glazeminal/internal/bridge"
+	"github.com/chmenegatti/glazeminal/internal/catalog"
 	"github.com/chmenegatti/glazeminal/internal/config"
 	"github.com/chmenegatti/glazeminal/internal/media"
 	"github.com/chmenegatti/glazeminal/internal/mpris"
@@ -89,7 +90,7 @@ func Serve(ctx context.Context, cmd []string, st workspace.StateStore, files wor
 	// meio segundo na primeira vez)
 	plg := plugins.New(plugins.Options{
 		Dir: plugins.Dir(), StatePath: filepath.Join(state.Dir(), "plugins.json"),
-		CacheDir: plugins.CacheDir(), Version: ver, DataDir: plugins.DataDir(),
+		CacheDir: plugins.CacheDir(), Version: ver, DataDir: plugins.DataDir(), Catalog: catalog.FS(),
 		Send:   func(v any) { ws.SendControl(v) },
 		OnLoad: func() { ws.RefreshLinks() },
 	})

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/chmenegatti/glazeminal/internal/catalog"
 	"github.com/chmenegatti/glazeminal/internal/hints"
 	"github.com/fsnotify/fsnotify"
 )
@@ -41,6 +43,7 @@ type Options struct {
 	Send      func(any)
 	Config    map[string]map[string]string // [plugin.<nome>]
 	DataDir   string                       // dados dos plugins (storage)
+	Catalog   fs.FS                        // plugins que vêm no Glazeminal (nil = nenhum)
 	// OnLoad roda depois de cada carga (os painéis consultam os links de novo)
 	OnLoad func()
 }
@@ -63,6 +66,8 @@ type CommandRef struct {
 // Manager carrega os plugins permitidos e os chama.
 type Manager struct {
 	o       Options
+	catalog []catalog.Entry
+	catErr  string // catálogo embutido ilegível
 	consent ConsentStore
 	rt      *runtime
 	loadMu  sync.Mutex // uma carga por vez: a última pedida lê a config mais nova
@@ -80,8 +85,14 @@ type Manager struct {
 
 // New cria o Manager; nada carrega até Load.
 func New(o Options) *Manager {
-	return &Manager{o: o, consent: ConsentStore{Path: o.StatePath}, rt: newRuntime(o.CacheDir),
+	m := &Manager{o: o, consent: ConsentStore{Path: o.StatePath}, rt: newRuntime(o.CacheDir),
 		cfg: o.Config, denied: map[string]bool{}}
+	if es, err := catalog.List(o.Catalog); err != nil {
+		m.catErr = err.Error()
+	} else {
+		m.catalog = es
+	}
+	return m
 }
 
 // Load (re)carrega todos os plugins da pasta e publica o estado. Recarregar
@@ -211,6 +222,7 @@ func (m *Manager) DisablePanels(why string) {
 // Publish manda ao front a lista de comandos, os pendentes e os erros.
 func (m *Manager) Publish() {
 	ui := m.readPanelUI()
+	acts := catalog.Actions(m.catalog, m.o.Dir) // lê a pasta: fora do lock
 	m.mu.Lock()
 	cmds := []CommandRef{}
 	panels := []PanelRef{}
@@ -223,15 +235,43 @@ func (m *Manager) Publish() {
 		}
 	}
 	errs := append([]string{}, m.errs...)
+	if m.catErr != "" {
+		errs = append(errs, m.catErr)
+	}
 	if m.noPanel != "" {
 		errs = append(errs, "painéis de plugin desligados: "+m.noPanel)
 	}
 	msg := map[string]any{"t": "plugins", "commands": cmds, "panels": panels,
-		"pending": append([]Pending{}, m.pending...), "errors": errs}
+		"pending": append([]Pending{}, m.pending...), "errors": errs, "catalog": acts}
 	m.mu.Unlock()
 	if m.o.Send != nil {
 		m.o.Send(msg)
 	}
+}
+
+// CatalogOp instala ("install"), atualiza ("update") ou desinstala
+// ("remove") o plugin name do catálogo e recarrega; devolve o aviso.
+// Desinstalar apaga a permissão, mas não os dados do plugin.
+func (m *Manager) CatalogOp(kind, name string) (string, error) {
+	var err error
+	var done string
+	switch kind {
+	case "install", "update":
+		err = catalog.Install(m.o.Catalog, m.o.Dir, name)
+		done = map[string]string{"install": "instalado", "update": "atualizado"}[kind]
+	case "remove":
+		if err = catalog.Remove(m.o.Dir, name); err == nil {
+			err = m.consent.Remove(name)
+		}
+		done = "desinstalado"
+	default:
+		return "", fmt.Errorf("operação de catálogo desconhecida: %q", kind)
+	}
+	if err != nil {
+		return "", err
+	}
+	m.load()
+	return "Plugin " + name + " " + done, nil
 }
 
 // Allow grava a permissão do plugin pendente name (com o .wasm sha) e o
