@@ -1,0 +1,13 @@
+api = 1
+name = "text-binary"
+version = "0.1.0"
+description = "Texto ↔ binário (bytes UTF-8)"
+category = "Codificação"
+author = "Glazeminal"
+permissions = ["pane.read", "ui.panel", "pane.write"]
+
+[panel]
+title = "Binário"
+entry = "panel/index.html"
+width = 500
+height = 400
